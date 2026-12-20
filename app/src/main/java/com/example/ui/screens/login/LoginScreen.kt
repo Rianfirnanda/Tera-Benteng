@@ -1,9 +1,11 @@
 package com.example.ui.screens.login
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -15,24 +17,23 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AccountCircle
 import androidx.compose.material.icons.rounded.Badge
 import androidx.compose.material.icons.rounded.CleaningServices
-import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.GpsFixed
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.SupervisorAccount
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -50,10 +51,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.Division
@@ -62,8 +66,6 @@ import com.example.ui.components.BrandMark
 import com.example.ui.components.FlatCard
 import com.example.ui.components.PrimaryFlatButton
 import com.example.ui.components.SecondaryFlatButton
-import com.example.ui.components.StatusChip
-import com.example.ui.components.StatusTone
 import com.example.ui.theme.SipantauThemeTokens
 import kotlinx.coroutines.launch
 
@@ -89,181 +91,200 @@ fun LoginScreen(
         )
     }
 
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .safeDrawingPadding(),
         contentAlignment = Alignment.TopCenter
     ) {
+        val minViewportHeight = maxHeight
+
         Column(
             modifier = Modifier
-                .widthIn(max = 520.dp)
-                .fillMaxSize()
+                .widthIn(max = 440.dp)
+                .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp, vertical = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+                .heightIn(min = minViewportHeight)
+                .padding(horizontal = 24.dp, vertical = 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            Spacer(modifier = Modifier.height(16.dp))
+
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                BrandMark(sizeDp = 48)
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = stringResource(R.string.app_name),
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = stringResource(R.string.app_tagline),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    Text(
-                        text = stringResource(R.string.bps_office_name),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-
-            StatusChip(
-                label = "Terhubung ke Firebase tera-benteng",
-                icon = Icons.Rounded.CloudDone,
-                tone = StatusTone.SUCCESS
-            )
-
-            FlatCard(contentPadding = PaddingValues(20.dp)) {
-                Text(
-                    text = "Masuk akun petugas",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = "Gunakan akun Google Anda untuk mengakses absensi GPS, checklist QR, patroli, logbook tamu, dan pelaporan insiden secara real-time.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+                // Simple, restrained header
+                BrandMark(sizeDp = 64)
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                FeatureBullet(Icons.Rounded.GpsFixed, "Check-in GPS real-time (radius 50 m & Anti Fake GPS)")
-                Spacer(modifier = Modifier.height(8.dp))
-                FeatureBullet(Icons.Rounded.QrCodeScanner, "Checklist ruangan & patroli QR tersinkron ke Firestore")
-                Spacer(modifier = Modifier.height(8.dp))
-                FeatureBullet(Icons.Rounded.Security, "Satu database dengan Web Dashboard BPS Bengkulu Tengah")
+                Text(
+                    text = stringResource(R.string.app_name),
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center
+                )
 
-                if (!errorMessage.isNullOrBlank()) {
-                    Spacer(modifier = Modifier.height(14.dp))
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(
-                                MaterialTheme.colorScheme.errorContainer,
-                                RoundedCornerShape(8.dp)
-                            )
-                            .padding(10.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.Top
-                    ) {
-                        Icon(
-                            imageVector = Icons.Rounded.ErrorOutline,
-                            contentDescription = null,
-                            tint = statusColors.dangerText,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Text(
-                            text = errorMessage,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = statusColors.dangerText
-                        )
-                    }
-                }
+                Spacer(modifier = Modifier.height(4.dp))
 
-                Spacer(modifier = Modifier.height(18.dp))
+                Text(
+                    text = stringResource(R.string.bps_office_name),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
 
-                if (isLoading || isLaunchingSheet) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(50.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
+                Spacer(modifier = Modifier.height(32.dp))
+
+                // Minimal flat sign-in card
+                FlatCard(contentPadding = PaddingValues(20.dp)) {
+                    Text(
+                        text = stringResource(R.string.login_title),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    Text(
+                        text = stringResource(R.string.login_subtitle),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    if (!errorMessage.isNullOrBlank()) {
+                        Spacer(modifier = Modifier.height(16.dp))
                         Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(
+                                    MaterialTheme.colorScheme.errorContainer,
+                                    RoundedCornerShape(8.dp)
+                                )
+                                .padding(12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.Top
                         ) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                strokeWidth = 2.dp,
-                                color = MaterialTheme.colorScheme.primary
+                            Icon(
+                                imageVector = Icons.Rounded.ErrorOutline,
+                                contentDescription = null,
+                                tint = statusColors.dangerText,
+                                modifier = Modifier.size(18.dp)
                             )
                             Text(
-                                text = "Memverifikasi akun Google...",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                text = errorMessage,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = statusColors.dangerText
                             )
                         }
                     }
-                } else {
-                    PrimaryFlatButton(
-                        text = "Masuk dengan Google",
-                        onClick = {
-                            onClearError()
-                            isLaunchingSheet = true
-                            scope.launch {
-                                AuthHelper.launchGoogleSignIn(
-                                    context = context,
-                                    onIdToken = { token ->
-                                        isLaunchingSheet = false
-                                        onGoogleIdToken(token)
-                                    },
-                                    onCancelled = {
-                                        isLaunchingSheet = false
-                                    },
-                                    onError = { message ->
-                                        isLaunchingSheet = false
-                                        onAuthError(message)
-                                    }
+
+                    Spacer(modifier = Modifier.height(20.dp))
+
+                    if (isLoading || isLaunchingSheet) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(48.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Text(
+                                    text = "Memverifikasi akun...",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                        },
-                        leadingIcon = Icons.Rounded.AccountCircle,
-                        modifier = Modifier.testTag("google_sign_in_button")
-                    )
+                        }
+                    } else {
+                        GoogleSignInButton(
+                            onClick = {
+                                onClearError()
+                                isLaunchingSheet = true
+                                scope.launch {
+                                    AuthHelper.launchGoogleSignIn(
+                                        context = context,
+                                        onIdToken = { token ->
+                                            isLaunchingSheet = false
+                                            onGoogleIdToken(token)
+                                        },
+                                        onCancelled = {
+                                            isLaunchingSheet = false
+                                        },
+                                        onError = { message ->
+                                            isLaunchingSheet = false
+                                            onAuthError(message)
+                                        }
+                                    )
+                                }
+                            },
+                            modifier = Modifier.testTag("google_sign_in_button")
+                        )
+                    }
                 }
             }
 
+            // Footer
             Text(
-                text = "Aplikasi produksi aktif • Tanpa mode simulasi • Data tersimpan aman di Firebase Cloud Firestore.",
+                text = stringResource(R.string.login_footer_note),
                 style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(top = 24.dp)
             )
         }
     }
 }
 
 @Composable
-private fun FeatureBullet(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    text: String
+private fun GoogleSignInButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(18.dp)
+    Button(
+        onClick = onClick,
+        modifier = modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp),
+        shape = RoundedCornerShape(8.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary
+        ),
+        elevation = ButtonDefaults.buttonElevation(
+            defaultElevation = 0.dp,
+            pressedElevation = 0.dp,
+            disabledElevation = 0.dp
         )
+    ) {
+        Box(
+            modifier = Modifier
+                .size(22.dp)
+                .clip(CircleShape)
+                .background(Color.White),
+            contentAlignment = Alignment.Center
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.ic_google_g),
+                contentDescription = null,
+                modifier = Modifier.size(14.dp)
+            )
+        }
+        Spacer(modifier = Modifier.width(10.dp))
         Text(
-            text = text,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurface
+            text = "Masuk dengan Google",
+            style = MaterialTheme.typography.labelLarge
         )
     }
 }
@@ -309,26 +330,28 @@ fun ProfileOnboardingScreen(
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            Text(
-                text = "Lengkapi profil petugas",
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onSurface
-            )
-            Text(
-                text = "Akun Google terverifikasi ($email). Data ini disimpan sekali ke Firestore tera-benteng dan terikat ke perangkat ($deviceId).",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = "Lengkapi profil petugas",
+                    style = MaterialTheme.typography.headlineMedium,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = email,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
 
             FlatCard {
                 Text(
-                    text = "Pilih divisi kerja",
+                    text = "Divisi kerja",
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurface
                 )
-                Spacer(modifier = Modifier.height(6.dp))
+                Spacer(modifier = Modifier.height(8.dp))
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -401,7 +424,7 @@ fun ProfileOnboardingScreen(
                         .testTag("onboard_nip_input")
                 )
 
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
                 OutlinedTextField(
                     value = nama,
@@ -422,7 +445,7 @@ fun ProfileOnboardingScreen(
                         .testTag("onboard_name_input")
                 )
 
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -455,7 +478,7 @@ fun ProfileOnboardingScreen(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
                 OutlinedTextField(
                     value = zoneName,
@@ -471,7 +494,7 @@ fun ProfileOnboardingScreen(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
                 OutlinedTextField(
                     value = supervisor,
@@ -489,7 +512,7 @@ fun ProfileOnboardingScreen(
 
                 val displayError = localError ?: errorMessage
                 if (!displayError.isNullOrBlank()) {
-                    Spacer(modifier = Modifier.height(10.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
                     Text(
                         text = displayError,
                         style = MaterialTheme.typography.bodySmall,
@@ -500,7 +523,7 @@ fun ProfileOnboardingScreen(
                 Spacer(modifier = Modifier.height(16.dp))
 
                 PrimaryFlatButton(
-                    text = if (isSaving) "Menyimpan profil..." else "Simpan & mulai bertugas",
+                    text = if (isSaving) "Menyimpan..." else "Simpan & mulai bertugas",
                     enabled = !isSaving,
                     onClick = {
                         if (nip.trim().length < 2 || nama.trim().length < 2) {

@@ -34,7 +34,7 @@ val AppTypography = Typography(
         fontFamily = InterFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 28.sp,
-        lineHeight = 34.sp,
+        lineHeight = 32.sp,
         letterSpacing = (-0.2).sp,
         fontFeatureSettings = "tnum"
     ),
@@ -46,6 +46,12 @@ val AppTypography = Typography(
         letterSpacing = (-0.1).sp
     ),
     headlineSmall = TextStyle(
+        fontFamily = InterFontFamily,
+        fontWeight = FontWeight.SemiBold,
+        fontSize = 18.sp,
+        lineHeight = 24.sp
+    ),
+    titleLarge = TextStyle(
         fontFamily = InterFontFamily,
         fontWeight = FontWeight.SemiBold,
         fontSize = 18.sp,
@@ -66,8 +72,8 @@ val AppTypography = Typography(
     bodyLarge = TextStyle(
         fontFamily = InterFontFamily,
         fontWeight = FontWeight.Normal,
-        fontSize = 15.sp,
-        lineHeight = 22.sp
+        fontSize = 16.sp,
+        lineHeight = 24.sp
     ),
     bodyMedium = TextStyle(
         fontFamily = InterFontFamily,

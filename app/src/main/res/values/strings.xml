@@ -4,11 +4,11 @@
     <string name="bps_office_name">BPS Kabupaten Bengkulu Tengah</string>
 
     <!-- Login -->
-    <string name="login_title">Masuk petugas</string>
-    <string name="login_subtitle">Masuk dengan akun Google Anda untuk memulai shift.</string>
+    <string name="login_title">Masuk</string>
+    <string name="login_subtitle">Gunakan akun Google untuk melanjutkan.</string>
     <string name="login_nip_label">NIP / ID petugas</string>
     <string name="login_button">Masuk</string>
-    <string name="login_footer_note">Terhubung ke Firebase Cloud Firestore tera-benteng.</string>
+    <string name="login_footer_note">Dikembangkan oleh tim Prakom Maganghub 2026</string>
 
     <!-- Bottom Navigation -->
     <string name="nav_home">Beranda</string>

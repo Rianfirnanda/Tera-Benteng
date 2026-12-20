@@ -38,6 +38,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -299,14 +300,22 @@ fun FlatProgressBar(
 
 @Composable
 fun BrandMark(modifier: Modifier = Modifier, sizeDp: Int = 36) {
-    Image(
-        painter = painterResource(id = R.drawable.tera_benteng_icon_1797789204343),
-        contentDescription = "Logo Tera Benteng",
-        contentScale = ContentScale.Crop,
+    val cornerRadius = (sizeDp * 0.24f).dp
+    Box(
         modifier = modifier
             .size(sizeDp.dp)
-            .clip(RoundedCornerShape(10.dp))
-    )
+            .clip(RoundedCornerShape(cornerRadius)),
+        contentAlignment = Alignment.Center
+    ) {
+        Image(
+            painter = painterResource(id = R.drawable.tera_benteng_icon_1797789204343),
+            contentDescription = "Logo Tera Benteng",
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .matchParentSize()
+                .graphicsLayer(scaleX = 1.42f, scaleY = 1.42f)
+        )
+    }
 }
 
 @Composable
