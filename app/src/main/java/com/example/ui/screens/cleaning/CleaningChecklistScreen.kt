@@ -59,7 +59,6 @@ import com.example.data.TaskStatus
 import com.example.ui.components.FlatCard
 import com.example.ui.components.LocalPhotoPreview
 import com.example.ui.components.PrimaryFlatButton
-import com.example.ui.components.SecondaryFlatButton
 import com.example.ui.components.StatusChip
 import com.example.ui.components.StatusTone
 import com.example.ui.components.TaskStatusChip
@@ -73,7 +72,7 @@ fun CleaningChecklistScreen(
     task: CheckpointTask,
     onToggleItem: (taskId: String, itemId: String) -> Unit,
     onChangeProofMode: (taskId: String, mode: ProofMode) -> Unit,
-    onSavePhoto: (task: CheckpointTask, isBefore: Boolean, sourceFile: File?, simulateOnly: Boolean) -> Unit,
+    onSavePhoto: (task: CheckpointTask, isBefore: Boolean, sourceFile: File) -> Unit,
     onSubmitComplete: (taskId: String, note: String) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
@@ -100,10 +99,10 @@ fun CleaningChecklistScreen(
     ) { success ->
         val file = pendingTempFile
         if (success && file != null) {
-            onSavePhoto(task, pendingCaptureIsBefore, file, false)
+            onSavePhoto(task, pendingCaptureIsBefore, file)
             cameraNotice = null
         } else {
-            cameraNotice = "Kamera dibatalkan atau tidak tersedia di emulator."
+            cameraNotice = "Pengambilan foto dibatalkan."
         }
     }
 
@@ -119,7 +118,7 @@ fun CleaningChecklistScreen(
                 pendingTempFile = file
                 takePictureLauncher.launch(uri)
             }.onFailure {
-                cameraNotice = "Kamera tidak dapat dibuka. Gunakan tombol simulasi kamera."
+                cameraNotice = "Kamera perangkat tidak dapat dibuka."
             }
         } else {
             cameraNotice = "Izin kamera wajib untuk mengambil foto bukti langsung (tanpa galeri)."
@@ -141,7 +140,7 @@ fun CleaningChecklistScreen(
                 pendingTempFile = file
                 takePictureLauncher.launch(uri)
             }.onFailure {
-                cameraNotice = "Kamera tidak tersedia di perangkat ini. Gunakan simulasi kamera."
+                cameraNotice = "Kamera tidak tersedia pada perangkat ini."
             }
         } else {
             cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
@@ -279,7 +278,7 @@ fun CleaningChecklistScreen(
             }
         }
 
-        // Proof Mode selector (Rutin vs Keluhan/Tumpahan)
+        // Proof Mode selector
         item {
             FlatCard(contentPadding = PaddingValues(12.dp)) {
                 Text(
@@ -319,7 +318,7 @@ fun CleaningChecklistScreen(
             }
         }
 
-        // Photo Proof section (camera button unlocked ONLY after all checklist items checked)
+        // Photo Proof section (camera-only, unlocked after all checklist checked)
         item {
             FlatCard {
                 if (!allChecklistChecked) {
@@ -340,7 +339,7 @@ fun CleaningChecklistScreen(
                                 modifier = Modifier.size(18.dp)
                             )
                             Text(
-                                text = "Centang seluruh item checklist wajib (${checkedCount}/$totalChecklist) untuk membuka kamera bukti.",
+                                text = "Centang seluruh item checklist wajib ($checkedCount/$totalChecklist) untuk membuka kamera bukti.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = statusColors.warningText
                             )
@@ -363,29 +362,13 @@ fun CleaningChecklistScreen(
                         height = 170.dp
                     )
                     Spacer(modifier = Modifier.height(8.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        PrimaryFlatButton(
-                            text = "Kamera Sebelum",
-                            onClick = { launchCameraCapture(true) },
-                            enabled = allChecklistChecked,
-                            leadingIcon = Icons.Rounded.CameraAlt,
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("cs_camera_before_button")
-                        )
-                        SecondaryFlatButton(
-                            text = "Simulasi",
-                            onClick = { onSavePhoto(task, true, null, true) },
-                            borderColor = if (allChecklistChecked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-                            contentColor = if (allChecklistChecked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier
-                                .weight(0.6f)
-                                .testTag("cs_sim_before_button")
-                        )
-                    }
+                    PrimaryFlatButton(
+                        text = "Ambil foto Sebelum",
+                        onClick = { launchCameraCapture(true) },
+                        enabled = allChecklistChecked,
+                        leadingIcon = Icons.Rounded.CameraAlt,
+                        modifier = Modifier.testTag("cs_camera_before_button")
+                    )
                     Spacer(modifier = Modifier.height(14.dp))
                 }
 
@@ -402,31 +385,13 @@ fun CleaningChecklistScreen(
                     height = 170.dp
                 )
                 Spacer(modifier = Modifier.height(8.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    PrimaryFlatButton(
-                        text = "Kamera Sesudah",
-                        onClick = { launchCameraCapture(false) },
-                        enabled = allChecklistChecked,
-                        leadingIcon = Icons.Rounded.CameraAlt,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("cs_camera_after_button")
-                    )
-                    SecondaryFlatButton(
-                        text = "Simulasi",
-                        onClick = {
-                            if (allChecklistChecked) onSavePhoto(task, false, null, true)
-                        },
-                        borderColor = if (allChecklistChecked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
-                        contentColor = if (allChecklistChecked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier
-                            .weight(0.6f)
-                            .testTag("cs_sim_after_button")
-                    )
-                }
+                PrimaryFlatButton(
+                    text = "Ambil foto Sesudah",
+                    onClick = { launchCameraCapture(false) },
+                    enabled = allChecklistChecked,
+                    leadingIcon = Icons.Rounded.CameraAlt,
+                    modifier = Modifier.testTag("cs_camera_after_button")
+                )
 
                 if (cameraNotice != null) {
                     Spacer(modifier = Modifier.height(8.dp))
@@ -462,7 +427,7 @@ fun CleaningChecklistScreen(
             )
             Spacer(modifier = Modifier.height(12.dp))
             PrimaryFlatButton(
-                text = "Simpan bukti & selesaikan tugas",
+                text = "Kirim laporan ke Firebase",
                 onClick = {
                     onSubmitComplete(task.id, noteText)
                     onBack()

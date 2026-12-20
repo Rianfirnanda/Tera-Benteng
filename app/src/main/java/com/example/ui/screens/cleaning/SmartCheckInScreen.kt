@@ -4,24 +4,17 @@ import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Logout
@@ -32,8 +25,6 @@ import androidx.compose.material.icons.rounded.GpsFixed
 import androidx.compose.material.icons.rounded.LocationOff
 import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.Shield
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -53,7 +44,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.example.data.AttendanceState
-import com.example.data.GpsTestMode
 import com.example.data.LiveGpsReading
 import com.example.data.OfficeConfig
 import com.example.ui.components.FlatCard
@@ -64,6 +54,7 @@ import com.example.ui.components.StatusChip
 import com.example.ui.components.StatusTone
 import com.example.ui.theme.SipantauThemeTokens
 import com.example.ui.theme.tabular
+import com.example.utils.LocationHelper
 import com.example.utils.PhotoWatermarkHelper
 import kotlinx.coroutines.launch
 import java.io.File
@@ -72,9 +63,8 @@ import java.io.File
 fun SmartCheckInScreen(
     attendance: AttendanceState,
     gpsReading: LiveGpsReading,
-    gpsTestMode: GpsTestMode,
-    onChangeGpsMode: (GpsTestMode) -> Unit,
-    onCaptureSelfie: suspend (sourceFile: File?, simulateOnly: Boolean) -> String,
+    onRefreshGps: suspend () -> Unit,
+    onCaptureSelfie: suspend (sourceFile: File) -> String?,
     onConfirmCheckIn: (selfiePhotoPath: String) -> Unit,
     onCheckOut: () -> Unit,
     onBack: () -> Unit,
@@ -87,6 +77,7 @@ fun SmartCheckInScreen(
     var selfiePath by remember { mutableStateOf(attendance.selfiePhotoPath) }
     var pendingTempFile by remember { mutableStateOf<File?>(null) }
     var cameraWarning by remember { mutableStateOf<String?>(null) }
+    var isRefreshingGps by remember { mutableStateOf(false) }
 
     val takePictureLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicture()
@@ -94,11 +85,16 @@ fun SmartCheckInScreen(
         val file = pendingTempFile
         if (success && file != null) {
             scope.launch {
-                selfiePath = onCaptureSelfie(file, false)
-                cameraWarning = null
+                val saved = onCaptureSelfie(file)
+                if (saved != null) {
+                    selfiePath = saved
+                    cameraWarning = null
+                } else {
+                    cameraWarning = "Foto gagal diproses. Ulangi pengambilan swafoto dari kamera."
+                }
             }
         } else {
-            cameraWarning = "Pengambilan swafoto dibatalkan atau kamera tidak tersedia di emulator."
+            cameraWarning = "Pengambilan swafoto dibatalkan."
         }
     }
 
@@ -111,7 +107,7 @@ fun SmartCheckInScreen(
                 pendingTempFile = file
                 takePictureLauncher.launch(uri)
             }.onFailure {
-                cameraWarning = "Kamera perangkat tidak dapat dibuka. Gunakan tombol simulasi kamera untuk pengujian."
+                cameraWarning = "Kamera perangkat tidak dapat dibuka."
             }
         } else {
             cameraWarning = "Izin kamera wajib diberikan untuk mengambil swafoto langsung (tanpa galeri)."
@@ -121,14 +117,31 @@ fun SmartCheckInScreen(
     val locationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
     ) {
-        onChangeGpsMode(GpsTestMode.REAL_GPS)
+        scope.launch {
+            isRefreshingGps = true
+            onRefreshGps()
+            isRefreshingGps = false
+        }
     }
 
     LaunchedEffect(Unit) {
-        onChangeGpsMode(gpsTestMode)
+        if (!LocationHelper.hasLocationPermission(context)) {
+            locationPermissionLauncher.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+                )
+            )
+        } else {
+            isRefreshingGps = true
+            onRefreshGps()
+            isRefreshingGps = false
+        }
     }
 
-    val canCheckIn = !gpsReading.isMockDetected &&
+    val canCheckIn = gpsReading.isPermissionGranted &&
+        gpsReading.hasFix &&
+        !gpsReading.isMockDetected &&
         gpsReading.isInsideGeofence &&
         !selfiePath.isNullOrBlank()
 
@@ -136,7 +149,7 @@ fun SmartCheckInScreen(
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background),
-        contentPadding = PaddingValues(16.dp),
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
@@ -157,7 +170,7 @@ fun SmartCheckInScreen(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "Validasi radius Haversine ≤ 50 m & Anti Fake GPS",
+                        text = "Validasi GPS asli Haversine ≤ 50 m & Anti Fake GPS",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -165,69 +178,12 @@ fun SmartCheckInScreen(
             }
         }
 
-        // GPS Test Mode Switcher (for testing inside streaming emulator)
+        // Real GPS Geofence & Anti Fake GPS validation card
         item {
-            FlatCard(contentPadding = PaddingValues(12.dp)) {
-                Text(
-                    text = "Sumber koordinat GPS (pengujian emulator)",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    GpsTestMode.entries.forEach { mode ->
-                        val selected = mode == gpsTestMode
-                        FilterChip(
-                            selected = selected,
-                            onClick = {
-                                if (mode == GpsTestMode.REAL_GPS) {
-                                    locationPermissionLauncher.launch(
-                                        arrayOf(
-                                            Manifest.permission.ACCESS_FINE_LOCATION,
-                                            Manifest.permission.ACCESS_COARSE_LOCATION
-                                        )
-                                    )
-                                } else {
-                                    onChangeGpsMode(mode)
-                                }
-                            },
-                            label = {
-                                Text(
-                                    text = when (mode) {
-                                        GpsTestMode.REAL_GPS -> "GPS perangkat"
-                                        GpsTestMode.SIM_INSIDE -> "Dalam area (12 m)"
-                                        GpsTestMode.SIM_OUTSIDE -> "Luar area (148 m)"
-                                        GpsTestMode.SIM_MOCK -> "Fake GPS aktif"
-                                    },
-                                    style = MaterialTheme.typography.labelMedium
-                                )
-                            },
-                            shape = CircleShape,
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .testTag("gps_mode_${mode.name}"),
-                            border = BorderStroke(
-                                1.dp,
-                                if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
-                            ),
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                                selectedLabelColor = MaterialTheme.colorScheme.primary
-                            )
-                        )
-                    }
-                }
-            }
-        }
-
-        // Geofence & Anti Fake GPS validation card
-        item {
-            val isInvalid = gpsReading.isMockDetected || !gpsReading.isInsideGeofence
+            val isInvalid = !gpsReading.isPermissionGranted ||
+                !gpsReading.hasFix ||
+                gpsReading.isMockDetected ||
+                !gpsReading.isInsideGeofence
             FlatCard(
                 containerColor = if (isInvalid) MaterialTheme.colorScheme.errorContainer else statusColors.successContainer,
                 borderColor = if (isInvalid) MaterialTheme.colorScheme.error.copy(alpha = 0.55f) else statusColors.success.copy(alpha = 0.45f)
@@ -239,7 +195,7 @@ fun SmartCheckInScreen(
                     Icon(
                         imageVector = when {
                             gpsReading.isMockDetected -> Icons.Rounded.ErrorOutline
-                            !gpsReading.isInsideGeofence -> Icons.Rounded.LocationOff
+                            !gpsReading.isPermissionGranted || !gpsReading.hasFix || !gpsReading.isInsideGeofence -> Icons.Rounded.LocationOff
                             else -> Icons.Rounded.GpsFixed
                         },
                         contentDescription = null,
@@ -249,8 +205,10 @@ fun SmartCheckInScreen(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = when {
+                                !gpsReading.isPermissionGranted -> "Izin lokasi GPS belum diaktifkan"
+                                !gpsReading.hasFix -> gpsReading.sourceLabel
                                 gpsReading.isMockDetected -> "Peringatan: Fake GPS / Mock Location terdeteksi"
-                                !gpsReading.isInsideGeofence -> "Peringatan: Di luar radius kantor (${gpsReading.distanceMeters} m)"
+                                !gpsReading.isInsideGeofence -> "Di luar radius kantor (${gpsReading.distanceMeters} m)"
                                 else -> "Lokasi valid • Dalam area kantor (${gpsReading.distanceMeters} m)"
                             },
                             style = MaterialTheme.typography.titleSmall.tabular().copy(fontWeight = FontWeight.SemiBold),
@@ -258,8 +216,10 @@ fun SmartCheckInScreen(
                         )
                         Text(
                             text = when {
-                                gpsReading.isMockDetected -> "Matikan aplikasi lokasi palsu / Mock Location. Tombol Check-in dinonaktifkan."
-                                !gpsReading.isInsideGeofence -> "Dekati kantor BPS (maksimal ${OfficeConfig.MAX_GEOFENCE_RADIUS_METERS.toInt()} m). Tombol Check-in dinonaktifkan."
+                                !gpsReading.isPermissionGranted -> "Berikan izin lokasi agar jarak dari kantor BPS dapat divalidasi."
+                                !gpsReading.hasFix -> "Pastikan layanan lokasi perangkat aktif lalu tekan perbarui."
+                                gpsReading.isMockDetected -> "Matikan aplikasi lokasi palsu / Mock Location. Check-in dinonaktifkan."
+                                !gpsReading.isInsideGeofence -> "Dekati kantor BPS (maksimal ${OfficeConfig.MAX_GEOFENCE_RADIUS_METERS.toInt()} m). Check-in dinonaktifkan."
                                 else -> "Anti Fake GPS aman • Jarak Haversine ${gpsReading.distanceMeters} m ≤ 50 m."
                             },
                             style = MaterialTheme.typography.bodySmall,
@@ -276,14 +236,26 @@ fun SmartCheckInScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Koordinat: ${OfficeConfig.formatCoordinates(gpsReading.latitude, gpsReading.longitude)}",
+                        text = if (gpsReading.hasFix) {
+                            "GPS: ${OfficeConfig.formatCoordinates(gpsReading.latitude, gpsReading.longitude)}"
+                        } else {
+                            "GPS: belum terkunci"
+                        },
                         style = MaterialTheme.typography.labelSmall.tabular(),
                         color = if (isInvalid) statusColors.dangerText else statusColors.successText
                     )
                     StatusChip(
-                        label = if (gpsReading.isMockDetected) "Mock aktif" else "GPS asli",
+                        label = when {
+                            gpsReading.isMockDetected -> "Mock aktif"
+                            gpsReading.hasFix -> "GPS asli"
+                            else -> "Menunggu"
+                        },
                         icon = Icons.Rounded.Shield,
-                        tone = if (gpsReading.isMockDetected) StatusTone.DANGER else StatusTone.SUCCESS
+                        tone = when {
+                            gpsReading.isMockDetected -> StatusTone.DANGER
+                            gpsReading.hasFix -> StatusTone.SUCCESS
+                            else -> StatusTone.WARNING
+                        }
                     )
                 }
 
@@ -293,10 +265,34 @@ fun SmartCheckInScreen(
                     style = MaterialTheme.typography.labelSmall.tabular(),
                     color = if (isInvalid) statusColors.dangerText.copy(alpha = 0.85f) else statusColors.successText.copy(alpha = 0.85f)
                 )
+
+                Spacer(modifier = Modifier.height(10.dp))
+                SecondaryFlatButton(
+                    text = if (isRefreshingGps) "Memperbarui GPS..." else "Perbarui lokasi GPS",
+                    enabled = !isRefreshingGps,
+                    onClick = {
+                        if (!LocationHelper.hasLocationPermission(context)) {
+                            locationPermissionLauncher.launch(
+                                arrayOf(
+                                    Manifest.permission.ACCESS_FINE_LOCATION,
+                                    Manifest.permission.ACCESS_COARSE_LOCATION
+                                )
+                            )
+                        } else {
+                            scope.launch {
+                                isRefreshingGps = true
+                                onRefreshGps()
+                                isRefreshingGps = false
+                            }
+                        }
+                    },
+                    leadingIcon = Icons.Rounded.MyLocation,
+                    modifier = Modifier.testTag("checkin_refresh_gps_button")
+                )
             }
         }
 
-        // Camera-only Selfie capture card (no gallery)
+        // Camera-only Selfie capture card (no gallery, no simulation)
         item {
             FlatCard {
                 Row(
@@ -311,7 +307,7 @@ fun SmartCheckInScreen(
                             color = MaterialTheme.colorScheme.onSurface
                         )
                         Text(
-                            text = "Diambil langsung dari kamera tanpa akses galeri, ber-watermark permanen.",
+                            text = "Diambil langsung dari kamera perangkat tanpa akses galeri, ber-watermark permanen.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -354,7 +350,7 @@ fun SmartCheckInScreen(
                                 pendingTempFile = file
                                 takePictureLauncher.launch(uri)
                             }.onFailure {
-                                cameraWarning = "Kamera tidak tersedia di perangkat ini. Gunakan simulasi kamera."
+                                cameraWarning = "Kamera tidak tersedia pada perangkat ini."
                             }
                         } else {
                             cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
@@ -362,20 +358,6 @@ fun SmartCheckInScreen(
                     },
                     leadingIcon = Icons.Rounded.CameraAlt,
                     modifier = Modifier.testTag("checkin_take_selfie_button")
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                SecondaryFlatButton(
-                    text = "Simulasi kamera swafoto (emulator)",
-                    onClick = {
-                        scope.launch {
-                            selfiePath = onCaptureSelfie(null, true)
-                            cameraWarning = null
-                        }
-                    },
-                    leadingIcon = Icons.Rounded.MyLocation,
-                    modifier = Modifier.testTag("checkin_simulate_selfie_button")
                 )
             }
         }
@@ -399,7 +381,9 @@ fun SmartCheckInScreen(
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = when {
-                        gpsReading.isMockDetected -> "Dinonaktifkan: nonaktifkan Fake GPS / Mock Location terlebih dahulu."
+                        !gpsReading.isPermissionGranted -> "Dinonaktifkan: aktifkan izin lokasi GPS terlebih dahulu."
+                        !gpsReading.hasFix -> "Dinonaktifkan: tunggu sinyal GPS perangkat terkunci."
+                        gpsReading.isMockDetected -> "Dinonaktifkan: nonaktifkan Fake GPS / Mock Location."
                         !gpsReading.isInsideGeofence -> "Dinonaktifkan: perangkat berada di luar radius 50 meter."
                         selfiePath.isNullOrBlank() -> "Dinonaktifkan: ambil swafoto langsung terlebih dahulu."
                         else -> ""

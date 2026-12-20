@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "Sipantau BPS"
+rootProject.name = "Tera Benteng"
 
 include(":app")

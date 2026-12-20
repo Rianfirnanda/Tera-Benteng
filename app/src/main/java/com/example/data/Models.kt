@@ -56,12 +56,14 @@ data class UserProfile(
 )
 
 data class AttendanceState(
-    val isCheckedIn: Boolean,
-    val checkInTime: String?,
-    val gpsDistanceMeters: Int,
-    val isInsideGeofence: Boolean,
-    val isMockLocationClean: Boolean,
-    val dateLabel: String,
+    val docId: String? = null,
+    val isCheckedIn: Boolean = false,
+    val checkInTime: String? = null,
+    val checkOutTime: String? = null,
+    val gpsDistanceMeters: Int = 0,
+    val isInsideGeofence: Boolean = false,
+    val isMockLocationClean: Boolean = true,
+    val dateLabel: String = "Hari ini",
     val latitude: Double = OfficeConfig.OFFICE_LAT,
     val longitude: Double = OfficeConfig.OFFICE_LNG,
     val selfiePhotoPath: String? = null
@@ -134,6 +136,7 @@ data class IncidentTicket(
 )
 
 data class ShiftScheduleItem(
+    val id: String = "",
     val dayLabel: String,
     val dateLabel: String,
     val timeRange: String,
@@ -154,19 +157,14 @@ data class KpiMetrics(
         }
 }
 
-enum class GpsTestMode(val label: String) {
-    REAL_GPS("GPS perangkat"),
-    SIM_INSIDE("Simulasi dalam area (12 m)"),
-    SIM_OUTSIDE("Simulasi luar area (148 m)"),
-    SIM_MOCK("Simulasi Fake GPS aktif")
-}
-
 data class LiveGpsReading(
     val latitude: Double,
     val longitude: Double,
     val distanceMeters: Int,
     val isInsideGeofence: Boolean,
     val isMockDetected: Boolean,
+    val hasFix: Boolean,
     val sourceLabel: String,
-    val isPermissionGranted: Boolean
+    val isPermissionGranted: Boolean,
+    val accuracyMeters: Float? = null
 )

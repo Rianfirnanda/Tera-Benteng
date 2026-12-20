@@ -65,7 +65,7 @@ import java.io.File
 @Composable
 fun SecurityGuestLogScreen(
     guests: List<GuestLogEntry>,
-    onCaptureIdPhoto: suspend (visitorName: String, sourceFile: File?, simulateOnly: Boolean) -> String,
+    onCaptureIdPhoto: suspend (visitorName: String, sourceFile: File) -> String?,
     onAddGuest: (name: String, originAndPurpose: String, badgeNumber: String, idCardPhotoPath: String?) -> Unit,
     onCheckOutGuest: (String) -> Unit,
     modifier: Modifier = Modifier
@@ -126,87 +126,99 @@ fun SecurityGuestLogScreen(
                 )
                 MetricCell(
                     value = guests.size.toString(),
-                    label = "Total hari ini",
+                    label = "Total",
                     valueColor = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.weight(1f)
                 )
             }
         }
 
-        items(guests, key = { it.id }) { guest ->
-            FlatCard(onClick = { selectedGuest = guest }) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.Top
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = guest.visitorName,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = guest.originAndPurpose,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    if (guest.status == GuestStatus.INSIDE) {
-                        StatusChip(
-                            label = "Di dalam",
-                            icon = Icons.Rounded.Schedule,
-                            tone = StatusTone.PRIMARY
-                        )
-                    } else {
-                        StatusChip(
-                            label = "Keluar",
-                            icon = Icons.Rounded.CheckCircle,
-                            tone = StatusTone.SUCCESS
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+        if (guests.isEmpty()) {
+            item {
+                FlatCard {
                     Text(
-                        text = "Kartu: ${guest.badgeNumber}",
-                        style = MaterialTheme.typography.labelMedium.tabular().copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = if (guest.checkOutTime != null) {
-                            "${guest.checkInTime} – ${guest.checkOutTime}"
-                        } else {
-                            "Masuk: ${guest.checkInTime}"
-                        },
-                        style = MaterialTheme.typography.bodySmall.tabular(),
+                        text = "Belum ada catatan tamu hari ini di Firestore.",
+                        style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
+            }
+        } else {
+            items(guests, key = { it.id }) { guest ->
+                FlatCard(onClick = { selectedGuest = guest }) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = guest.visitorName,
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = guest.originAndPurpose,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        if (guest.status == GuestStatus.INSIDE) {
+                            StatusChip(
+                                label = "Di dalam",
+                                icon = Icons.Rounded.Schedule,
+                                tone = StatusTone.PRIMARY
+                            )
+                        } else {
+                            StatusChip(
+                                label = "Keluar",
+                                icon = Icons.Rounded.CheckCircle,
+                                tone = StatusTone.SUCCESS
+                            )
+                        }
+                    }
 
-                if (!guest.idCardPhotoPath.isNullOrBlank()) {
-                    Spacer(modifier = Modifier.height(6.dp))
-                    StatusChip(
-                        label = "Foto KTP terlampir",
-                        icon = Icons.Rounded.Badge,
-                        tone = StatusTone.SUCCESS
-                    )
-                }
+                    Spacer(modifier = Modifier.height(10.dp))
 
-                if (guest.status == GuestStatus.INSIDE) {
-                    Spacer(modifier = Modifier.height(12.dp))
-                    SecondaryFlatButton(
-                        text = "Catat waktu keluar",
-                        onClick = { onCheckOutGuest(guest.id) },
-                        leadingIcon = Icons.AutoMirrored.Rounded.Logout,
-                        modifier = Modifier.testTag("sec_checkout_guest_${guest.id}")
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Kartu: ${guest.badgeNumber}",
+                            style = MaterialTheme.typography.labelMedium.tabular().copy(fontWeight = FontWeight.SemiBold),
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = if (guest.checkOutTime != null) {
+                                "${guest.checkInTime} – ${guest.checkOutTime}"
+                            } else {
+                                "Masuk: ${guest.checkInTime}"
+                            },
+                            style = MaterialTheme.typography.bodySmall.tabular(),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+
+                    if (!guest.idCardPhotoPath.isNullOrBlank()) {
+                        Spacer(modifier = Modifier.height(6.dp))
+                        StatusChip(
+                            label = "Foto KTP terlampir",
+                            icon = Icons.Rounded.Badge,
+                            tone = StatusTone.SUCCESS
+                        )
+                    }
+
+                    if (guest.status == GuestStatus.INSIDE) {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        SecondaryFlatButton(
+                            text = "Catat waktu keluar",
+                            onClick = { onCheckOutGuest(guest.id) },
+                            leadingIcon = Icons.AutoMirrored.Rounded.Logout,
+                            modifier = Modifier.testTag("sec_checkout_guest_${guest.id}")
+                        )
+                    }
                 }
             }
         }
@@ -234,7 +246,7 @@ fun SecurityGuestLogScreen(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AddGuestBottomSheet(
-    onCaptureIdPhoto: suspend (visitorName: String, sourceFile: File?, simulateOnly: Boolean) -> String,
+    onCaptureIdPhoto: suspend (visitorName: String, sourceFile: File) -> String?,
     onSubmit: (String, String, String, String?) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -256,11 +268,16 @@ private fun AddGuestBottomSheet(
         val file = pendingTempFile
         if (success && file != null) {
             scope.launch {
-                idPhotoPath = onCaptureIdPhoto(name.ifBlank { "Tamu" }, file, false)
-                notice = null
+                val saved = onCaptureIdPhoto(name.ifBlank { "Tamu" }, file)
+                if (saved != null) {
+                    idPhotoPath = saved
+                    notice = null
+                } else {
+                    notice = "Foto gagal diproses. Coba ambil ulang dari kamera."
+                }
             }
         } else {
-            notice = "Kamera dibatalkan atau tidak tersedia di emulator."
+            notice = "Pengambilan foto KTP dibatalkan."
         }
     }
 
@@ -273,7 +290,7 @@ private fun AddGuestBottomSheet(
                 pendingTempFile = file
                 takePictureLauncher.launch(uri)
             }.onFailure {
-                notice = "Kamera tidak dapat dibuka. Gunakan simulasi kamera."
+                notice = "Kamera perangkat tidak dapat dibuka."
             }
         } else {
             notice = "Izin kamera diperlukan untuk memotret KTP/identitas tamu."
@@ -372,47 +389,28 @@ private fun AddGuestBottomSheet(
                 Text(text = notice!!, style = MaterialTheme.typography.bodySmall, color = statusColors.warningText)
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                PrimaryFlatButton(
-                    text = "Foto KTP",
-                    onClick = {
-                        val hasCam = ContextCompat.checkSelfPermission(
-                            context,
-                            Manifest.permission.CAMERA
-                        ) == PackageManager.PERMISSION_GRANTED
-                        if (hasCam) {
-                            runCatching {
-                                val (file, uri) = PhotoWatermarkHelper.createTempCameraUri(context, "ktp_tamu")
-                                pendingTempFile = file
-                                takePictureLauncher.launch(uri)
-                            }.onFailure {
-                                notice = "Kamera tidak tersedia di emulator. Gunakan simulasi."
-                            }
-                        } else {
-                            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+            PrimaryFlatButton(
+                text = if (idPhotoPath.isNullOrBlank()) "Ambil foto KTP" else "Ambil ulang foto KTP",
+                onClick = {
+                    val hasCam = ContextCompat.checkSelfPermission(
+                        context,
+                        Manifest.permission.CAMERA
+                    ) == PackageManager.PERMISSION_GRANTED
+                    if (hasCam) {
+                        runCatching {
+                            val (file, uri) = PhotoWatermarkHelper.createTempCameraUri(context, "ktp_tamu")
+                            pendingTempFile = file
+                            takePictureLauncher.launch(uri)
+                        }.onFailure {
+                            notice = "Kamera tidak tersedia pada perangkat ini."
                         }
-                    },
-                    leadingIcon = Icons.Rounded.CameraAlt,
-                    modifier = Modifier.weight(1f)
-                )
-                SecondaryFlatButton(
-                    text = "Simulasi",
-                    onClick = {
-                        scope.launch {
-                            idPhotoPath = onCaptureIdPhoto(name.ifBlank { "Tamu" }, null, true)
-                            notice = null
-                        }
-                    },
-                    borderColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier
-                        .weight(0.6f)
-                        .testTag("guest_sim_ktp_button")
-                )
-            }
+                    } else {
+                        cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                    }
+                },
+                leadingIcon = Icons.Rounded.CameraAlt,
+                modifier = Modifier.testTag("guest_camera_ktp_button")
+            )
 
             if (errorMsg != null) {
                 Text(
@@ -428,7 +426,7 @@ private fun AddGuestBottomSheet(
                     if (name.isBlank() || origin.isBlank()) {
                         errorMsg = "Nama tamu dan instansi/keperluan wajib diisi."
                     } else {
-                        onSubmit(name, origin, badge, idPhotoPath)
+                        onSubmit(name, origin, badge.ifBlank { "TAMU" }, idPhotoPath)
                     }
                 },
                 leadingIcon = Icons.Rounded.CheckCircle,

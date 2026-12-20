@@ -54,7 +54,6 @@ import com.example.data.IncidentTicket
 import com.example.ui.components.FlatCard
 import com.example.ui.components.LocalPhotoPreview
 import com.example.ui.components.PrimaryFlatButton
-import com.example.ui.components.SecondaryFlatButton
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.StatusChip
 import com.example.ui.components.StatusTone
@@ -67,7 +66,7 @@ import java.io.File
 @Composable
 fun SosIncidentScreen(
     tickets: List<IncidentTicket>,
-    onCaptureIncidentPhoto: suspend (title: String, sourceFile: File?, simulateOnly: Boolean) -> String,
+    onCaptureIncidentPhoto: suspend (title: String, sourceFile: File) -> String?,
     onSubmitIncident: (title: String, location: String, priority: IncidentPriority, description: String, photoPath: String?) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
@@ -79,7 +78,7 @@ fun SosIncidentScreen(
     val categories = listOf("Gangguan keamanan", "Kebakaran", "Pencurian", "Kerusakan fasilitas")
     var selectedCategory by remember { mutableStateOf(categories.first()) }
     var selectedPriority by remember { mutableStateOf(IncidentPriority.SOS) }
-    var location by remember { mutableStateOf("Area parkir (PRK-002)") }
+    var location by remember { mutableStateOf("Gerbang utama") }
     var description by remember { mutableStateOf("") }
     var photoPath by remember { mutableStateOf<String?>(null) }
     var pendingTempFile by remember { mutableStateOf<File?>(null) }
@@ -91,11 +90,16 @@ fun SosIncidentScreen(
         val file = pendingTempFile
         if (success && file != null) {
             scope.launch {
-                photoPath = onCaptureIncidentPhoto(selectedCategory, file, false)
-                notice = null
+                val saved = onCaptureIncidentPhoto(selectedCategory, file)
+                if (saved != null) {
+                    photoPath = saved
+                    notice = null
+                } else {
+                    notice = "Foto gagal diproses. Coba ambil ulang dari kamera."
+                }
             }
         } else {
-            notice = "Kamera dibatalkan atau tidak tersedia di emulator."
+            notice = "Pengambilan foto dibatalkan."
         }
     }
 
@@ -108,7 +112,7 @@ fun SosIncidentScreen(
                 pendingTempFile = file
                 takePictureLauncher.launch(uri)
             }.onFailure {
-                notice = "Kamera tidak dapat dibuka. Gunakan simulasi kamera."
+                notice = "Kamera perangkat tidak dapat dibuka."
             }
         } else {
             notice = "Izin kamera diperlukan untuk melampirkan foto bukti."
@@ -140,7 +144,7 @@ fun SosIncidentScreen(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "Prioritas tinggi dikirim ke supervisor dan danru (tersimpan di Room).",
+                        text = "Terkirim real-time ke Firestore tera-benteng.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -270,52 +274,33 @@ fun SosIncidentScreen(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    PrimaryFlatButton(
-                        text = "Ambil foto",
-                        onClick = {
-                            val hasCam = ContextCompat.checkSelfPermission(
-                                context,
-                                Manifest.permission.CAMERA
-                            ) == PackageManager.PERMISSION_GRANTED
-                            if (hasCam) {
-                                runCatching {
-                                    val (file, uri) = PhotoWatermarkHelper.createTempCameraUri(context, "insiden")
-                                    pendingTempFile = file
-                                    takePictureLauncher.launch(uri)
-                                }.onFailure {
-                                    notice = "Kamera tidak tersedia di emulator. Gunakan simulasi."
-                                }
-                            } else {
-                                cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                PrimaryFlatButton(
+                    text = if (photoPath.isNullOrBlank()) "Ambil foto bukti" else "Ambil ulang foto bukti",
+                    onClick = {
+                        val hasCam = ContextCompat.checkSelfPermission(
+                            context,
+                            Manifest.permission.CAMERA
+                        ) == PackageManager.PERMISSION_GRANTED
+                        if (hasCam) {
+                            runCatching {
+                                val (file, uri) = PhotoWatermarkHelper.createTempCameraUri(context, "insiden")
+                                pendingTempFile = file
+                                takePictureLauncher.launch(uri)
+                            }.onFailure {
+                                notice = "Kamera tidak tersedia pada perangkat ini."
                             }
-                        },
-                        leadingIcon = Icons.Rounded.CameraAlt,
-                        modifier = Modifier.weight(1f)
-                    )
-                    SecondaryFlatButton(
-                        text = "Simulasi",
-                        onClick = {
-                            scope.launch {
-                                photoPath = onCaptureIncidentPhoto(selectedCategory, null, true)
-                                notice = null
-                            }
-                        },
-                        borderColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier
-                            .weight(0.6f)
-                            .testTag("sos_sim_photo_button")
-                    )
-                }
+                        } else {
+                            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                        }
+                    },
+                    leadingIcon = Icons.Rounded.CameraAlt,
+                    modifier = Modifier.testTag("sos_camera_photo_button")
+                )
 
                 Spacer(modifier = Modifier.height(14.dp))
 
                 PrimaryFlatButton(
-                    text = if (selectedPriority == IncidentPriority.SOS) "Kirim peringatan SOS" else "Simpan tiket insiden",
+                    text = if (selectedPriority == IncidentPriority.SOS) "Kirim peringatan SOS" else "Kirim tiket insiden",
                     onClick = {
                         onSubmitIncident(
                             selectedCategory,
@@ -339,48 +324,60 @@ fun SosIncidentScreen(
             SectionHeader(title = "Daftar tiket insiden (${tickets.size})")
         }
 
-        items(tickets, key = { it.id }) { ticket ->
-            FlatCard {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.Top
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = ticket.title,
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = "${ticket.location} • ${ticket.reportedAt}",
-                            style = MaterialTheme.typography.bodySmall.tabular(),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    when (ticket.priority) {
-                        IncidentPriority.SOS -> StatusChip("SOS", Icons.Rounded.ReportProblem, StatusTone.DANGER)
-                        IncidentPriority.HIGH -> StatusChip("Tinggi", Icons.Rounded.ReportProblem, StatusTone.WARNING)
-                        IncidentPriority.LOW -> StatusChip(
-                            if (ticket.isResolved) "Selesai" else "Rendah",
-                            if (ticket.isResolved) Icons.Rounded.CheckCircle else Icons.Rounded.Schedule,
-                            if (ticket.isResolved) StatusTone.SUCCESS else StatusTone.NEUTRAL
-                        )
-                    }
-                }
-                Spacer(modifier = Modifier.height(6.dp))
-                Text(
-                    text = ticket.description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                if (!ticket.photoPath.isNullOrBlank()) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    LocalPhotoPreview(
-                        photoPath = ticket.photoPath,
-                        contentDescription = "Foto bukti tiket ${ticket.title}",
-                        height = 120.dp
+        if (tickets.isEmpty()) {
+            item {
+                FlatCard {
+                    Text(
+                        text = "Belum ada tiket insiden tercatat.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                }
+            }
+        } else {
+            items(tickets, key = { it.id }) { ticket ->
+                FlatCard {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = ticket.title,
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "${ticket.location} • ${ticket.reportedAt}",
+                                style = MaterialTheme.typography.bodySmall.tabular(),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        when (ticket.priority) {
+                            IncidentPriority.SOS -> StatusChip("SOS", Icons.Rounded.ReportProblem, StatusTone.DANGER)
+                            IncidentPriority.HIGH -> StatusChip("Tinggi", Icons.Rounded.ReportProblem, StatusTone.WARNING)
+                            IncidentPriority.LOW -> StatusChip(
+                                if (ticket.isResolved) "Selesai" else "Rendah",
+                                if (ticket.isResolved) Icons.Rounded.CheckCircle else Icons.Rounded.Schedule,
+                                if (ticket.isResolved) StatusTone.SUCCESS else StatusTone.NEUTRAL
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(
+                        text = ticket.description,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    if (!ticket.photoPath.isNullOrBlank()) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        LocalPhotoPreview(
+                            photoPath = ticket.photoPath,
+                            contentDescription = "Foto bukti tiket ${ticket.title}",
+                            height = 120.dp
+                        )
+                    }
                 }
             }
         }

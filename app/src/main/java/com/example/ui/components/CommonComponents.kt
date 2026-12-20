@@ -1,6 +1,7 @@
 package com.example.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -38,9 +39,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.R
 import com.example.data.TaskStatus
 import com.example.data.VerificationStatus
 import com.example.ui.theme.SipantauThemeTokens
@@ -201,17 +205,19 @@ fun SecondaryFlatButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    enabled: Boolean = true,
     leadingIcon: ImageVector? = null,
     borderColor: Color = MaterialTheme.colorScheme.outline,
     contentColor: Color = MaterialTheme.colorScheme.onSurface
 ) {
     OutlinedButton(
         onClick = onClick,
+        enabled = enabled,
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 48.dp),
         shape = RoundedCornerShape(8.dp),
-        border = BorderStroke(1.dp, borderColor),
+        border = BorderStroke(1.dp, if (enabled) borderColor else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = contentColor)
     ) {
         if (leadingIcon != null) {
@@ -293,20 +299,14 @@ fun FlatProgressBar(
 
 @Composable
 fun BrandMark(modifier: Modifier = Modifier, sizeDp: Int = 36) {
-    Box(
+    Image(
+        painter = painterResource(id = R.drawable.tera_benteng_icon_1797789204343),
+        contentDescription = "Logo Tera Benteng",
+        contentScale = ContentScale.Crop,
         modifier = modifier
             .size(sizeDp.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .background(MaterialTheme.colorScheme.primary),
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            imageVector = Icons.Rounded.Shield,
-            contentDescription = "Logo Sipantau BPS",
-            tint = MaterialTheme.colorScheme.onPrimary,
-            modifier = Modifier.size((sizeDp * 0.56f).dp)
-        )
-    }
+            .clip(RoundedCornerShape(10.dp))
+    )
 }
 
 @Composable

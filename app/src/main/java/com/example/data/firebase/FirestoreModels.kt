@@ -1,0 +1,306 @@
+package com.example.data.firebase
+
+import androidx.annotation.Keep
+import com.example.data.AttendanceState
+import com.example.data.ChecklistItem
+import com.example.data.CheckpointTask
+import com.example.data.Division
+import com.example.data.ExecutionLogItem
+import com.example.data.GuestLogEntry
+import com.example.data.GuestStatus
+import com.example.data.IncidentPriority
+import com.example.data.IncidentTicket
+import com.example.data.OfficeConfig
+import com.example.data.ProofMode
+import com.example.data.ShiftScheduleItem
+import com.example.data.TaskFrequency
+import com.example.data.TaskStatus
+import com.example.data.UserProfile
+import com.example.data.VerificationStatus
+import com.google.firebase.Timestamp
+import com.google.firebase.firestore.DocumentId
+import com.google.firebase.firestore.IgnoreExtraProperties
+import com.google.firebase.firestore.ServerTimestamp
+
+@Keep
+@IgnoreExtraProperties
+data class UserProfileDoc(
+    @DocumentId val id: String = "",
+    val userId: String = "",
+    val nip: String = "",
+    val nama: String = "",
+    val email: String = "",
+    val divisi: String = "CLEANING",
+    val role: String = "OFFICER",
+    val jabatan: String = "",
+    val siteId: String = "bps-bengkulu-tengah",
+    val siteName: String = OfficeConfig.OFFICE_NAME,
+    val shiftCode: String = "Pagi",
+    val shiftTimeRange: String = "07.00 - 15.00 WIB",
+    val zoneName: String = "",
+    val supervisorName: String = "",
+    val deviceId: String = "",
+    val status: String = "ACTIVE",
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null
+) {
+    fun toDomain(): UserProfile {
+        val division = runCatching { Division.valueOf(divisi) }.getOrDefault(Division.CLEANING)
+        return UserProfile(
+            userId = userId.ifBlank { id },
+            nip = nip,
+            name = nama,
+            division = division,
+            roleLabel = jabatan.ifBlank {
+                if (division == Division.SECURITY) "Petugas Security" else "Petugas Cleaning Service"
+            },
+            siteName = siteName.ifBlank { OfficeConfig.OFFICE_NAME },
+            shiftCode = shiftCode,
+            shiftTimeRange = shiftTimeRange,
+            zoneName = zoneName.ifBlank { "Area Kantor BPS" },
+            supervisorName = supervisorName.ifBlank { "Supervisor BPS" },
+            statusLabel = if (status == "ACTIVE") "Aktif" else "Nonaktif"
+        )
+    }
+}
+
+@Keep
+@IgnoreExtraProperties
+data class CheckpointDoc(
+    @DocumentId val id: String = "",
+    val qrCode: String = "",
+    val title: String = "",
+    val area: String = "",
+    val division: String = "CLEANING",
+    val frequency: String = "DAILY",
+    val scheduleWindow: String = "",
+    val slaMinutes: Long = 30L,
+    val proofMode: String = "AFTER_ONLY",
+    val routeOrder: Long = 0L,
+    val checklistItems: List<String> = emptyList(),
+    val createdByUid: String = "",
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null
+) {
+    fun toDomain(
+        completedTodayLog: ExecutionLogDoc? = null,
+        draftCheckedIds: Set<String> = emptySet(),
+        draftProofMode: ProofMode? = null,
+        draftBeforePath: String? = null,
+        draftAfterPath: String? = null
+    ): CheckpointTask {
+        val div = runCatching { Division.valueOf(division) }.getOrDefault(Division.CLEANING)
+        val freq = runCatching { TaskFrequency.valueOf(frequency) }.getOrDefault(TaskFrequency.DAILY)
+        val baseProof = runCatching { ProofMode.valueOf(proofMode) }.getOrDefault(ProofMode.AFTER_ONLY)
+        val effectiveProof = draftProofMode ?: baseProof
+        val status = when (completedTodayLog?.verificationStatus) {
+            "APPROVED" -> TaskStatus.DONE
+            "REJECTED" -> TaskStatus.REJECTED
+            "PENDING" -> TaskStatus.DONE
+            else -> if (draftCheckedIds.isNotEmpty() || draftBeforePath != null || draftAfterPath != null) {
+                TaskStatus.IN_PROGRESS
+            } else {
+                TaskStatus.PENDING
+            }
+        }
+        val items = checklistItems.mapIndexed { idx, label ->
+            val itemId = "${id}_item_$idx"
+            ChecklistItem(
+                id = itemId,
+                label = label,
+                isChecked = status == TaskStatus.DONE || itemId in draftCheckedIds
+            )
+        }
+        return CheckpointTask(
+            id = id,
+            qrCode = qrCode,
+            title = title,
+            area = area,
+            division = div,
+            frequency = freq,
+            scheduleWindow = scheduleWindow,
+            slaMinutes = slaMinutes.toInt(),
+            status = status,
+            completedAt = completedTodayLog?.timeLabel,
+            checklist = items,
+            note = completedTodayLog?.summary,
+            proofMode = effectiveProof,
+            beforePhotoPath = draftBeforePath ?: completedTodayLog?.beforePhotoRef,
+            afterPhotoPath = draftAfterPath ?: completedTodayLog?.afterPhotoRef,
+            routeOrder = routeOrder.toInt()
+        )
+    }
+}
+
+@Keep
+@IgnoreExtraProperties
+data class ShiftScheduleDoc(
+    @DocumentId val id: String = "",
+    val userId: String = "",
+    val dayLabel: String = "",
+    val dateLabel: String = "",
+    val timeRange: String = "",
+    val shiftName: String = "",
+    val division: String = "SECURITY",
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null
+) {
+    fun toDomain(todayDateLabel: String): ShiftScheduleItem = ShiftScheduleItem(
+        id = id,
+        dayLabel = dayLabel,
+        dateLabel = dateLabel,
+        timeRange = timeRange,
+        shiftName = shiftName,
+        isToday = dateLabel.equals(todayDateLabel, ignoreCase = true)
+    )
+}
+
+@Keep
+@IgnoreExtraProperties
+data class AttendanceLogDoc(
+    @DocumentId val id: String = "",
+    val userId: String = "",
+    val userName: String = "",
+    val nip: String = "",
+    val division: String = "CLEANING",
+    val dateKey: String = "",
+    val dateLabel: String = "",
+    val checkInTimeLabel: String = "",
+    val checkOutTimeLabel: String? = null,
+    val gpsDistanceMeters: Long = 0L,
+    val insideGeofence: Boolean = false,
+    val mockDetected: Boolean = false,
+    val latitude: Double = OfficeConfig.OFFICE_LAT,
+    val longitude: Double = OfficeConfig.OFFICE_LNG,
+    val selfieRef: String? = null,
+    val status: String = "CHECKED_IN",
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null
+) {
+    fun toDomain(defaultDateLabel: String): AttendanceState = AttendanceState(
+        docId = id,
+        isCheckedIn = status == "CHECKED_IN",
+        checkInTime = checkInTimeLabel.ifBlank { null },
+        checkOutTime = checkOutTimeLabel,
+        gpsDistanceMeters = gpsDistanceMeters.toInt(),
+        isInsideGeofence = insideGeofence,
+        isMockLocationClean = !mockDetected,
+        dateLabel = dateLabel.ifBlank { defaultDateLabel },
+        latitude = latitude,
+        longitude = longitude,
+        selfiePhotoPath = selfieRef
+    )
+}
+
+@Keep
+@IgnoreExtraProperties
+data class ExecutionLogDoc(
+    @DocumentId val id: String = "",
+    val userId: String = "",
+    val userName: String = "",
+    val nip: String = "",
+    val checkpointId: String = "",
+    val dateKey: String = "",
+    val dateLabel: String = "",
+    val timeLabel: String = "",
+    val qrCode: String = "",
+    val locationName: String = "",
+    val division: String = "CLEANING",
+    val summary: String = "",
+    val checklistDone: Long = 0L,
+    val checklistTotal: Long = 0L,
+    val verificationStatus: String = "PENDING",
+    val proofMode: String = "AFTER_ONLY",
+    val beforePhotoRef: String? = null,
+    val afterPhotoRef: String? = null,
+    val gpsLabel: String? = null,
+    val verifiedBy: String? = null,
+    val verifiedAt: String? = null,
+    val rejectionReason: String? = null,
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null
+) {
+    fun toDomain(): ExecutionLogItem {
+        val div = runCatching { Division.valueOf(division) }.getOrDefault(Division.CLEANING)
+        val ver = runCatching { VerificationStatus.valueOf(verificationStatus) }
+            .getOrDefault(VerificationStatus.PENDING)
+        return ExecutionLogItem(
+            id = id,
+            dateLabel = dateLabel,
+            timeLabel = timeLabel,
+            qrCode = qrCode,
+            locationName = locationName,
+            division = div,
+            summary = summary,
+            checklistDone = checklistDone.toInt(),
+            checklistTotal = checklistTotal.toInt(),
+            verificationStatus = ver,
+            verifiedBy = verifiedBy,
+            verifiedAt = verifiedAt,
+            rejectionReason = rejectionReason,
+            beforePhotoPath = beforePhotoRef,
+            afterPhotoPath = afterPhotoRef,
+            gpsLabel = gpsLabel
+        )
+    }
+}
+
+@Keep
+@IgnoreExtraProperties
+data class GuestLogDoc(
+    @DocumentId val id: String = "",
+    val createdByUid: String = "",
+    val officerName: String = "",
+    val visitorName: String = "",
+    val originAndPurpose: String = "",
+    val badgeNumber: String = "",
+    val checkInTime: String = "",
+    val checkOutTime: String? = null,
+    val status: String = "INSIDE",
+    val idCardPhotoRef: String? = null,
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null
+) {
+    fun toDomain(): GuestLogEntry = GuestLogEntry(
+        id = id,
+        visitorName = visitorName,
+        originAndPurpose = originAndPurpose,
+        badgeNumber = badgeNumber,
+        checkInTime = checkInTime,
+        checkOutTime = checkOutTime,
+        status = if (status == "OUT") GuestStatus.OUT else GuestStatus.INSIDE,
+        idCardPhotoPath = idCardPhotoRef
+    )
+}
+
+@Keep
+@IgnoreExtraProperties
+data class IncidentTicketDoc(
+    @DocumentId val id: String = "",
+    val pelaporUid: String = "",
+    val pelaporNama: String = "",
+    val title: String = "",
+    val location: String = "",
+    val priority: String = "HIGH",
+    val description: String = "",
+    val reportedAt: String = "",
+    val resolved: Boolean = false,
+    val photoRef: String? = null,
+    val gpsLabel: String? = null,
+    @ServerTimestamp val createdAt: Timestamp? = null,
+    @ServerTimestamp val updatedAt: Timestamp? = null
+) {
+    fun toDomain(): IncidentTicket {
+        val prio = runCatching { IncidentPriority.valueOf(priority) }.getOrDefault(IncidentPriority.HIGH)
+        return IncidentTicket(
+            id = id,
+            title = title,
+            location = location,
+            priority = prio,
+            description = description,
+            reportedAt = reportedAt,
+            isResolved = resolved,
+            photoPath = photoRef
+        )
+    }
+}

@@ -1,8 +1,14 @@
 package com.example.ui
 
+import android.annotation.SuppressLint
+import android.content.Context
+import android.provider.Settings
+import android.util.Log
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -28,6 +34,7 @@ import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -46,17 +53,24 @@ import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -64,8 +78,14 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import com.example.R
 import com.example.data.Division
+import com.example.data.ThemePreferences
 import com.example.data.UserProfile
+import com.example.data.firebase.AuthHelper
+import com.example.data.firebase.AuthHelper.authStateFlow
+import com.example.data.firebase.SipantauFirestoreRepository
+import com.example.ui.components.PrimaryFlatButton
 import com.example.ui.screens.cleaning.CleaningChecklistScreen
 import com.example.ui.screens.cleaning.CleaningHomeScreen
 import com.example.ui.screens.cleaning.CleaningQrScanScreen
@@ -73,6 +93,7 @@ import com.example.ui.screens.cleaning.CleaningTasksScreen
 import com.example.ui.screens.cleaning.ExecutionHistoryScreen
 import com.example.ui.screens.cleaning.SmartCheckInScreen
 import com.example.ui.screens.login.LoginScreen
+import com.example.ui.screens.login.ProfileOnboardingScreen
 import com.example.ui.screens.profile.ProfileScreen
 import com.example.ui.screens.security.SecurityGuestLogScreen
 import com.example.ui.screens.security.SecurityHomeScreen
@@ -81,6 +102,11 @@ import com.example.ui.screens.security.SecurityScheduleScreen
 import com.example.ui.screens.security.SosIncidentScreen
 import com.example.ui.theme.SipantauTheme
 import com.example.ui.theme.ThemeMode
+import com.google.firebase.Firebase
+import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.auth.GoogleAuthProvider
+import com.google.firebase.auth.auth
+import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.launch
 
 private object Routes {
@@ -123,28 +149,172 @@ private val securityTabs = listOf(
     NavTabItem(Routes.PROFILE, "Profil", Icons.Rounded.Person, Icons.Outlined.Person, "nav_sec_profile")
 )
 
+@SuppressLint("HardwareIds")
+private fun resolveAndroidId(context: Context): String {
+    val raw = Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID)
+    return if (!raw.isNullOrBlank()) raw.uppercase() else "ANDROID-DEVICE"
+}
+
 @Composable
-fun SipantauApp(
-    viewModel: AppViewModel = viewModel()
-) {
-    val themeMode by viewModel.themeMode.collectAsStateWithLifecycle()
-    val currentUser by viewModel.currentUser.collectAsStateWithLifecycle()
-    val feedbackMessage by viewModel.feedbackMessage.collectAsStateWithLifecycle()
+fun SipantauApp() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val themePrefs = remember { ThemePreferences(context.applicationContext) }
+    val themeMode by themePrefs.themeModeFlow.collectAsStateWithLifecycle(initialValue = ThemeMode.LIGHT)
+
+    val auth = remember { Firebase.auth }
+    val currentUser by auth.authStateFlow().collectAsStateWithLifecycle(initialValue = auth.currentUser)
+
+    var isSigningIn by remember { mutableStateOf(false) }
+    var authError by remember { mutableStateOf<String?>(null) }
 
     SipantauTheme(themeMode = themeMode) {
         val user = currentUser
         if (user == null) {
             LoginScreen(
-                onLoginCleaning = viewModel::loginAsCleaning,
-                onLoginSecurity = viewModel::loginAsSecurity,
-                onLoginWithNip = viewModel::loginWithNip
+                isLoading = isSigningIn,
+                errorMessage = authError,
+                onGoogleIdToken = { idToken ->
+                    isSigningIn = true
+                    authError = null
+                    val cred = GoogleAuthProvider.getCredential(idToken, null)
+                    auth.signInWithCredential(cred)
+                        .addOnSuccessListener {
+                            isSigningIn = false
+                        }
+                        .addOnFailureListener { e ->
+                            Log.e("SipantauAuth", "Firebase signInWithCredential failed", e)
+                            isSigningIn = false
+                            authError = e.localizedMessage ?: "Gagal memverifikasi sesi Firebase."
+                        }
+                },
+                onAuthError = { message -> authError = message },
+                onClearError = { authError = null }
             )
         } else {
+            key(user.uid) {
+                AuthenticatedSessionRoot(
+                    firebaseUser = user,
+                    themeMode = themeMode,
+                    onToggleTheme = { mode ->
+                        scope.launch { themePrefs.setThemeMode(mode) }
+                    },
+                    onSignOut = {
+                        scope.launch {
+                            AuthHelper.signOutFully(context, auth)
+                        }
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun AuthenticatedSessionRoot(
+    firebaseUser: FirebaseUser,
+    themeMode: ThemeMode,
+    onToggleTheme: (ThemeMode) -> Unit,
+    onSignOut: () -> Unit
+) {
+    val context = LocalContext.current
+    val deviceId = remember { resolveAndroidId(context.applicationContext) }
+
+    val viewModel: SipantauSessionViewModel = viewModel(
+        key = firebaseUser.uid,
+        factory = viewModelFactory {
+            initializer {
+                val app = checkNotNull(this[APPLICATION_KEY]) {
+                    "APPLICATION_KEY missing from CreationExtras"
+                }
+                val databaseId = app.getString(R.string.firestore_database_id)
+                val db = FirebaseFirestore.getInstance(databaseId)
+                SipantauSessionViewModel(
+                    repository = SipantauFirestoreRepository(db),
+                    appContext = app.applicationContext,
+                    currentUserId = firebaseUser.uid,
+                    userEmail = firebaseUser.email.orEmpty(),
+                    deviceId = deviceId
+                )
+            }
+        }
+    )
+
+    val profileState by viewModel.profileState.collectAsStateWithLifecycle()
+    val isSavingProfile by viewModel.isSavingProfile.collectAsStateWithLifecycle()
+    val profileFormError by viewModel.profileFormError.collectAsStateWithLifecycle()
+    val feedbackMessage by viewModel.feedbackMessage.collectAsStateWithLifecycle()
+
+    when (val state = profileState) {
+        ProfileSessionState.Loading -> {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.background),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+                    Text(
+                        text = "Memuat profil dari Firestore tera-benteng...",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+        ProfileSessionState.NeedsOnboarding -> {
+            ProfileOnboardingScreen(
+                email = firebaseUser.email ?: "Akun Google",
+                initialName = firebaseUser.displayName.orEmpty(),
+                deviceId = deviceId,
+                isSaving = isSavingProfile,
+                errorMessage = profileFormError,
+                onSubmit = viewModel::saveInitialProfile,
+                onSignOut = onSignOut
+            )
+        }
+        is ProfileSessionState.Error -> {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.background)
+                    .padding(24.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.widthIn(max = 420.dp)
+                ) {
+                    Text(
+                        text = "Gagal memuat profil",
+                        style = MaterialTheme.typography.titleLarge,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = state.message,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                    PrimaryFlatButton(
+                        text = "Keluar & masuk ulang",
+                        onClick = onSignOut
+                    )
+                }
+            }
+        }
+        is ProfileSessionState.Ready -> {
             AuthenticatedShell(
-                user = user,
+                user = state.profile,
                 viewModel = viewModel,
                 themeMode = themeMode,
-                feedbackMessage = feedbackMessage
+                feedbackMessage = feedbackMessage,
+                onToggleTheme = onToggleTheme,
+                onLogout = onSignOut
             )
         }
     }
@@ -153,9 +323,11 @@ fun SipantauApp(
 @Composable
 private fun AuthenticatedShell(
     user: UserProfile,
-    viewModel: AppViewModel,
+    viewModel: SipantauSessionViewModel,
     themeMode: ThemeMode,
-    feedbackMessage: String?
+    feedbackMessage: String?,
+    onToggleTheme: (ThemeMode) -> Unit,
+    onLogout: () -> Unit
 ) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -163,14 +335,14 @@ private fun AuthenticatedShell(
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
 
-    val cleaningAttendance by viewModel.cleaningAttendance.collectAsStateWithLifecycle()
-    val cleaningTasks by viewModel.cleaningTasks.collectAsStateWithLifecycle()
-    val securityPatrols by viewModel.securityPatrols.collectAsStateWithLifecycle()
+    val attendance by viewModel.attendanceState.collectAsStateWithLifecycle()
+    val tasks by viewModel.checkpointTasks.collectAsStateWithLifecycle()
     val executionLogs by viewModel.executionLogs.collectAsStateWithLifecycle()
     val guestLogs by viewModel.guestLogs.collectAsStateWithLifecycle()
     val incidentTickets by viewModel.incidentTickets.collectAsStateWithLifecycle()
+    val shiftSchedules by viewModel.shiftSchedules.collectAsStateWithLifecycle()
     val gpsReading by viewModel.liveGpsReading.collectAsStateWithLifecycle()
-    val gpsTestMode by viewModel.gpsTestMode.collectAsStateWithLifecycle()
+    val kpi by viewModel.kpiMetrics.collectAsStateWithLifecycle()
 
     val tabs = if (user.division == Division.CLEANING) cleaningTabs else securityTabs
     val showBottomChrome = tabs.any { it.route == currentRoute }
@@ -216,10 +388,7 @@ private fun AuthenticatedShell(
             bottomBar = {
                 if (!useRail && showBottomChrome) {
                     Box {
-                        HorizontalDivider(
-                            thickness = 1.dp,
-                            color = MaterialTheme.colorScheme.outline
-                        )
+                        HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outline)
                         NavigationBar(
                             containerColor = MaterialTheme.colorScheme.surface,
                             tonalElevation = 0.dp,
@@ -321,8 +490,8 @@ private fun AuthenticatedShell(
                             if (user.division == Division.CLEANING) {
                                 CleaningHomeScreen(
                                     user = user,
-                                    attendance = cleaningAttendance,
-                                    tasks = cleaningTasks,
+                                    attendance = attendance,
+                                    tasks = tasks,
                                     onOpenSmartCheckIn = { navController.navigate(Routes.SMART_CHECK_IN) },
                                     onNavigateToScanQr = { navigateToTab(Routes.SCAN_QR) },
                                     onNavigateToTasks = { navigateToTab(Routes.TASKS) },
@@ -334,7 +503,7 @@ private fun AuthenticatedShell(
                             } else {
                                 SecurityHomeScreen(
                                     user = user,
-                                    patrols = securityPatrols,
+                                    patrols = tasks,
                                     onNavigateToPatrol = { navigateToTab(Routes.PATROL) },
                                     onNavigateToGuests = { navigateToTab(Routes.GUESTS) },
                                     onNavigateToSchedule = { navController.navigate(Routes.SCHEDULE) },
@@ -345,29 +514,41 @@ private fun AuthenticatedShell(
 
                         composable(Routes.SMART_CHECK_IN) {
                             SmartCheckInScreen(
-                                attendance = cleaningAttendance,
+                                attendance = attendance,
                                 gpsReading = gpsReading,
-                                gpsTestMode = gpsTestMode,
-                                onChangeGpsMode = viewModel::refreshGpsReading,
-                                onCaptureSelfie = viewModel::createWatermarkedSelfie,
+                                onRefreshGps = viewModel::refreshLiveGps,
+                                onCaptureSelfie = viewModel::watermarkSelfie,
                                 onConfirmCheckIn = viewModel::completeSmartCheckIn,
-                                onCheckOut = viewModel::checkOutCleaning,
+                                onCheckOut = viewModel::checkOutToday,
                                 onBack = { navController.popBackStack() }
                             )
                         }
 
                         composable(Routes.SCAN_QR) {
                             CleaningQrScanScreen(
-                                tasks = cleaningTasks,
+                                tasks = tasks,
                                 onSelectRoomQr = { task ->
                                     navController.navigate(Routes.checklistRoute(task.id))
+                                },
+                                onCreateCheckpoint = { qr, title, area, freq, window, proof, order, items ->
+                                    viewModel.createCheckpoint(
+                                        qrCode = qr,
+                                        title = title,
+                                        area = area,
+                                        division = Division.CLEANING,
+                                        frequency = freq,
+                                        scheduleWindow = window,
+                                        proofMode = proof,
+                                        routeOrder = order,
+                                        checklistItems = items
+                                    )
                                 }
                             )
                         }
 
                         composable(Routes.TASKS) {
                             CleaningTasksScreen(
-                                tasks = cleaningTasks,
+                                tasks = tasks,
                                 onOpenChecklist = { task ->
                                     navController.navigate(Routes.checklistRoute(task.id))
                                 }
@@ -379,7 +560,7 @@ private fun AuthenticatedShell(
                             arguments = listOf(navArgument("taskId") { type = NavType.StringType })
                         ) { entry ->
                             val taskId = entry.arguments?.getString("taskId")
-                            val task = cleaningTasks.firstOrNull { it.id == taskId }
+                            val task = tasks.firstOrNull { it.id == taskId }
                             if (task != null) {
                                 CleaningChecklistScreen(
                                     task = task,
@@ -394,30 +575,41 @@ private fun AuthenticatedShell(
 
                         composable(Routes.PATROL) {
                             SecurityPatrolScreen(
-                                patrols = securityPatrols,
-                                onCapturePatrolPhoto = { patrol, file, simulateOnly ->
-                                    viewModel.createWatermarkedPhoto(
+                                patrols = tasks,
+                                onCapturePatrolPhoto = { patrol, file ->
+                                    viewModel.watermarkRealPhoto(
                                         badgeLabel = "PATROLI QR",
                                         locationTitle = patrol.title,
                                         tag = patrol.qrCode,
-                                        sourceFile = file,
-                                        simulateOnly = simulateOnly
+                                        sourceFile = file
                                     )
                                 },
-                                onCompletePatrol = viewModel::completePatrolPoint
+                                onCompletePatrol = viewModel::completePatrolPoint,
+                                onCreateCheckpoint = { qr, title, area, freq, window, proof, order, items ->
+                                    viewModel.createCheckpoint(
+                                        qrCode = qr,
+                                        title = title,
+                                        area = area,
+                                        division = Division.SECURITY,
+                                        frequency = freq,
+                                        scheduleWindow = window,
+                                        proofMode = proof,
+                                        routeOrder = order,
+                                        checklistItems = items
+                                    )
+                                }
                             )
                         }
 
                         composable(Routes.GUESTS) {
                             SecurityGuestLogScreen(
                                 guests = guestLogs,
-                                onCaptureIdPhoto = { visitorName, file, simulateOnly ->
-                                    viewModel.createWatermarkedPhoto(
+                                onCaptureIdPhoto = { visitorName, file ->
+                                    viewModel.watermarkRealPhoto(
                                         badgeLabel = "FOTO KTP TAMU",
                                         locationTitle = visitorName,
                                         tag = "LOG-TAMU",
-                                        sourceFile = file,
-                                        simulateOnly = simulateOnly
+                                        sourceFile = file
                                     )
                                 },
                                 onAddGuest = viewModel::addGuestEntry,
@@ -428,13 +620,12 @@ private fun AuthenticatedShell(
                         composable(Routes.SOS_REPORT) {
                             SosIncidentScreen(
                                 tickets = incidentTickets,
-                                onCaptureIncidentPhoto = { title, file, simulateOnly ->
-                                    viewModel.createWatermarkedPhoto(
+                                onCaptureIncidentPhoto = { title, file ->
+                                    viewModel.watermarkRealPhoto(
                                         badgeLabel = "BUKTI INSIDEN",
                                         locationTitle = title,
                                         tag = "SOS-SEC",
-                                        sourceFile = file,
-                                        simulateOnly = simulateOnly
+                                        sourceFile = file
                                     )
                                 },
                                 onSubmitIncident = viewModel::submitIncident,
@@ -445,7 +636,9 @@ private fun AuthenticatedShell(
                         composable(Routes.SCHEDULE) {
                             SecurityScheduleScreen(
                                 user = user,
-                                shifts = viewModel.securityShifts,
+                                shifts = shiftSchedules,
+                                onAddShift = viewModel::addShiftSchedule,
+                                onDeleteShift = viewModel::deleteShiftSchedule,
                                 onBack = { navController.popBackStack() }
                             )
                         }
@@ -461,10 +654,10 @@ private fun AuthenticatedShell(
                             ProfileScreen(
                                 user = user,
                                 deviceId = viewModel.deviceId,
-                                kpi = viewModel.currentKpi(),
+                                kpi = kpi,
                                 themeMode = themeMode,
                                 onToggleTheme = { mode ->
-                                    viewModel.setThemeMode(mode)
+                                    onToggleTheme(mode)
                                     coroutineScope.launch {
                                         snackbarHostState.showSnackbar(
                                             if (mode == ThemeMode.DARK) {
@@ -480,7 +673,7 @@ private fun AuthenticatedShell(
                                         snackbarHostState.showSnackbar("Android ID disalin ke papan klip.")
                                     }
                                 },
-                                onLogout = viewModel::logout
+                                onLogout = onLogout
                             )
                         }
                     }

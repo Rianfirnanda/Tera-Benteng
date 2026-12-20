@@ -1,0 +1,252 @@
+{
+  "entities": {
+    "UserProfileDoc": {
+      "description": "Authenticated officer profile stored under /users/{userId}, keyed by Firebase Auth UID.",
+      "properties": {
+        "userId": { "type": "string" },
+        "nip": { "type": "string" },
+        "nama": { "type": "string" },
+        "email": { "type": "string" },
+        "divisi": { "type": "string", "enum": ["CLEANING", "SECURITY"] },
+        "role": { "type": "string", "enum": ["OFFICER"] },
+        "jabatan": { "type": "string" },
+        "siteId": { "type": "string" },
+        "siteName": { "type": "string" },
+        "shiftCode": { "type": "string" },
+        "shiftTimeRange": { "type": "string" },
+        "zoneName": { "type": "string" },
+        "supervisorName": { "type": "string" },
+        "deviceId": { "type": "string" },
+        "status": { "type": "string", "enum": ["ACTIVE", "INACTIVE"] },
+        "createdAt": { "type": "timestamp" },
+        "updatedAt": { "type": "timestamp" }
+      },
+      "required": [
+        "userId",
+        "nip",
+        "nama",
+        "email",
+        "divisi",
+        "role",
+        "jabatan",
+        "siteId",
+        "siteName",
+        "shiftCode",
+        "shiftTimeRange",
+        "zoneName",
+        "supervisorName",
+        "deviceId",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CheckpointDoc": {
+      "description": "Room or patrol QR checkpoint catalog shared by Android app and Web Dashboard.",
+      "properties": {
+        "qrCode": { "type": "string" },
+        "title": { "type": "string" },
+        "area": { "type": "string" },
+        "division": { "type": "string", "enum": ["CLEANING", "SECURITY"] },
+        "frequency": { "type": "string", "enum": ["HOURLY", "DAILY", "WEEKLY", "PATROL_2H"] },
+        "scheduleWindow": { "type": "string" },
+        "slaMinutes": { "type": "integer" },
+        "proofMode": { "type": "string", "enum": ["AFTER_ONLY", "BEFORE_AFTER"] },
+        "routeOrder": { "type": "integer" },
+        "checklistItems": { "type": "array", "items": { "type": "string" } },
+        "createdByUid": { "type": "string" },
+        "createdAt": { "type": "timestamp" },
+        "updatedAt": { "type": "timestamp" }
+      },
+      "required": [
+        "qrCode",
+        "title",
+        "area",
+        "division",
+        "frequency",
+        "scheduleWindow",
+        "slaMinutes",
+        "proofMode",
+        "routeOrder",
+        "checklistItems",
+        "createdByUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ShiftScheduleDoc": {
+      "description": "Officer shift schedule entry per date.",
+      "properties": {
+        "userId": { "type": "string" },
+        "dayLabel": { "type": "string" },
+        "dateLabel": { "type": "string" },
+        "timeRange": { "type": "string" },
+        "shiftName": { "type": "string" },
+        "division": { "type": "string", "enum": ["CLEANING", "SECURITY"] },
+        "createdAt": { "type": "timestamp" },
+        "updatedAt": { "type": "timestamp" }
+      },
+      "required": [
+        "userId",
+        "dayLabel",
+        "dateLabel",
+        "timeRange",
+        "shiftName",
+        "division",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AttendanceLogDoc": {
+      "description": "GPS geofence and anti-mock verified shift check-in/out log.",
+      "properties": {
+        "userId": { "type": "string" },
+        "userName": { "type": "string" },
+        "nip": { "type": "string" },
+        "division": { "type": "string", "enum": ["CLEANING", "SECURITY"] },
+        "dateKey": { "type": "string" },
+        "dateLabel": { "type": "string" },
+        "checkInTimeLabel": { "type": "string" },
+        "checkOutTimeLabel": { "type": "string" },
+        "gpsDistanceMeters": { "type": "integer" },
+        "insideGeofence": { "type": "boolean" },
+        "mockDetected": { "type": "boolean" },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "selfieRef": { "type": "string" },
+        "status": { "type": "string", "enum": ["CHECKED_IN", "CHECKED_OUT"] },
+        "createdAt": { "type": "timestamp" },
+        "updatedAt": { "type": "timestamp" }
+      },
+      "required": [
+        "userId",
+        "userName",
+        "nip",
+        "division",
+        "dateKey",
+        "dateLabel",
+        "checkInTimeLabel",
+        "gpsDistanceMeters",
+        "insideGeofence",
+        "mockDetected",
+        "latitude",
+        "longitude",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ExecutionLogDoc": {
+      "description": "Immutable submitted Cleaning checklist or Security patrol log awaiting supervisor verification.",
+      "properties": {
+        "userId": { "type": "string" },
+        "userName": { "type": "string" },
+        "nip": { "type": "string" },
+        "checkpointId": { "type": "string" },
+        "dateKey": { "type": "string" },
+        "dateLabel": { "type": "string" },
+        "timeLabel": { "type": "string" },
+        "qrCode": { "type": "string" },
+        "locationName": { "type": "string" },
+        "division": { "type": "string", "enum": ["CLEANING", "SECURITY"] },
+        "summary": { "type": "string" },
+        "checklistDone": { "type": "integer" },
+        "checklistTotal": { "type": "integer" },
+        "verificationStatus": { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED"] },
+        "proofMode": { "type": "string", "enum": ["AFTER_ONLY", "BEFORE_AFTER"] },
+        "beforePhotoRef": { "type": "string" },
+        "afterPhotoRef": { "type": "string" },
+        "gpsLabel": { "type": "string" },
+        "verifiedBy": { "type": "string" },
+        "verifiedAt": { "type": "string" },
+        "rejectionReason": { "type": "string" },
+        "createdAt": { "type": "timestamp" },
+        "updatedAt": { "type": "timestamp" }
+      },
+      "required": [
+        "userId",
+        "userName",
+        "nip",
+        "checkpointId",
+        "dateKey",
+        "dateLabel",
+        "timeLabel",
+        "qrCode",
+        "locationName",
+        "division",
+        "summary",
+        "checklistDone",
+        "checklistTotal",
+        "verificationStatus",
+        "proofMode",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GuestLogDoc": {
+      "description": "Security digital visitor logbook record.",
+      "properties": {
+        "createdByUid": { "type": "string" },
+        "officerName": { "type": "string" },
+        "visitorName": { "type": "string" },
+        "originAndPurpose": { "type": "string" },
+        "badgeNumber": { "type": "string" },
+        "checkInTime": { "type": "string" },
+        "checkOutTime": { "type": "string" },
+        "status": { "type": "string", "enum": ["INSIDE", "OUT"] },
+        "idCardPhotoRef": { "type": "string" },
+        "createdAt": { "type": "timestamp" },
+        "updatedAt": { "type": "timestamp" }
+      },
+      "required": [
+        "createdByUid",
+        "officerName",
+        "visitorName",
+        "originAndPurpose",
+        "badgeNumber",
+        "checkInTime",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "IncidentTicketDoc": {
+      "description": "SOS emergency and operational incident report.",
+      "properties": {
+        "pelaporUid": { "type": "string" },
+        "pelaporNama": { "type": "string" },
+        "title": { "type": "string" },
+        "location": { "type": "string" },
+        "priority": { "type": "string", "enum": ["LOW", "HIGH", "SOS"] },
+        "description": { "type": "string" },
+        "reportedAt": { "type": "string" },
+        "resolved": { "type": "boolean" },
+        "photoRef": { "type": "string" },
+        "gpsLabel": { "type": "string" },
+        "createdAt": { "type": "timestamp" },
+        "updatedAt": { "type": "timestamp" }
+      },
+      "required": [
+        "pelaporUid",
+        "pelaporNama",
+        "title",
+        "location",
+        "priority",
+        "description",
+        "reportedAt",
+        "resolved",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": { "$ref": "#/entities/UserProfileDoc" } },
+    "/checkpoints/{cpId}": { "schema": { "$ref": "#/entities/CheckpointDoc" } },
+    "/shift_schedules/{schedId}": { "schema": { "$ref": "#/entities/ShiftScheduleDoc" } },
+    "/attendance_logs/{attId}": { "schema": { "$ref": "#/entities/AttendanceLogDoc" } },
+    "/execution_logs/{execId}": { "schema": { "$ref": "#/entities/ExecutionLogDoc" } },
+    "/guest_logs/{guestId}": { "schema": { "$ref": "#/entities/GuestLogDoc" } },
+    "/incident_tickets/{ticketId}": { "schema": { "$ref": "#/entities/IncidentTicketDoc" } }
+  }
+}

@@ -1,21 +1,14 @@
 <resources>
-    <string name="app_name">Sipantau BPS</string>
-    <string name="app_tagline">Sistem Monitoring Cleaning Service &amp; Security</string>
+    <string name="app_name">Tera Benteng</string>
+    <string name="app_tagline">Terpadu, Evaluatif, Responsif, Akuntabel</string>
     <string name="bps_office_name">BPS Kabupaten Bengkulu Tengah</string>
-    <string name="simulation_badge">Data simulasi lokal</string>
 
     <!-- Login -->
     <string name="login_title">Masuk petugas</string>
-    <string name="login_subtitle">Pilih akun simulasi atau masukkan NIP untuk mulai shift.</string>
+    <string name="login_subtitle">Masuk dengan akun Google Anda untuk memulai shift.</string>
     <string name="login_nip_label">NIP / ID petugas</string>
-    <string name="login_pin_label">PIN (opsional untuk simulasi)</string>
     <string name="login_button">Masuk</string>
-    <string name="login_quick_section">Akses cepat simulasi</string>
-    <string name="login_quick_cs_title">Cleaning Service</string>
-    <string name="login_quick_cs_desc">Siti Rahmawati · CS-017 · Shift Pagi</string>
-    <string name="login_quick_sec_title">Security</string>
-    <string name="login_quick_sec_desc">Andi Saputra · S01124 · Shift Pagi</string>
-    <string name="login_footer_note">Tahap 1 menggunakan simulasi lokal untuk pengujian antarmuka dan alur tugas.</string>
+    <string name="login_footer_note">Terhubung ke Firebase Cloud Firestore tera-benteng.</string>
 
     <!-- Bottom Navigation -->
     <string name="nav_home">Beranda</string>
@@ -51,7 +44,7 @@
     <string name="cs_quick_actions">Aksi cepat</string>
     <string name="cs_today_tasks">Daftar tugas hari ini</string>
     <string name="cs_qr_title">Pemindai QR ruangan</string>
-    <string name="cs_qr_subtitle">Arahkan kamera ke stiker QR ruangan atau pilih titik simulasi di bawah.</string>
+    <string name="cs_qr_subtitle">Arahkan kamera ke stiker QR ruangan atau pilih titik terdaftar.</string>
     <string name="cs_checklist_title">Checklist ruangan</string>
     <string name="cs_submit_proof">Kirim bukti &amp; selesai</string>
 
@@ -76,5 +69,5 @@
     <string name="profile_theme_subtitle">Pilihan tema disimpan di perangkat dan tidak mengikuti sistem.</string>
     <string name="profile_kpi_summary">Ringkasan KPI bulan ini</string>
     <string name="profile_logout_confirm_title">Keluar dari akun?</string>
-    <string name="profile_logout_confirm_body">Anda akan kembali ke layar masuk simulasi. Pengaturan tema tetap tersimpan.</string>
+    <string name="profile_logout_confirm_body">Anda akan keluar dari sesi Google dan kembali ke layar masuk. Pengaturan tema tetap tersimpan.</string>
 </resources>

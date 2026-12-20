@@ -35,8 +35,8 @@ object PhotoWatermarkHelper {
     }
 
     /**
-     * Membaca foto dari kamera, menyematkan watermark permanen (tanggal, jam WIB, koordinat GPS),
-     * lalu menyimpan hasil akhirnya ke filesDir/evidence/.
+     * Membaca foto asli dari kamera, menyematkan watermark permanen (tanggal, jam WIB, koordinat GPS),
+     * lalu menyimpan hasil akhirnya ke filesDir/evidence/. Mengembalikan null jika file kamera tidak valid.
      */
     fun applyPermanentWatermarkAndSave(
         context: Context,
@@ -47,17 +47,8 @@ object PhotoWatermarkHelper {
         latitude: Double,
         longitude: Double,
         distanceMeters: Int
-    ): String {
-        val decoded = decodeSampledBitmap(sourceFile, maxSide = 1280)
-            ?: return createSimulatedWatermarkedPhoto(
-                context = context,
-                badgeLabel = badgeLabel,
-                locationTitle = locationTitle,
-                qrOrTag = qrOrTag,
-                latitude = latitude,
-                longitude = longitude,
-                distanceMeters = distanceMeters
-            )
+    ): String? {
+        val decoded = decodeSampledBitmap(sourceFile, maxSide = 1280) ?: return null
 
         val watermarked = drawWatermarkOnBitmap(
             source = decoded,
@@ -73,74 +64,6 @@ object PhotoWatermarkHelper {
         if (decoded !== watermarked) decoded.recycle()
         watermarked.recycle()
         runCatching { sourceFile.delete() }
-        return savedPath
-    }
-
-    /**
-     * Menghasilkan foto simulasi dengan watermark permanen untuk pengujian alur di emulator
-     * tanpa kamera fisik.
-     */
-    fun createSimulatedWatermarkedPhoto(
-        context: Context,
-        badgeLabel: String,
-        locationTitle: String,
-        qrOrTag: String,
-        latitude: Double,
-        longitude: Double,
-        distanceMeters: Int
-    ): String {
-        val width = 960
-        val height = 720
-        val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-
-        // Latar datar bersih (simulasi pratinjau ruang)
-        canvas.drawColor(Color.parseColor("#E3ECF8"))
-
-        val framePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#1E4B8F")
-            style = Paint.Style.STROKE
-            strokeWidth = 4f
-        }
-        canvas.drawRect(36f, 36f, width - 36f, height - 180f, framePaint)
-
-        val gridPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#C7D7EE")
-            strokeWidth = 2f
-        }
-        for (x in 160 until width step 160) {
-            canvas.drawLine(x.toFloat(), 36f, x.toFloat(), height - 180f, gridPaint)
-        }
-
-        val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#0F1B2D")
-            textSize = 40f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-            textAlign = Paint.Align.CENTER
-        }
-        canvas.drawText("Foto kamera simulasi", width / 2f, 240f, titlePaint)
-
-        val subtitlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#1E4B8F")
-            textSize = 28f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.NORMAL)
-            textAlign = Paint.Align.CENTER
-        }
-        canvas.drawText("$badgeLabel • $locationTitle ($qrOrTag)", width / 2f, 295f, subtitlePaint)
-
-        val watermarked = drawWatermarkOnBitmap(
-            source = bitmap,
-            badgeLabel = badgeLabel,
-            locationTitle = locationTitle,
-            qrOrTag = qrOrTag,
-            latitude = latitude,
-            longitude = longitude,
-            distanceMeters = distanceMeters
-        )
-
-        val savedPath = saveToEvidenceDir(context, watermarked, qrOrTag)
-        bitmap.recycle()
-        watermarked.recycle()
         return savedPath
     }
 
@@ -201,7 +124,7 @@ object PhotoWatermarkHelper {
 
         canvas.drawText("$badgeLabel • $locationTitle ($qrOrTag)", padX, line1Y, primaryText)
         canvas.drawText("$timestamp • ${OfficeConfig.OFFICE_NAME}", padX, line2Y, secondaryText)
-        canvas.drawText("GPS: $coords • Jarak ${distanceMeters} m dari kantor", padX, line3Y, secondaryText)
+        canvas.drawText("GPS: $coords • Jarak $distanceMeters m dari kantor", padX, line3Y, secondaryText)
 
         // Badge label pill on top-left corner
         val pillPaddingH = 18f

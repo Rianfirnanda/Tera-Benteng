@@ -1,19 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <!-- Crisp white shield silhouette inside 66dp safe zone (21..87) -->
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M54,27L34,35.5V52.5C34,66.2 42.5,77.6 54,82C65.5,77.6 74,66.2 74,52.5V35.5L54,27Z" />
-    <!-- Flat checkmark cutout in BPS primary blue -->
-    <path
-        android:fillColor="#1E4B8F"
-        android:pathData="M50.5,63.2L41.5,54.2L45.1,50.6L50.5,56L62.9,43.6L66.5,47.2L50.5,63.2Z" />
-    <!-- Subtle teal top accent bar inside shield -->
-    <path
-        android:fillColor="#2B7A8C"
-        android:pathData="M54,32.5L40,38.4V42.5L54,36.6L68,42.5V38.4L54,32.5Z" />
-</vector>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:width="108dp"
+        android:height="108dp"
+        android:drawable="@drawable/tera_benteng_icon_1797789204343"
+        android:gravity="center" />
+</layer-list>

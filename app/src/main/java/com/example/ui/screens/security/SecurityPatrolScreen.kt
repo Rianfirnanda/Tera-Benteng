@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Lock
@@ -58,7 +59,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.example.data.CheckpointTask
+import com.example.data.Division
+import com.example.data.ProofMode
+import com.example.data.TaskFrequency
 import com.example.data.TaskStatus
+import com.example.ui.components.AddCheckpointSheet
 import com.example.ui.components.FlatCard
 import com.example.ui.components.FlatProgressBar
 import com.example.ui.components.LocalPhotoPreview
@@ -78,8 +83,18 @@ import java.util.Locale
 @Composable
 fun SecurityPatrolScreen(
     patrols: List<CheckpointTask>,
-    onCapturePatrolPhoto: suspend (patrol: CheckpointTask, sourceFile: File?, simulateOnly: Boolean) -> String,
+    onCapturePatrolPhoto: suspend (patrol: CheckpointTask, sourceFile: File) -> String?,
     onCompletePatrol: (patrol: CheckpointTask, conditionNote: String, photoPath: String?) -> Unit,
+    onCreateCheckpoint: (
+        qrCode: String,
+        title: String,
+        area: String,
+        frequency: TaskFrequency,
+        scheduleWindow: String,
+        proofMode: ProofMode,
+        routeOrder: Int,
+        checklistItems: List<String>
+    ) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val statusColors = SipantauThemeTokens.status
@@ -89,6 +104,7 @@ fun SecurityPatrolScreen(
     val nextPendingId = patrols.firstOrNull { it.status != TaskStatus.DONE }?.id
 
     var activePatrol by remember { mutableStateOf<CheckpointTask?>(null) }
+    var showAddSheet by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier = modifier
@@ -138,157 +154,190 @@ fun SecurityPatrolScreen(
             }
         }
 
-        itemsIndexed(patrols, key = { _, item -> item.id }) { index, point ->
-            val isDone = point.status == TaskStatus.DONE
-            val isNextAllowed = point.id == nextPendingId
-            val isLocked = !isDone && !isNextAllowed
+        if (patrols.isEmpty()) {
+            item {
+                FlatCard {
+                    Text(
+                        text = "Belum ada titik patroli di database Firestore.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "Tambahkan titik patroli seperti Gerbang utama, Area parkir, Koridor Lantai 1, dan Halaman belakang.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    PrimaryFlatButton(
+                        text = "Tambah titik patroli QR",
+                        leadingIcon = Icons.Rounded.Add,
+                        onClick = { showAddSheet = true },
+                        modifier = Modifier.testTag("sec_add_patrol_button")
+                    )
+                }
+            }
+        } else {
+            itemsIndexed(patrols, key = { _, item -> item.id }) { index, point ->
+                val isDone = point.status == TaskStatus.DONE
+                val isNextAllowed = point.id == nextPendingId
+                val isLocked = !isDone && !isNextAllowed
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.Top
-            ) {
-                // Route sequence step node
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.padding(top = 14.dp)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.Top
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(28.dp)
-                            .clip(CircleShape)
-                            .background(
-                                when {
-                                    isDone -> statusColors.successContainer
-                                    isNextAllowed -> MaterialTheme.colorScheme.primaryContainer
-                                    else -> statusColors.surface2
-                                }
-                            )
-                            .border(
-                                width = 1.dp,
-                                color = when {
-                                    isDone -> statusColors.success
-                                    isNextAllowed -> MaterialTheme.colorScheme.primary
-                                    else -> MaterialTheme.colorScheme.outline
-                                },
-                                shape = CircleShape
-                            ),
-                        contentAlignment = Alignment.Center
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.padding(top = 14.dp)
                     ) {
-                        if (isDone) {
-                            Icon(
-                                imageVector = Icons.Rounded.CheckCircle,
-                                contentDescription = "Selesai",
-                                tint = statusColors.success,
-                                modifier = Modifier.size(18.dp)
-                            )
-                        } else {
-                            Text(
-                                text = "${point.routeOrder.takeIf { it > 0 } ?: (index + 1)}",
-                                style = MaterialTheme.typography.labelSmall.tabular().copy(fontWeight = FontWeight.SemiBold),
-                                color = if (isNextAllowed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                    if (index < patrols.lastIndex) {
                         Box(
                             modifier = Modifier
-                                .width(2.dp)
-                                .height(if (isDone) 78.dp else 120.dp)
+                                .size(28.dp)
+                                .clip(CircleShape)
                                 .background(
-                                    if (isDone) statusColors.success.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outline
+                                    when {
+                                        isDone -> statusColors.successContainer
+                                        isNextAllowed -> MaterialTheme.colorScheme.primaryContainer
+                                        else -> statusColors.surface2
+                                    }
                                 )
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.width(12.dp))
-
-                FlatCard(
-                    modifier = Modifier.weight(1f),
-                    borderColor = when {
-                        isDone -> statusColors.success.copy(alpha = 0.4f)
-                        isNextAllowed -> MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
-                        else -> MaterialTheme.colorScheme.outline
-                    }
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.Top
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = point.title,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
-                            Text(
-                                text = "QR: ${point.qrCode} • ${point.area}",
-                                style = MaterialTheme.typography.bodySmall.tabular(),
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        when {
-                            isDone -> StatusChip("Selesai", Icons.Rounded.CheckCircle, StatusTone.SUCCESS)
-                            isNextAllowed -> StatusChip("Berikutnya", Icons.Rounded.QrCodeScanner, StatusTone.PRIMARY)
-                            else -> StatusChip("Terkunci", Icons.Rounded.Lock, StatusTone.NEUTRAL)
-                        }
-                    }
-
-                    Spacer(modifier = Modifier.height(8.dp))
-
-                    when {
-                        isDone -> {
-                            Text(
-                                text = "Waktu pindai: ${point.completedAt ?: "-"}",
-                                style = MaterialTheme.typography.bodySmall.tabular(),
-                                color = statusColors.successText
-                            )
-                            if (!point.note.isNullOrBlank()) {
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = point.note,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            if (!point.afterPhotoPath.isNullOrBlank()) {
-                                Spacer(modifier = Modifier.height(8.dp))
-                                LocalPhotoPreview(
-                                    photoPath = point.afterPhotoPath,
-                                    contentDescription = "Foto bukti patroli ${point.title}",
-                                    height = 120.dp
-                                )
-                            }
-                        }
-                        isNextAllowed -> {
-                            PrimaryFlatButton(
-                                text = "Scan QR titik ini (simulasi)",
-                                onClick = { activePatrol = point },
-                                leadingIcon = Icons.Rounded.QrCodeScanner,
-                                modifier = Modifier.testTag("sec_scan_patrol_${point.qrCode}")
-                            )
-                        }
-                        isLocked -> {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
+                                .border(
+                                    width = 1.dp,
+                                    color = when {
+                                        isDone -> statusColors.success
+                                        isNextAllowed -> MaterialTheme.colorScheme.primary
+                                        else -> MaterialTheme.colorScheme.outline
+                                    },
+                                    shape = CircleShape
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (isDone) {
                                 Icon(
-                                    imageVector = Icons.Rounded.RadioButtonUnchecked,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.size(16.dp)
+                                    imageVector = Icons.Rounded.CheckCircle,
+                                    contentDescription = "Selesai",
+                                    tint = statusColors.success,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            } else {
+                                Text(
+                                    text = "${point.routeOrder.takeIf { it > 0 } ?: (index + 1)}",
+                                    style = MaterialTheme.typography.labelSmall.tabular().copy(fontWeight = FontWeight.SemiBold),
+                                    color = if (isNextAllowed) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        if (index < patrols.lastIndex) {
+                            Box(
+                                modifier = Modifier
+                                    .width(2.dp)
+                                    .height(if (isDone) 78.dp else 120.dp)
+                                    .background(
+                                        if (isDone) statusColors.success.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outline
+                                    )
+                            )
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.width(12.dp))
+
+                    FlatCard(
+                        modifier = Modifier.weight(1f),
+                        borderColor = when {
+                            isDone -> statusColors.success.copy(alpha = 0.4f)
+                            isNextAllowed -> MaterialTheme.colorScheme.primary.copy(alpha = 0.6f)
+                            else -> MaterialTheme.colorScheme.outline
+                        }
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = point.title,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
                                 )
                                 Text(
-                                    text = "Selesaikan titik sebelumnya sesuai urutan rute.",
-                                    style = MaterialTheme.typography.bodySmall,
+                                    text = "QR: ${point.qrCode} • ${point.area}",
+                                    style = MaterialTheme.typography.bodySmall.tabular(),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
+                            }
+                            when {
+                                isDone -> StatusChip("Selesai", Icons.Rounded.CheckCircle, StatusTone.SUCCESS)
+                                isNextAllowed -> StatusChip("Berikutnya", Icons.Rounded.QrCodeScanner, StatusTone.PRIMARY)
+                                else -> StatusChip("Terkunci", Icons.Rounded.Lock, StatusTone.NEUTRAL)
+                            }
+                        }
+
+                        Spacer(modifier = Modifier.height(8.dp))
+
+                        when {
+                            isDone -> {
+                                Text(
+                                    text = "Waktu pindai: ${point.completedAt ?: "-"}",
+                                    style = MaterialTheme.typography.bodySmall.tabular(),
+                                    color = statusColors.successText
+                                )
+                                if (!point.note.isNullOrBlank()) {
+                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Text(
+                                        text = point.note,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                if (!point.afterPhotoPath.isNullOrBlank()) {
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    LocalPhotoPreview(
+                                        photoPath = point.afterPhotoPath,
+                                        contentDescription = "Foto bukti patroli ${point.title}",
+                                        height = 120.dp
+                                    )
+                                }
+                            }
+                            isNextAllowed -> {
+                                PrimaryFlatButton(
+                                    text = "Catat patroli titik ini",
+                                    onClick = { activePatrol = point },
+                                    leadingIcon = Icons.Rounded.QrCodeScanner,
+                                    modifier = Modifier.testTag("sec_scan_patrol_${point.qrCode}")
+                                )
+                            }
+                            isLocked -> {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.RadioButtonUnchecked,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Text(
+                                        text = "Selesaikan titik sebelumnya sesuai urutan rute.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
                             }
                         }
                     }
                 }
+            }
+
+            item {
+                SecondaryFlatButton(
+                    text = "Tambah titik patroli baru",
+                    leadingIcon = Icons.Rounded.Add,
+                    onClick = { showAddSheet = true },
+                    modifier = Modifier.testTag("sec_add_patrol_secondary")
+                )
             }
         }
     }
@@ -296,14 +345,24 @@ fun SecurityPatrolScreen(
     activePatrol?.let { point ->
         PatrolRecordSheet(
             patrol = point,
-            onCapturePhoto = { file, simulateOnly ->
-                onCapturePatrolPhoto(point, file, simulateOnly)
-            },
+            onCapturePhoto = { file -> onCapturePatrolPhoto(point, file) },
             onConfirm = { conditionNote, photoPath ->
                 onCompletePatrol(point, conditionNote, photoPath)
                 activePatrol = null
             },
             onDismiss = { activePatrol = null }
+        )
+    }
+
+    if (showAddSheet) {
+        AddCheckpointSheet(
+            division = Division.SECURITY,
+            suggestedOrder = patrols.size + 1,
+            onSubmit = { qr, title, area, freq, window, proof, order, items ->
+                onCreateCheckpoint(qr, title, area, freq, window, proof, order, items)
+                showAddSheet = false
+            },
+            onDismiss = { showAddSheet = false }
         )
     }
 }
@@ -312,7 +371,7 @@ fun SecurityPatrolScreen(
 @Composable
 private fun PatrolRecordSheet(
     patrol: CheckpointTask,
-    onCapturePhoto: suspend (File?, Boolean) -> String,
+    onCapturePhoto: suspend (File) -> String?,
     onConfirm: (conditionNote: String, photoPath: String?) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -334,11 +393,16 @@ private fun PatrolRecordSheet(
         val file = pendingTempFile
         if (success && file != null) {
             scope.launch {
-                photoPath = onCapturePhoto(file, false)
-                notice = null
+                val saved = onCapturePhoto(file)
+                if (saved != null) {
+                    photoPath = saved
+                    notice = null
+                } else {
+                    notice = "Foto gagal diproses. Coba ambil ulang dari kamera."
+                }
             }
         } else {
-            notice = "Kamera dibatalkan atau tidak tersedia. Gunakan simulasi kamera."
+            notice = "Pengambilan foto dibatalkan."
         }
     }
 
@@ -351,7 +415,7 @@ private fun PatrolRecordSheet(
                 pendingTempFile = file
                 takePictureLauncher.launch(uri)
             }.onFailure {
-                notice = "Kamera tidak dapat dibuka. Gunakan simulasi kamera."
+                notice = "Kamera perangkat tidak dapat dibuka."
             }
         } else {
             notice = "Izin kamera diperlukan untuk bukti foto patroli."
@@ -446,50 +510,31 @@ private fun PatrolRecordSheet(
                 Text(text = notice!!, style = MaterialTheme.typography.bodySmall, color = statusColors.warningText)
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                PrimaryFlatButton(
-                    text = "Kamera bukti",
-                    onClick = {
-                        val hasCam = ContextCompat.checkSelfPermission(
-                            context,
-                            Manifest.permission.CAMERA
-                        ) == PackageManager.PERMISSION_GRANTED
-                        if (hasCam) {
-                            runCatching {
-                                val (file, uri) = PhotoWatermarkHelper.createTempCameraUri(context, "patrol_${patrol.qrCode}")
-                                pendingTempFile = file
-                                takePictureLauncher.launch(uri)
-                            }.onFailure {
-                                notice = "Kamera tidak tersedia di emulator. Gunakan simulasi."
-                            }
-                        } else {
-                            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+            PrimaryFlatButton(
+                text = if (photoPath.isNullOrBlank()) "Ambil foto bukti" else "Ambil ulang foto bukti",
+                onClick = {
+                    val hasCam = ContextCompat.checkSelfPermission(
+                        context,
+                        Manifest.permission.CAMERA
+                    ) == PackageManager.PERMISSION_GRANTED
+                    if (hasCam) {
+                        runCatching {
+                            val (file, uri) = PhotoWatermarkHelper.createTempCameraUri(context, "patrol_${patrol.qrCode}")
+                            pendingTempFile = file
+                            takePictureLauncher.launch(uri)
+                        }.onFailure {
+                            notice = "Kamera tidak tersedia pada perangkat ini."
                         }
-                    },
-                    leadingIcon = Icons.Rounded.CameraAlt,
-                    modifier = Modifier.weight(1f)
-                )
-                SecondaryFlatButton(
-                    text = "Simulasi",
-                    onClick = {
-                        scope.launch {
-                            photoPath = onCapturePhoto(null, true)
-                            notice = null
-                        }
-                    },
-                    borderColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier
-                        .weight(0.6f)
-                        .testTag("patrol_sim_photo_button")
-                )
-            }
+                    } else {
+                        cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+                    }
+                },
+                leadingIcon = Icons.Rounded.CameraAlt,
+                modifier = Modifier.testTag("patrol_camera_photo_button")
+            )
 
             PrimaryFlatButton(
-                text = "Simpan hasil patroli",
+                text = "Kirim hasil patroli",
                 onClick = {
                     val mergedNote = if (extraNote.isBlank()) {
                         "$selectedCondition • Kondisi titik patroli tercatat."

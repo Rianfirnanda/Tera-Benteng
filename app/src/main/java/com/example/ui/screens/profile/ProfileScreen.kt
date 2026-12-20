@@ -221,7 +221,7 @@ fun ProfileScreen(
 
                 Spacer(modifier = Modifier.height(8.dp))
                 StatusChip(
-                    label = "Perangkat terverifikasi (simulasi)",
+                    label = "Perangkat terikat ke akun Google",
                     icon = Icons.Rounded.VerifiedUser,
                     tone = StatusTone.SUCCESS
                 )
@@ -341,7 +341,7 @@ fun ProfileScreen(
             title = { Text("Keluar dari akun?", style = MaterialTheme.typography.headlineSmall) },
             text = {
                 Text(
-                    "Anda akan kembali ke layar masuk simulasi. Pilihan tema tetap tersimpan di perangkat.",
+                    "Anda akan keluar dari sesi Google dan kembali ke layar masuk. Pilihan tema tetap tersimpan di perangkat.",
                     style = MaterialTheme.typography.bodyMedium
                 )
             },

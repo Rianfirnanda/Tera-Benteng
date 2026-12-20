@@ -6,10 +6,13 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
+import android.os.CancellationSignal
 import androidx.core.content.ContextCompat
-import com.example.data.GpsTestMode
 import com.example.data.LiveGpsReading
 import com.example.data.OfficeConfig
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.coroutines.resume
 import kotlin.math.roundToInt
 
 object LocationHelper {
@@ -27,98 +30,119 @@ object LocationHelper {
     }
 
     @SuppressLint("MissingPermission")
-    fun readGpsStatus(context: Context, testMode: GpsTestMode): LiveGpsReading {
+    fun readCachedGpsStatus(context: Context): LiveGpsReading {
         val granted = hasLocationPermission(context)
+        if (!granted) {
+            return noPermissionReading()
+        }
+        val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+            ?: return noFixReading("Layanan lokasi tidak tersedia di perangkat.")
 
-        return when (testMode) {
-            GpsTestMode.SIM_INSIDE -> {
-                val lat = OfficeConfig.OFFICE_LAT + 0.00009
-                val lng = OfficeConfig.OFFICE_LNG + 0.00006
-                val dist = OfficeConfig.haversineDistanceMeters(lat, lng).roundToInt()
-                LiveGpsReading(
-                    latitude = lat,
-                    longitude = lng,
-                    distanceMeters = dist,
-                    isInsideGeofence = dist <= OfficeConfig.MAX_GEOFENCE_RADIUS_METERS,
-                    isMockDetected = false,
-                    sourceLabel = "Simulasi dalam area",
-                    isPermissionGranted = granted
-                )
+        val bestLocation: Location? = lm.getProviders(true)
+            .mapNotNull { provider ->
+                runCatching { lm.getLastKnownLocation(provider) }.getOrNull()
             }
-            GpsTestMode.SIM_OUTSIDE -> {
-                val lat = OfficeConfig.OFFICE_LAT + 0.00125
-                val lng = OfficeConfig.OFFICE_LNG + 0.00048
-                val dist = OfficeConfig.haversineDistanceMeters(lat, lng).roundToInt()
-                LiveGpsReading(
-                    latitude = lat,
-                    longitude = lng,
-                    distanceMeters = dist,
-                    isInsideGeofence = false,
-                    isMockDetected = false,
-                    sourceLabel = "Simulasi luar radius",
-                    isPermissionGranted = granted
-                )
+            .minByOrNull { it.accuracy }
+
+        return if (bestLocation != null) {
+            mapLocationToReading(bestLocation)
+        } else {
+            noFixReading("Menunggu sinyal GPS perangkat. Pastikan GPS aktif.")
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    suspend fun fetchLiveGpsStatus(context: Context): LiveGpsReading {
+        val granted = hasLocationPermission(context)
+        if (!granted) return noPermissionReading()
+
+        val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+            ?: return noFixReading("Layanan lokasi tidak tersedia di perangkat.")
+
+        val fresh = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            withTimeoutOrNull(8_000L) {
+                requestCurrentLocationApi30(lm, LocationManager.GPS_PROVIDER)
+                    ?: requestCurrentLocationApi30(lm, LocationManager.NETWORK_PROVIDER)
             }
-            GpsTestMode.SIM_MOCK -> {
-                LiveGpsReading(
-                    latitude = OfficeConfig.OFFICE_LAT,
-                    longitude = OfficeConfig.OFFICE_LNG,
-                    distanceMeters = 5,
-                    isInsideGeofence = true,
-                    isMockDetected = true,
-                    sourceLabel = "Simulasi Fake GPS terdeteksi",
-                    isPermissionGranted = granted
-                )
+        } else {
+            null
+        }
+
+        val resolved = fresh ?: lm.getProviders(true)
+            .mapNotNull { provider ->
+                runCatching { lm.getLastKnownLocation(provider) }.getOrNull()
             }
-            GpsTestMode.REAL_GPS -> {
-                if (!granted) {
-                    return LiveGpsReading(
-                        latitude = OfficeConfig.OFFICE_LAT,
-                        longitude = OfficeConfig.OFFICE_LNG,
-                        distanceMeters = 999,
-                        isInsideGeofence = false,
-                        isMockDetected = false,
-                        sourceLabel = "Izin lokasi belum aktif",
-                        isPermissionGranted = false
-                    )
+            .minByOrNull { it.accuracy }
+
+        return if (resolved != null) {
+            mapLocationToReading(resolved)
+        } else {
+            noFixReading("Sinyal GPS belum ditemukan. Pindah ke area terbuka lalu tekan muat ulang.")
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private suspend fun requestCurrentLocationApi30(
+        lm: LocationManager,
+        provider: String
+    ): Location? {
+        if (!runCatching { lm.isProviderEnabled(provider) }.getOrDefault(false)) return null
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R) return null
+        return suspendCancellableCoroutine { cont ->
+            val signal = CancellationSignal()
+            cont.invokeOnCancellation { signal.cancel() }
+            val mainExecutor = java.util.concurrent.Executor { cmd ->
+                android.os.Handler(android.os.Looper.getMainLooper()).post(cmd)
+            }
+            runCatching {
+                lm.getCurrentLocation(provider, signal, mainExecutor) { location ->
+                    if (cont.isActive) cont.resume(location)
                 }
-
-                val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
-                val bestLocation: Location? = lm?.let { manager ->
-                    val providers = manager.getProviders(true)
-                    providers.mapNotNull { provider ->
-                        runCatching { manager.getLastKnownLocation(provider) }.getOrNull()
-                    }.minByOrNull { it.accuracy }
-                }
-
-                if (bestLocation == null) {
-                    return LiveGpsReading(
-                        latitude = OfficeConfig.OFFICE_LAT,
-                        longitude = OfficeConfig.OFFICE_LNG,
-                        distanceMeters = 999,
-                        isInsideGeofence = false,
-                        isMockDetected = false,
-                        sourceLabel = "Menunggu sinyal GPS perangkat",
-                        isPermissionGranted = true
-                    )
-                }
-
-                val isMock = OfficeConfig.isLocationMocked(bestLocation)
-                val dist = OfficeConfig.haversineDistanceMeters(
-                    bestLocation.latitude,
-                    bestLocation.longitude
-                ).roundToInt()
-
-                LiveGpsReading(
-                    latitude = bestLocation.latitude,
-                    longitude = bestLocation.longitude,
-                    distanceMeters = dist,
-                    isInsideGeofence = dist <= OfficeConfig.MAX_GEOFENCE_RADIUS_METERS,
-                    isMockDetected = isMock,
-                    sourceLabel = if (isMock) "Mock location terdeteksi" else "GPS perangkat aktif",
-                    isPermissionGranted = true
-                )
+            }.onFailure {
+                if (cont.isActive) cont.resume(null)
             }
         }
     }
+
+    private fun mapLocationToReading(location: Location): LiveGpsReading {
+        val isMock = OfficeConfig.isLocationMocked(location)
+        val dist = OfficeConfig.haversineDistanceMeters(
+            location.latitude,
+            location.longitude
+        ).roundToInt()
+
+        return LiveGpsReading(
+            latitude = location.latitude,
+            longitude = location.longitude,
+            distanceMeters = dist,
+            isInsideGeofence = dist <= OfficeConfig.MAX_GEOFENCE_RADIUS_METERS,
+            isMockDetected = isMock,
+            hasFix = true,
+            sourceLabel = if (isMock) "Mock location terdeteksi" else "GPS perangkat aktif",
+            isPermissionGranted = true,
+            accuracyMeters = if (location.hasAccuracy()) location.accuracy else null
+        )
+    }
+
+    private fun noPermissionReading() = LiveGpsReading(
+        latitude = OfficeConfig.OFFICE_LAT,
+        longitude = OfficeConfig.OFFICE_LNG,
+        distanceMeters = 0,
+        isInsideGeofence = false,
+        isMockDetected = false,
+        hasFix = false,
+        sourceLabel = "Izin lokasi belum diberikan",
+        isPermissionGranted = false
+    )
+
+    private fun noFixReading(message: String) = LiveGpsReading(
+        latitude = OfficeConfig.OFFICE_LAT,
+        longitude = OfficeConfig.OFFICE_LNG,
+        distanceMeters = 0,
+        isInsideGeofence = false,
+        isMockDetected = false,
+        hasFix = false,
+        sourceLabel = message,
+        isPermissionGranted = true
+    )
 }
