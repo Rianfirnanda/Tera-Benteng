@@ -1,0 +1,6 @@
+{
+  "name": "Sipantau BPS",
+  "description": "Sistem Monitoring Cleaning Service & Security BPS Kabupaten Bengkulu Tengah",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

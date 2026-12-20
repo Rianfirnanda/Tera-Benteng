@@ -1,0 +1,478 @@
+package com.example.ui.screens.cleaning
+
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.QrCode2
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CheckboxDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import com.example.data.CheckpointTask
+import com.example.data.ProofMode
+import com.example.data.TaskStatus
+import com.example.ui.components.FlatCard
+import com.example.ui.components.LocalPhotoPreview
+import com.example.ui.components.PrimaryFlatButton
+import com.example.ui.components.SecondaryFlatButton
+import com.example.ui.components.StatusChip
+import com.example.ui.components.StatusTone
+import com.example.ui.components.TaskStatusChip
+import com.example.ui.theme.SipantauThemeTokens
+import com.example.ui.theme.tabular
+import com.example.utils.PhotoWatermarkHelper
+import java.io.File
+
+@Composable
+fun CleaningChecklistScreen(
+    task: CheckpointTask,
+    onToggleItem: (taskId: String, itemId: String) -> Unit,
+    onChangeProofMode: (taskId: String, mode: ProofMode) -> Unit,
+    onSavePhoto: (task: CheckpointTask, isBefore: Boolean, sourceFile: File?, simulateOnly: Boolean) -> Unit,
+    onSubmitComplete: (taskId: String, note: String) -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val statusColors = SipantauThemeTokens.status
+    var noteText by remember(task.id) { mutableStateOf(task.note ?: "") }
+    var pendingCaptureIsBefore by remember { mutableStateOf(false) }
+    var pendingTempFile by remember { mutableStateOf<File?>(null) }
+    var cameraNotice by remember { mutableStateOf<String?>(null) }
+
+    val checkedCount = task.checklist.count { it.isChecked }
+    val totalChecklist = task.checklist.size
+    val allChecklistChecked = checkedCount == totalChecklist && totalChecklist > 0
+
+    val hasRequiredPhotos = when (task.proofMode) {
+        ProofMode.AFTER_ONLY -> !task.afterPhotoPath.isNullOrBlank()
+        ProofMode.BEFORE_AFTER -> !task.beforePhotoPath.isNullOrBlank() && !task.afterPhotoPath.isNullOrBlank()
+    }
+    val canSubmit = allChecklistChecked && hasRequiredPhotos
+
+    val takePictureLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicture()
+    ) { success ->
+        val file = pendingTempFile
+        if (success && file != null) {
+            onSavePhoto(task, pendingCaptureIsBefore, file, false)
+            cameraNotice = null
+        } else {
+            cameraNotice = "Kamera dibatalkan atau tidak tersedia di emulator."
+        }
+    }
+
+    val cameraPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            runCatching {
+                val (file, uri) = PhotoWatermarkHelper.createTempCameraUri(
+                    context,
+                    if (pendingCaptureIsBefore) "before_${task.qrCode}" else "after_${task.qrCode}"
+                )
+                pendingTempFile = file
+                takePictureLauncher.launch(uri)
+            }.onFailure {
+                cameraNotice = "Kamera tidak dapat dibuka. Gunakan tombol simulasi kamera."
+            }
+        } else {
+            cameraNotice = "Izin kamera wajib untuk mengambil foto bukti langsung (tanpa galeri)."
+        }
+    }
+
+    fun launchCameraCapture(isBefore: Boolean) {
+        pendingCaptureIsBefore = isBefore
+        val hasCam = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.CAMERA
+        ) == PackageManager.PERMISSION_GRANTED
+        if (hasCam) {
+            runCatching {
+                val (file, uri) = PhotoWatermarkHelper.createTempCameraUri(
+                    context,
+                    if (isBefore) "before_${task.qrCode}" else "after_${task.qrCode}"
+                )
+                pendingTempFile = file
+                takePictureLauncher.launch(uri)
+            }.onFailure {
+                cameraNotice = "Kamera tidak tersedia di perangkat ini. Gunakan simulasi kamera."
+            }
+        } else {
+            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+        }
+    }
+
+    LazyColumn(
+        modifier = modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                IconButton(onClick = onBack) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                        contentDescription = "Kembali"
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = task.title,
+                        style = MaterialTheme.typography.headlineSmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "${task.area} • SLA ${task.slaMinutes} mnt",
+                        style = MaterialTheme.typography.bodySmall.tabular(),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                TaskStatusChip(status = task.status)
+            }
+        }
+
+        item {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                StatusChip(
+                    label = "QR ${task.qrCode}",
+                    icon = Icons.Rounded.QrCode2,
+                    tone = StatusTone.PRIMARY
+                )
+                StatusChip(
+                    label = task.frequency.label,
+                    icon = Icons.Rounded.Schedule,
+                    tone = StatusTone.NEUTRAL
+                )
+            }
+        }
+
+        if (task.status == TaskStatus.REJECTED && !task.note.isNullOrBlank()) {
+            item {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.errorContainer, RoundedCornerShape(10.dp))
+                        .padding(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.ErrorOutline,
+                        contentDescription = null,
+                        tint = statusColors.dangerText
+                    )
+                    Text(
+                        text = "Catatan penolakan supervisor: ${task.note}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = statusColors.dangerText
+                    )
+                }
+            }
+        }
+
+        // Dynamic SOP Checklist Card
+        item {
+            FlatCard(contentPadding = PaddingValues(0.dp)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Checklist SOP (${task.frequency.label})",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = "$checkedCount/$totalChecklist",
+                        style = MaterialTheme.typography.labelLarge.tabular(),
+                        color = if (allChecklistChecked) statusColors.successText else MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outline)
+                task.checklist.forEachIndexed { index, item ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onToggleItem(task.id, item.id) }
+                            .heightIn(min = 52.dp)
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Checkbox(
+                            checked = item.isChecked,
+                            onCheckedChange = { onToggleItem(task.id, item.id) },
+                            colors = CheckboxDefaults.colors(
+                                checkedColor = statusColors.success,
+                                uncheckedColor = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        )
+                        Text(
+                            text = item.label,
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontWeight = if (item.isChecked) FontWeight.Medium else FontWeight.Normal
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    if (index < task.checklist.lastIndex) {
+                        HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outline)
+                    }
+                }
+            }
+        }
+
+        // Proof Mode selector (Rutin vs Keluhan/Tumpahan)
+        item {
+            FlatCard(contentPadding = PaddingValues(12.dp)) {
+                Text(
+                    text = "Mode bukti foto (kamera langsung, tanpa galeri)",
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ProofMode.entries.forEach { mode ->
+                        val selected = task.proofMode == mode
+                        FilterChip(
+                            selected = selected,
+                            onClick = { onChangeProofMode(task.id, mode) },
+                            label = {
+                                Text(
+                                    text = if (mode == ProofMode.AFTER_ONLY) "Sesudah (rutin)" else "Sebelum & sesudah",
+                                    style = MaterialTheme.typography.labelMedium
+                                )
+                            },
+                            shape = CircleShape,
+                            modifier = Modifier.heightIn(min = 48.dp),
+                            border = BorderStroke(
+                                1.dp,
+                                if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
+                            ),
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                                selectedLabelColor = MaterialTheme.colorScheme.primary
+                            )
+                        )
+                    }
+                }
+            }
+        }
+
+        // Photo Proof section (camera button unlocked ONLY after all checklist items checked)
+        item {
+            FlatCard {
+                if (!allChecklistChecked) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(statusColors.warningContainer, RoundedCornerShape(8.dp))
+                            .padding(10.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Lock,
+                                contentDescription = null,
+                                tint = statusColors.warningText,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = "Centang seluruh item checklist wajib (${checkedCount}/$totalChecklist) untuk membuka kamera bukti.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = statusColors.warningText
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                }
+
+                if (task.proofMode == ProofMode.BEFORE_AFTER) {
+                    Text(
+                        text = "Foto Sebelum",
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    LocalPhotoPreview(
+                        photoPath = task.beforePhotoPath,
+                        contentDescription = "Foto bukti sebelum pembersihan",
+                        placeholderText = "Belum ada foto Sebelum",
+                        height = 170.dp
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        PrimaryFlatButton(
+                            text = "Kamera Sebelum",
+                            onClick = { launchCameraCapture(true) },
+                            enabled = allChecklistChecked,
+                            leadingIcon = Icons.Rounded.CameraAlt,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("cs_camera_before_button")
+                        )
+                        SecondaryFlatButton(
+                            text = "Simulasi",
+                            onClick = { onSavePhoto(task, true, null, true) },
+                            borderColor = if (allChecklistChecked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                            contentColor = if (allChecklistChecked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier
+                                .weight(0.6f)
+                                .testTag("cs_sim_before_button")
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(14.dp))
+                }
+
+                Text(
+                    text = "Foto Sesudah",
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+                LocalPhotoPreview(
+                    photoPath = task.afterPhotoPath,
+                    contentDescription = "Foto bukti sesudah pembersihan",
+                    placeholderText = "Belum ada foto Sesudah",
+                    height = 170.dp
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    PrimaryFlatButton(
+                        text = "Kamera Sesudah",
+                        onClick = { launchCameraCapture(false) },
+                        enabled = allChecklistChecked,
+                        leadingIcon = Icons.Rounded.CameraAlt,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("cs_camera_after_button")
+                    )
+                    SecondaryFlatButton(
+                        text = "Simulasi",
+                        onClick = {
+                            if (allChecklistChecked) onSavePhoto(task, false, null, true)
+                        },
+                        borderColor = if (allChecklistChecked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline,
+                        contentColor = if (allChecklistChecked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .weight(0.6f)
+                            .testTag("cs_sim_after_button")
+                    )
+                }
+
+                if (cameraNotice != null) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = cameraNotice!!,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = statusColors.warningText
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = "Watermark permanen otomatis ditambahkan: tanggal, jam WIB, dan koordinat GPS.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+
+        // Notes & Submit
+        item {
+            OutlinedTextField(
+                value = noteText,
+                onValueChange = { noteText = it },
+                label = { Text("Catatan petugas (opsional)") },
+                placeholder = { Text("Contoh: area sudah kering dan bebas bau") },
+                shape = RoundedCornerShape(8.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                    focusedBorderColor = MaterialTheme.colorScheme.primary
+                ),
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+            PrimaryFlatButton(
+                text = "Simpan bukti & selesaikan tugas",
+                onClick = {
+                    onSubmitComplete(task.id, noteText)
+                    onBack()
+                },
+                enabled = canSubmit,
+                leadingIcon = Icons.Rounded.CheckCircle,
+                containerColor = statusColors.success,
+                modifier = Modifier.testTag("cs_submit_checklist_button")
+            )
+            Spacer(modifier = Modifier.height(20.dp))
+        }
+    }
+}

@@ -1,0 +1,172 @@
+package com.example.data
+
+enum class Division(val label: String) {
+    CLEANING("Cleaning Service"),
+    SECURITY("Security")
+}
+
+enum class TaskFrequency(val label: String) {
+    HOURLY("Per jam"),
+    DAILY("Harian"),
+    WEEKLY("Mingguan"),
+    PATROL_2H("Per 2 jam")
+}
+
+enum class TaskStatus(val label: String) {
+    PENDING("Menunggu"),
+    IN_PROGRESS("Proses"),
+    DONE("Selesai"),
+    REJECTED("Ditolak")
+}
+
+enum class VerificationStatus(val label: String) {
+    PENDING("Menunggu audit"),
+    APPROVED("Disetujui"),
+    REJECTED("Ditolak")
+}
+
+enum class IncidentPriority(val label: String) {
+    LOW("Rendah"),
+    HIGH("Tinggi"),
+    SOS("SOS darurat")
+}
+
+enum class GuestStatus(val label: String) {
+    INSIDE("Di dalam"),
+    OUT("Keluar")
+}
+
+enum class ProofMode(val label: String) {
+    AFTER_ONLY("Foto sesudah (rutin)"),
+    BEFORE_AFTER("Sebelum & sesudah (keluhan)")
+}
+
+data class UserProfile(
+    val userId: String,
+    val nip: String,
+    val name: String,
+    val division: Division,
+    val roleLabel: String,
+    val siteName: String,
+    val shiftCode: String,
+    val shiftTimeRange: String,
+    val zoneName: String,
+    val supervisorName: String,
+    val statusLabel: String
+)
+
+data class AttendanceState(
+    val isCheckedIn: Boolean,
+    val checkInTime: String?,
+    val gpsDistanceMeters: Int,
+    val isInsideGeofence: Boolean,
+    val isMockLocationClean: Boolean,
+    val dateLabel: String,
+    val latitude: Double = OfficeConfig.OFFICE_LAT,
+    val longitude: Double = OfficeConfig.OFFICE_LNG,
+    val selfiePhotoPath: String? = null
+)
+
+data class ChecklistItem(
+    val id: String,
+    val label: String,
+    val isChecked: Boolean = false
+)
+
+data class CheckpointTask(
+    val id: String,
+    val qrCode: String,
+    val title: String,
+    val area: String,
+    val division: Division,
+    val frequency: TaskFrequency,
+    val scheduleWindow: String,
+    val slaMinutes: Int,
+    val status: TaskStatus,
+    val completedAt: String? = null,
+    val checklist: List<ChecklistItem> = emptyList(),
+    val note: String? = null,
+    val proofMode: ProofMode = ProofMode.AFTER_ONLY,
+    val beforePhotoPath: String? = null,
+    val afterPhotoPath: String? = null,
+    val routeOrder: Int = 0
+)
+
+data class ExecutionLogItem(
+    val id: String,
+    val dateLabel: String,
+    val timeLabel: String,
+    val qrCode: String,
+    val locationName: String,
+    val division: Division,
+    val summary: String,
+    val checklistDone: Int,
+    val checklistTotal: Int,
+    val verificationStatus: VerificationStatus,
+    val verifiedBy: String? = null,
+    val verifiedAt: String? = null,
+    val rejectionReason: String? = null,
+    val beforePhotoPath: String? = null,
+    val afterPhotoPath: String? = null,
+    val gpsLabel: String? = null
+)
+
+data class GuestLogEntry(
+    val id: String,
+    val visitorName: String,
+    val originAndPurpose: String,
+    val badgeNumber: String,
+    val checkInTime: String,
+    val checkOutTime: String? = null,
+    val status: GuestStatus,
+    val idCardPhotoPath: String? = null
+)
+
+data class IncidentTicket(
+    val id: String,
+    val title: String,
+    val location: String,
+    val priority: IncidentPriority,
+    val description: String,
+    val reportedAt: String,
+    val isResolved: Boolean = false,
+    val photoPath: String? = null
+)
+
+data class ShiftScheduleItem(
+    val dayLabel: String,
+    val dateLabel: String,
+    val timeRange: String,
+    val shiftName: String,
+    val isToday: Boolean = false
+)
+
+data class KpiMetrics(
+    val attendanceScore: Int,
+    val complianceScore: Int,
+    val qualityScore: Int,
+    val responseMinutes: Int
+) {
+    val weightedTotal: Int
+        get() {
+            val responseScore = if (responseMinutes <= 15) 100 else (100 - (responseMinutes - 15) * 4).coerceAtLeast(0)
+            return ((attendanceScore * 0.25) + (complianceScore * 0.35) + (qualityScore * 0.25) + (responseScore * 0.15)).toInt()
+        }
+}
+
+enum class GpsTestMode(val label: String) {
+    REAL_GPS("GPS perangkat"),
+    SIM_INSIDE("Simulasi dalam area (12 m)"),
+    SIM_OUTSIDE("Simulasi luar area (148 m)"),
+    SIM_MOCK("Simulasi Fake GPS aktif")
+}
+
+data class LiveGpsReading(
+    val latitude: Double,
+    val longitude: Double,
+    val distanceMeters: Int,
+    val isInsideGeofence: Boolean,
+    val isMockDetected: Boolean,
+    val sourceLabel: String,
+    val isPermissionGranted: Boolean
+)

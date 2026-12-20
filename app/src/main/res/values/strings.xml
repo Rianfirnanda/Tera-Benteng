@@ -1,0 +1,80 @@
+<resources>
+    <string name="app_name">Sipantau BPS</string>
+    <string name="app_tagline">Sistem Monitoring Cleaning Service &amp; Security</string>
+    <string name="bps_office_name">BPS Kabupaten Bengkulu Tengah</string>
+    <string name="simulation_badge">Data simulasi lokal</string>
+
+    <!-- Login -->
+    <string name="login_title">Masuk petugas</string>
+    <string name="login_subtitle">Pilih akun simulasi atau masukkan NIP untuk mulai shift.</string>
+    <string name="login_nip_label">NIP / ID petugas</string>
+    <string name="login_pin_label">PIN (opsional untuk simulasi)</string>
+    <string name="login_button">Masuk</string>
+    <string name="login_quick_section">Akses cepat simulasi</string>
+    <string name="login_quick_cs_title">Cleaning Service</string>
+    <string name="login_quick_cs_desc">Siti Rahmawati · CS-017 · Shift Pagi</string>
+    <string name="login_quick_sec_title">Security</string>
+    <string name="login_quick_sec_desc">Andi Saputra · S01124 · Shift Pagi</string>
+    <string name="login_footer_note">Tahap 1 menggunakan simulasi lokal untuk pengujian antarmuka dan alur tugas.</string>
+
+    <!-- Bottom Navigation -->
+    <string name="nav_home">Beranda</string>
+    <string name="nav_scan_qr">Scan QR</string>
+    <string name="nav_tasks">Tugas</string>
+    <string name="nav_patrol">Patroli</string>
+    <string name="nav_guest">Tamu</string>
+    <string name="nav_history">Riwayat</string>
+    <string name="nav_profile">Profil</string>
+
+    <!-- Common -->
+    <string name="action_back">Kembali</string>
+    <string name="action_close">Tutup</string>
+    <string name="action_logout">Keluar akun</string>
+    <string name="action_save">Simpan</string>
+    <string name="action_cancel">Batal</string>
+    <string name="action_confirm">Konfirmasi</string>
+    <string name="action_view_all">Lihat semua</string>
+    <string name="status_done">Selesai</string>
+    <string name="status_in_progress">Proses</string>
+    <string name="status_pending">Menunggu</string>
+    <string name="status_rejected">Perlu perbaikan</string>
+    <string name="status_approved">Disetujui</string>
+    <string name="status_active">Aktif</string>
+    <string name="status_on_duty">Sedang bertugas</string>
+    <string name="status_checked_in">Check-in berhasil</string>
+    <string name="status_not_checked_in">Belum check-in</string>
+    <string name="gps_inside">Dalam area kantor</string>
+    <string name="gps_distance_label">Radius GPS ≤ 50 m</string>
+
+    <!-- Cleaning Service -->
+    <string name="cs_shift_progress">Progres pekerjaan hari ini</string>
+    <string name="cs_quick_actions">Aksi cepat</string>
+    <string name="cs_today_tasks">Daftar tugas hari ini</string>
+    <string name="cs_qr_title">Pemindai QR ruangan</string>
+    <string name="cs_qr_subtitle">Arahkan kamera ke stiker QR ruangan atau pilih titik simulasi di bawah.</string>
+    <string name="cs_checklist_title">Checklist ruangan</string>
+    <string name="cs_submit_proof">Kirim bukti &amp; selesai</string>
+
+    <!-- Security -->
+    <string name="sec_patrol_progress">Progres patroli hari ini</string>
+    <string name="sec_sos_title">Darurat SOS</string>
+    <string name="sec_sos_button">Kirim peringatan SOS</string>
+    <string name="sec_sos_subtitle">Gunakan hanya untuk kebakaran, pencurian, keributan, atau kerusakan fasilitas vital.</string>
+    <string name="sec_guest_title">Logbook tamu digital</string>
+    <string name="sec_add_guest">Catat tamu masuk</string>
+    <string name="sec_guest_inside">Di dalam</string>
+    <string name="sec_guest_out">Keluar</string>
+
+    <!-- Profile -->
+    <string name="profile_title">Profil petugas</string>
+    <string name="profile_identity">Identitas petugas</string>
+    <string name="profile_device_binding">Perangkat terdaftar</string>
+    <string name="profile_device_id_label">Android ID (device binding)</string>
+    <string name="profile_appearance">Tampilan aplikasi</string>
+    <string name="profile_theme_light">Tema terang</string>
+    <string name="profile_theme_dark">Tema gelap</string>
+    <string name="profile_theme_subtitle">Pilihan tema disimpan di perangkat dan tidak mengikuti sistem.</string>
+    <string name="profile_kpi_summary">Ringkasan KPI bulan ini</string>
+    <string name="profile_logout_confirm_title">Keluar dari akun?</string>
+    <string name="profile_logout_confirm_body">Anda akan kembali ke layar masuk simulasi. Pengaturan tema tetap tersimpan.</string>
+</resources>
