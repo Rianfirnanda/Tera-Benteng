@@ -19,7 +19,9 @@ import {
   type WithId,
 } from "../lib/types";
 import { toDateKey } from "../utils/date";
+import { getShiftSopSummary } from "../utils/sop";
 import Icon from "../components/Icon";
+import SopReferencePanel from "../components/SopReferencePanel";
 import { DivisionChip, StatusChip } from "../components/ui";
 
 const DAY_NAMES = ["Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu", "Minggu"] as const;
@@ -274,6 +276,46 @@ export default function JadwalShiftPage() {
         </div>
       )}
 
+      {/* Indikator Tahapan Shift sesuai SOP 5.1 & 5.2 */}
+      <div className="grid gap-3 lg:grid-cols-2">
+        <div className="card space-y-2 !p-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <DivisionChip division="CLEANING" />
+            <span className="text-[11px] font-semibold text-muted">Alur Tahapan Shift (SOP 5.1)</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-ink">
+            <span className="rounded bg-surface-2 px-2 py-1 font-medium">1. Apel &amp; Alat (T-15 mnt)</span>
+            <span className="text-muted">→</span>
+            <span className="rounded bg-surface-2 px-2 py-1 font-medium">2. Gen. Cleaning (06.30–08.30)</span>
+            <span className="text-muted">→</span>
+            <span className="rounded bg-surface-2 px-2 py-1 font-medium">3. Toilet Check (1 jam)</span>
+            <span className="text-muted">→</span>
+            <span className="rounded bg-surface-2 px-2 py-1 font-medium">4. Alat &amp; Check-Out (T-15 mnt)</span>
+          </div>
+        </div>
+        <div className="card space-y-2 !p-3.5">
+          <div className="flex items-center justify-between gap-2">
+            <DivisionChip division="SECURITY" />
+            <span className="text-[11px] font-semibold text-muted">Alur Tahapan Shift (SOP 5.2)</span>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-ink">
+            <span className="rounded bg-surface-2 px-2 py-1 font-medium">1. Serah Terima (T-15 mnt)</span>
+            <span className="text-muted">→</span>
+            <span className="rounded bg-surface-2 px-2 py-1 font-medium">2. Akses &amp; Tamu (Kontinu)</span>
+            <span className="text-muted">→</span>
+            <span className="rounded bg-surface-2 px-2 py-1 font-medium">3. Patroli (2j Siang / 1j Malam)</span>
+            <span className="text-muted">→</span>
+            <span className="rounded bg-surface-2 px-2 py-1 font-medium">4. Penguncian &amp; Check-Out</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Panel Panduan SOP Shift (Tabel SOP 5.1 & 5.2) */}
+      <SopReferencePanel
+        title="Panduan SOP Shift (SOP 5.1 Cleaning & SOP 5.2 Security)"
+        initialTab={divFilter === "SECURITY" ? "SECURITY" : "CLEANING"}
+      />
+
       {/* Navigasi minggu & filter divisi */}
       <div className="card flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
@@ -355,6 +397,9 @@ export default function JadwalShiftPage() {
                 {items.map((item) => {
                   const officer = userMap.get(item.userId);
                   const isOff = item.timeRange.toLowerCase() === "libur";
+                  const sop = isOff
+                    ? null
+                    : getShiftSopSummary(item.division, item.shiftName, item.timeRange);
                   return (
                     <div
                       key={item.id}
@@ -381,6 +426,12 @@ export default function JadwalShiftPage() {
                       </div>
                       <div className="mt-0.5 text-[11px] font-medium text-ink">{item.shiftName}</div>
                       <div className="text-[11px] text-muted tabular-nums">{item.timeRange}</div>
+                      {sop && (
+                        <div className="mt-1 rounded bg-surface-2 px-1.5 py-1 text-[10px] leading-snug text-muted">
+                          <div className="font-semibold text-primary">{sop.apelLabel}</div>
+                          <div>{sop.targetLabel}</div>
+                        </div>
+                      )}
                       <div className="mt-1.5">
                         <DivisionChip division={item.division} />
                       </div>
@@ -557,6 +608,22 @@ export default function JadwalShiftPage() {
                 />
               </div>
             </div>
+
+            {/* Pengingat SOP Otomatis sesuai divisi & jam shift */}
+            {(() => {
+              const officer = userMap.get(userId);
+              if (!officer || timeRange.toLowerCase() === "libur") return null;
+              const sop = getShiftSopSummary(officer.divisi, shiftName, timeRange);
+              return (
+                <div className="rounded-md border border-outline bg-primary-container/50 p-3 text-xs text-primary-onContainer">
+                  <div className="font-semibold text-primary">
+                    Pengingat SOP ({officer.divisi === "SECURITY" ? "Security" : "Cleaning Service"})
+                  </div>
+                  <div className="mt-1 font-medium">{sop.apelLabel}</div>
+                  <div className="text-[11px] opacity-90">Target rutin: {sop.targetLabel}</div>
+                </div>
+              );
+            })()}
 
             <div className="flex justify-end gap-2 pt-2">
               <button

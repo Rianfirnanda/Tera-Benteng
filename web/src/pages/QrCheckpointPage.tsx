@@ -25,14 +25,16 @@ import {
 } from "../lib/types";
 import { toDateKey } from "../utils/date";
 import { chunkArray, generateQrDataUrl } from "../utils/qr";
+import { QR_SOP_PRESETS, type QrSopPreset } from "../utils/sop";
 import Icon from "../components/Icon";
+import SopReferencePanel from "../components/SopReferencePanel";
 import { BrandMark, DivisionChip, FlatProgressBar, SectionHeader, StatusChip } from "../components/ui";
 
 const FREQ_LABEL: Record<Frequency, string> = {
-  HOURLY: "Per jam",
+  HOURLY: "Per 1 jam",
   DAILY: "Harian",
   WEEKLY: "Mingguan",
-  PATROL_2H: "Patroli 2 jam",
+  PATROL_2H: "Per 2 jam (Siang)",
 };
 
 interface FormState {
@@ -188,6 +190,18 @@ export default function QrCheckpointPage() {
     });
     setFormError(null);
     setModalOpen(true);
+  }
+
+  function applySopPreset(preset: QrSopPreset) {
+    setForm((prev) => ({
+      ...prev,
+      division: preset.division,
+      frequency: preset.frequency,
+      scheduleWindow: preset.scheduleWindow,
+      slaMinutes: preset.slaMinutes,
+      proofMode: preset.proofMode,
+      checklistText: preset.checklistItems.join("\n"),
+    }));
   }
 
   async function handleSave(e: FormEvent) {
@@ -415,6 +429,12 @@ export default function QrCheckpointPage() {
         </section>
       </div>
 
+      {/* Panel Ringkasan SOP Operasional (SOP 5.1 & 5.2) */}
+      <SopReferencePanel
+        title="Ringkasan SOP Operasional Detail (SOP 5.1 & 5.2)"
+        initialTab={divFilter === "SECURITY" ? "SECURITY" : "CLEANING"}
+      />
+
       {/* Filter bar */}
       <div className="card grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div>
@@ -638,6 +658,29 @@ export default function QrCheckpointPage() {
                 {formError}
               </div>
             )}
+
+            {/* Preset Template SOP per Divisi */}
+            <div className="rounded-md border border-outline bg-canvas p-3">
+              <div className="mb-1.5 flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-ink">
+                  Preset Template SOP ({form.division === "SECURITY" ? "Security" : "Cleaning Service"})
+                </span>
+                <span className="text-[11px] text-muted">Isi otomatis frekuensi, SLA &amp; checklist</span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {QR_SOP_PRESETS.filter((p) => p.division === form.division).map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => applySopPreset(preset)}
+                    title={preset.summary}
+                    className="rounded-full border border-outline bg-surface px-2.5 py-1 text-[11px] font-semibold text-primary transition-colors hover:border-primary hover:bg-primary-container"
+                  >
+                    + {preset.label}
+                  </button>
+                ))}
+              </div>
+            </div>
 
             <div className="grid gap-3 sm:grid-cols-2">
               <div>

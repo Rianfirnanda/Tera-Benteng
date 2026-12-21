@@ -14,13 +14,14 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -37,9 +38,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.example.data.Division
 import com.example.data.ShiftScheduleItem
+import com.example.data.SopStandards
 import com.example.data.UserProfile
+import com.example.ui.components.BpsInstitutionalHeader
+import com.example.ui.components.CardSectionBanner
 import com.example.ui.components.FlatCard
 import com.example.ui.components.PrimaryFlatButton
 import com.example.ui.components.StatusChip
@@ -59,49 +65,88 @@ fun SecurityScheduleScreen(
 ) {
     val statusColors = SipantauThemeTokens.status
     var showAddSheet by remember { mutableStateOf(false) }
+    var showSopGuide by remember { mutableStateOf(false) }
+    val sopSteps = if (user.division == Division.SECURITY) SopStandards.securitySteps else SopStandards.cleaningSteps
 
-    LazyColumn(
+    Column(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .background(MaterialTheme.colorScheme.background)
     ) {
-        item {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                IconButton(onClick = onBack) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = "Kembali"
-                    )
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Jadwal shift",
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = "${user.name} • ${user.nip}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                IconButton(
-                    onClick = { showAddSheet = true },
-                    modifier = Modifier.testTag("schedule_add_button")
+        BpsInstitutionalHeader(onBack = onBack)
+
+        LazyColumn(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            item {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Add,
-                        contentDescription = "Tambah jadwal shift",
-                        tint = MaterialTheme.colorScheme.primary
-                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "Jadwal Shift & Panduan SOP",
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "${user.name} • ${user.nip}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    IconButton(
+                        onClick = { showAddSheet = true },
+                        modifier = Modifier.testTag("schedule_add_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Add,
+                            contentDescription = "Tambah jadwal shift",
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                    }
                 }
             }
-        }
+
+            // Panel Panduan SOP Shift (SOP 5.1 / 5.2)
+            item {
+                FlatCard(contentPadding = PaddingValues(0.dp)) {
+                    CardSectionBanner(
+                        title = if (user.division == Division.SECURITY) "Panduan SOP Shift (5.2 Security)" else "Panduan SOP Shift (5.1 Cleaning)",
+                        trailing = if (showSopGuide) "Tutup ▲" else "Lihat ▼",
+                        icon = Icons.Rounded.Info,
+                        onTrailingClick = { showSopGuide = !showSopGuide }
+                    )
+                    if (showSopGuide) {
+                        sopSteps.forEachIndexed { idx, step ->
+                            Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                                Text(
+                                    text = "${step.no}. ${step.tahapan}",
+                                    style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = step.waktu,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
+                                Text(
+                                    text = step.prosedur,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            if (idx < sopSteps.lastIndex) {
+                                HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outline)
+                            }
+                        }
+                    }
+                }
+            }
 
         if (shifts.isEmpty()) {
             item {
@@ -185,8 +230,18 @@ fun SecurityScheduleScreen(
                         style = MaterialTheme.typography.labelMedium.tabular(),
                         color = if (item.isToday) statusColors.successText else MaterialTheme.colorScheme.onSurface
                     )
+                    if (!isOff) {
+                        val reminder = SopStandards.shiftReminder(user.division, item.shiftName, item.timeRange)
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = "${reminder.apelLabel} • ${reminder.targetLabel}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (item.isToday) statusColors.successText.copy(alpha = 0.85f) else MaterialTheme.colorScheme.primary
+                        )
+                    }
                 }
             }
+        }
         }
     }
 

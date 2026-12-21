@@ -37,6 +37,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.data.Division
 import com.example.data.ProofMode
+import com.example.data.SopStandards
 import com.example.data.TaskFrequency
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -102,6 +103,42 @@ fun AddCheckpointSheet(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+
+            // Preset Template SOP (sinkron dengan Web Dashboard SOP 5.1 & 5.2)
+            val sopPresets = remember(division) {
+                SopStandards.qrPresets.filter { it.division == division }
+            }
+            Text(
+                text = "Preset Template SOP (${if (division == Division.SECURITY) "Security" else "Cleaning"})",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                sopPresets.forEach { preset ->
+                    FilterChip(
+                        selected = scheduleWindow == preset.scheduleWindow && frequency == preset.frequency,
+                        onClick = {
+                            frequency = preset.frequency
+                            scheduleWindow = preset.scheduleWindow
+                            proofMode = preset.proofMode
+                            checklistRaw = preset.checklistItems.joinToString("\n")
+                        },
+                        label = { Text(preset.label, style = MaterialTheme.typography.labelMedium) },
+                        shape = CircleShape,
+                        modifier = Modifier.heightIn(min = 42.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)),
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            selectedLabelColor = MaterialTheme.colorScheme.primary
+                        )
+                    )
+                }
+            }
 
             OutlinedTextField(
                 value = qrCode,
