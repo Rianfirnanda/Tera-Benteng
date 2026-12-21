@@ -38,6 +38,14 @@
           }
         },
         {
+          "client_id": "898154199854-ope3q8oiasq12pn6sh2himv0jseea6tb.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.aistudio.sipantaubps.bengkulu",
+            "certificate_hash": "2dc8fa3c5af08c629238e7a65b17a05604b1f819"
+          }
+        },
+        {
           "client_id": "898154199854-vs4p5fucb0sm0f2h1lgl4j5khcv4jfrr.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {

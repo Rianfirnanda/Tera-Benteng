@@ -114,6 +114,7 @@ object AuthHelper {
         val request = GetCredentialRequest.Builder()
             .addCredentialOption(signInOption)
             .build()
+        val startedAt = System.currentTimeMillis()
         try {
             val result = credentialManager.getCredential(activity, request)
             val credential = result.credential
@@ -126,8 +127,13 @@ object AuthHelper {
                 onError("Tipe kredensial Google tidak dikenali.")
             }
         } catch (e: GetCredentialCancellationException) {
-            Log.w(TAG, "Google Sign-In cancelled (check SHA-1 registration if unexpected)", e)
-            onCancelled()
+            val elapsedMs = System.currentTimeMillis() - startedAt
+            Log.w(TAG, "Google Sign-In cancelled after ${elapsedMs}ms (check SHA-1 registration if unexpected)", e)
+            if (elapsedMs < 1200L) {
+                onError("Google Sign-In dibatalkan otomatis oleh sistem. Pastikan layanan Google Play aktif dan SHA-1 APK terdaftar di Firebase.")
+            } else {
+                onCancelled()
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: NoCredentialException) {
