@@ -1,0 +1,167 @@
+/**
+ * Tipe dokumen Firestore — diturunkan dari /firebase-blueprint.json (sumber kebenaran).
+ * JANGAN rename field / ubah tipe. Field baru harus dikoordinasikan dengan sisi Android.
+ */
+import type { Timestamp } from "firebase/firestore";
+
+export type Division = "CLEANING" | "SECURITY";
+
+/**
+ * Blueprint hanya mengenal "OFFICER". SUPERVISOR & MANAGER adalah perluasan untuk web
+ * (lihat Arahan §3) dan butuh perubahan firestore.rules + enum di Android.
+ */
+export type UserRole = "OFFICER" | "SUPERVISOR" | "MANAGER";
+export type DashboardRole = Extract<UserRole, "SUPERVISOR" | "MANAGER">;
+export const DASHBOARD_ROLES: readonly DashboardRole[] = ["SUPERVISOR", "MANAGER"];
+
+export type UserStatus = "ACTIVE" | "INACTIVE";
+export type Frequency = "HOURLY" | "DAILY" | "WEEKLY" | "PATROL_2H";
+export type ProofMode = "AFTER_ONLY" | "BEFORE_AFTER";
+export type AttendanceStatus = "CHECKED_IN" | "CHECKED_OUT";
+export type VerificationStatus = "PENDING" | "APPROVED" | "REJECTED";
+export type GuestStatus = "INSIDE" | "OUT";
+export type IncidentPriority = "LOW" | "HIGH" | "SOS";
+
+/** /users/{userId} */
+export interface UserProfileDoc {
+  userId: string;
+  nip: string;
+  nama: string;
+  email: string;
+  divisi: Division;
+  role: UserRole;
+  jabatan: string;
+  siteId: string;
+  siteName: string;
+  shiftCode: string;
+  shiftTimeRange: string;
+  zoneName: string;
+  supervisorName: string;
+  deviceId: string;
+  status: UserStatus;
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
+}
+
+/** /checkpoints/{cpId} */
+export interface CheckpointDoc {
+  qrCode: string;
+  title: string;
+  area: string;
+  division: Division;
+  frequency: Frequency;
+  scheduleWindow: string;
+  slaMinutes: number;
+  proofMode: ProofMode;
+  routeOrder: number;
+  checklistItems: string[];
+  createdByUid: string;
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
+}
+
+/** /shift_schedules/{schedId} */
+export interface ShiftScheduleDoc {
+  userId: string;
+  dayLabel: string;
+  dateLabel: string;
+  timeRange: string;
+  shiftName: string;
+  division: Division;
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
+}
+
+/** /attendance_logs/{attId} */
+export interface AttendanceLogDoc {
+  userId: string;
+  userName: string;
+  nip: string;
+  division: Division;
+  dateKey: string; // YYYY-MM-DD
+  dateLabel: string;
+  checkInTimeLabel: string;
+  checkOutTimeLabel?: string;
+  gpsDistanceMeters: number;
+  insideGeofence: boolean;
+  mockDetected: boolean;
+  latitude: number;
+  longitude: number;
+  selfieRef?: string; // path Firebase Storage
+  status: AttendanceStatus;
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
+}
+
+/** /execution_logs/{execId} */
+export interface ExecutionLogDoc {
+  userId: string;
+  userName: string;
+  nip: string;
+  checkpointId: string;
+  dateKey: string;
+  dateLabel: string;
+  timeLabel: string;
+  qrCode: string;
+  locationName: string;
+  division: Division;
+  summary: string;
+  checklistDone: number;
+  checklistTotal: number;
+  verificationStatus: VerificationStatus;
+  proofMode: ProofMode;
+  beforePhotoRef?: string;
+  afterPhotoRef?: string;
+  gpsLabel?: string;
+  verifiedBy?: string;
+  /** Di blueprint bertipe string (bukan timestamp) — isi ISO-8601. */
+  verifiedAt?: string;
+  rejectionReason?: string;
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
+}
+
+/** /guest_logs/{guestId} */
+export interface GuestLogDoc {
+  createdByUid: string;
+  officerName: string;
+  visitorName: string;
+  originAndPurpose: string;
+  badgeNumber: string;
+  checkInTime: string;
+  checkOutTime?: string;
+  status: GuestStatus;
+  idCardPhotoRef?: string;
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
+}
+
+/** /incident_tickets/{ticketId} */
+export interface IncidentTicketDoc {
+  pelaporUid: string;
+  pelaporNama: string;
+  title: string;
+  location: string;
+  priority: IncidentPriority;
+  description: string;
+  /** Di blueprint bertipe string. */
+  reportedAt: string;
+  resolved: boolean;
+  photoRef?: string;
+  gpsLabel?: string;
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
+}
+
+/** Dokumen + id Firestore. */
+export type WithId<T> = T & { id: string };
+
+export const COLLECTIONS = {
+  users: "users",
+  checkpoints: "checkpoints",
+  shiftSchedules: "shift_schedules",
+  attendanceLogs: "attendance_logs",
+  executionLogs: "execution_logs",
+  guestLogs: "guest_logs",
+  incidentTickets: "incident_tickets",
+} as const;

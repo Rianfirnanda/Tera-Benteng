@@ -1,0 +1,128 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Fallback lokal dari aset Android (weight 400). Bobot 400–700 utama dimuat via @fontsource/plus-jakarta-sans. */
+@font-face {
+  font-family: "Plus Jakarta Sans Fallback";
+  src: url("/fonts/plus_jakarta_sans.ttf") format("truetype");
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply bg-canvas font-sans text-sm text-ink antialiased;
+  }
+  h1 {
+    @apply text-[22px] font-semibold leading-7 tracking-headline;
+  }
+  h2 {
+    @apply text-base font-semibold leading-[22px];
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-primary;
+  }
+}
+
+@layer components {
+  /* FlatCard: hairline 1px, radius 12, tanpa bayangan/gradient */
+  .card {
+    @apply rounded-md border border-outline bg-surface p-4;
+  }
+  .card-pad-lg {
+    @apply p-5;
+  }
+
+  /* PrimaryFlatButton / SecondaryFlatButton: min-height 48, radius 8, tanpa elevasi */
+  .btn {
+    @apply inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded px-4 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60;
+  }
+  .btn-primary {
+    @apply btn bg-primary text-white hover:bg-launcher;
+  }
+  .btn-success {
+    @apply btn bg-success text-white hover:bg-success-text;
+  }
+  .btn-danger {
+    @apply btn bg-danger text-white hover:bg-danger-text;
+  }
+  .btn-secondary {
+    @apply btn border border-outline bg-surface text-ink hover:bg-surface-2;
+  }
+  .btn-sm {
+    @apply min-h-[36px] w-auto px-3 text-xs;
+  }
+
+  .input {
+    @apply min-h-[48px] w-full rounded border border-outline bg-surface px-3 text-sm text-ink placeholder:text-muted focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary;
+  }
+  .label {
+    @apply mb-1 block text-xs font-medium text-muted;
+  }
+
+  /* StatusChip: kapsul, ikon + teks */
+  .chip {
+    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold leading-[14px];
+  }
+  .chip-success {
+    @apply chip bg-success-container text-success-text;
+  }
+  .chip-warning {
+    @apply chip bg-warning-container text-warning-text;
+  }
+  .chip-danger {
+    @apply chip bg-danger-container text-danger-text;
+  }
+  .chip-primary {
+    @apply chip bg-primary-container text-primary;
+  }
+  .chip-secondary {
+    @apply chip bg-secondary-container text-secondary-onContainer;
+  }
+  .chip-neutral {
+    @apply chip bg-surface-2 text-muted;
+  }
+
+  /* MetricCell */
+  .metric {
+    @apply flex flex-col items-center gap-0.5 rounded bg-surface-2 px-2 py-2.5;
+  }
+
+  .table-flat {
+    @apply w-full text-left text-sm;
+  }
+  .table-flat th {
+    @apply border-b border-outline px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-muted;
+  }
+  .table-flat td {
+    @apply border-b border-outline-variant px-3 py-2.5;
+  }
+}
+
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 10mm;
+  }
+  body {
+    background: #ffffff !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .print-sheet {
+    break-after: page;
+    page-break-after: always;
+  }
+  .print-sheet:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+}
