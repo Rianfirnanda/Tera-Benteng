@@ -46,6 +46,37 @@ function addDays(base: Date, offset: number): Date {
   return d;
 }
 
+const ID_MONTHS: Record<string, number> = {
+  jan: 1,
+  feb: 2,
+  mar: 3,
+  apr: 4,
+  mei: 5,
+  may: 5,
+  jun: 6,
+  jul: 7,
+  agu: 8,
+  agt: 8,
+  aug: 8,
+  sep: 9,
+  okt: 10,
+  oct: 10,
+  nov: 11,
+  des: 12,
+  dec: 12,
+};
+
+/** Normalisasi `dateLabel` Android ("21 Des 2026") atau ISO ("2026-12-21") menjadi `YYYY-MM-DD`. */
+function normalizeDateLabel(label: string): string | null {
+  const s = label.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return s;
+  const m = s.match(/^(\d{1,2})\s+([A-Za-z]{3,})\s+(\d{4})$/);
+  if (!m) return null;
+  const month = ID_MONTHS[m[2].slice(0, 3).toLowerCase()];
+  if (!month) return null;
+  return `${m[3]}-${String(month).padStart(2, "0")}-${m[1].padStart(2, "0")}`;
+}
+
 function getDayNameFromKey(dateKey: string): string {
   const d = new Date(`${dateKey}T00:00:00`);
   const idx = d.getDay(); // 0=Min
@@ -116,15 +147,16 @@ export default function JadwalShiftPage() {
     const map = new Map<string, WithId<ShiftScheduleDoc>[]>();
     for (const d of weekDays) map.set(d.dateKey, []);
     for (const s of filteredSchedules) {
-      const bucket = map.get(s.dateLabel);
+      const normalized = normalizeDateLabel(s.dateLabel);
+      const bucket = normalized ? map.get(normalized) : undefined;
       if (bucket) bucket.push(s);
     }
     return map;
   }, [weekDays, filteredSchedules]);
 
-  // Jadwal yang dateLabel-nya belum memakai format YYYY-MM-DD (mis. entri lama dari Android)
+  // Jadwal yang dateLabel-nya tidak dapat dipetakan ke tanggal kalender (mis. teks bebas)
   const unmappedSchedules = useMemo(
-    () => filteredSchedules.filter((s) => !/^\d{4}-\d{2}-\d{2}$/.test(s.dateLabel)),
+    () => filteredSchedules.filter((s) => normalizeDateLabel(s.dateLabel) === null),
     [filteredSchedules],
   );
 
@@ -161,7 +193,7 @@ export default function JadwalShiftPage() {
     // Validasi anti-double shift: 1 petugas tidak boleh punya >1 shift di tanggal yang sama.
     const uid = selectedOfficer.userId || selectedOfficer.id;
     const duplicate = schedules.data.find(
-      (s) => s.userId === uid && s.dateLabel.trim() === dateKey,
+      (s) => s.userId === uid && (normalizeDateLabel(s.dateLabel) ?? s.dateLabel.trim()) === dateKey,
     );
     if (duplicate) {
       setFormError(
@@ -203,7 +235,11 @@ export default function JadwalShiftPage() {
   }
 
   const weekCount = useMemo(
-    () => filteredSchedules.filter((s) => weekKeySet.has(s.dateLabel)).length,
+    () =>
+      filteredSchedules.filter((s) => {
+        const key = normalizeDateLabel(s.dateLabel);
+        return key ? weekKeySet.has(key) : false;
+      }).length,
     [filteredSchedules, weekKeySet],
   );
 

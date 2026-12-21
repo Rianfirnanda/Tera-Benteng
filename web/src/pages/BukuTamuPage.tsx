@@ -15,7 +15,7 @@ function KtpPreviewModal({
   guest: WithId<GuestLogDoc>;
   onClose: () => void;
 }) {
-  const { url, error } = useStorageUrl(guest.idCardPhotoRef);
+  const { url, error, isLocalDevicePath } = useStorageUrl(guest.idCardPhotoRef);
 
   return (
     <div className="fixed inset-0 z-40 grid place-items-center bg-ink/50 p-4" onClick={onClose}>
@@ -40,8 +40,10 @@ function KtpPreviewModal({
           </button>
         </div>
 
-        <div className="mt-4 grid aspect-video place-items-center overflow-hidden rounded-md border border-outline bg-surface-2 text-xs text-muted">
-          {error ? (
+        <div className="mt-4 grid aspect-video place-items-center overflow-hidden rounded-md border border-outline bg-surface-2 p-3 text-center text-xs text-muted">
+          {isLocalDevicePath ? (
+            <span className="text-warning-text">{error}</span>
+          ) : error ? (
             <span className="text-danger-text">Gagal memuat foto KTP.</span>
           ) : url ? (
             <a href={url} target="_blank" rel="noreferrer" className="block h-full w-full">

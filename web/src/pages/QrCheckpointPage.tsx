@@ -152,7 +152,7 @@ export default function QrCheckpointPage() {
     e.preventDefault();
     if (!firebaseUser || saving) return;
 
-    const qrCode = form.qrCode.trim();
+    const qrCode = form.qrCode.trim().toUpperCase();
     const title = form.title.trim();
     const area = form.area.trim();
     const scheduleWindow = form.scheduleWindow.trim();

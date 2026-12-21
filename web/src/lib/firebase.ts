@@ -20,8 +20,11 @@ const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
 
 export const auth = getAuth(app);
 
-// Repo memakai database Firestore bernama (lihat firebase.json di root).
-const databaseId: string | undefined = env.VITE_FIREBASE_FIRESTORE_DATABASE_ID || undefined;
-export const db = databaseId ? getFirestore(app, databaseId) : getFirestore(app);
+// Repo memakai database Firestore bernama (sesuai firebase.json & strings.xml Android).
+export const DEFAULT_FIRESTORE_DATABASE_ID =
+  "ai-studio-android-bpsmonit-5a9c6683-4488-4114-9aa1-bdb39c5afbc5";
+export const FIRESTORE_DATABASE_ID: string =
+  env.VITE_FIREBASE_FIRESTORE_DATABASE_ID?.trim() || DEFAULT_FIRESTORE_DATABASE_ID;
+export const db = getFirestore(app, FIRESTORE_DATABASE_ID);
 
 export const storage = getStorage(app);

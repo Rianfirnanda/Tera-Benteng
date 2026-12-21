@@ -2,23 +2,85 @@ import { useEffect, useState } from "react";
 import { getDownloadURL, ref } from "firebase/storage";
 import { storage } from "../firebase";
 
-/** Ubah path Firebase Storage (mis. `attendance/<uid>/<ts>.jpg`) menjadi URL ber-token. */
-export function useStorageUrl(path?: string) {
-  const [url, setUrl] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+export interface StorageUrlState {
+  url: string | null;
+  loading: boolean;
+  error: string | null;
+  /** True jika path masih berupa path file lokal perangkat Android (belum diunggah ke Firebase Storage). */
+  isLocalDevicePath: boolean;
+}
+
+/** Deteksi path lokal Android seperti `/data/user/0/...`, `/storage/emulated/...`, `file://`, atau `content://`. */
+export function isAndroidLocalPath(path: string): boolean {
+  const p = path.trim();
+  return (
+    p.startsWith("/data/") ||
+    p.startsWith("/storage/") ||
+    p.startsWith("/sdcard/") ||
+    p.startsWith("file://") ||
+    p.startsWith("content://")
+  );
+}
+
+/**
+ * Ubah referensi foto dari Firestore menjadi URL siap tampil:
+ * - URL `https://` / `http://` / `data:` → langsung dipakai.
+ * - Path lokal Android (`/data/...`, `/storage/...`) → ditandai `isLocalDevicePath: true`.
+ * - Path Firebase Storage (`attendance/...`, `gs://...`, dll.) → diambil via `getDownloadURL`.
+ */
+export function useStorageUrl(path?: string | null): StorageUrlState {
+  const [state, setState] = useState<StorageUrlState>({
+    url: null,
+    loading: false,
+    error: null,
+    isLocalDevicePath: false,
+  });
 
   useEffect(() => {
+    const clean = path?.trim();
+    if (!clean) {
+      setState({ url: null, loading: false, error: null, isLocalDevicePath: false });
+      return;
+    }
+
+    if (/^(https?:\/\/|data:image\/)/i.test(clean)) {
+      setState({ url: clean, loading: false, error: null, isLocalDevicePath: false });
+      return;
+    }
+
+    if (isAndroidLocalPath(clean)) {
+      setState({
+        url: null,
+        loading: false,
+        error: "Foto tersimpan lokal di perangkat petugas (belum diunggah ke Firebase Storage).",
+        isLocalDevicePath: true,
+      });
+      return;
+    }
+
     let cancelled = false;
-    setUrl(null);
-    setError(null);
-    if (!path) return;
-    getDownloadURL(ref(storage, path))
-      .then((u) => !cancelled && setUrl(u))
-      .catch((e: Error) => !cancelled && setError(e.message));
+    setState({ url: null, loading: true, error: null, isLocalDevicePath: false });
+    getDownloadURL(ref(storage, clean))
+      .then((u) => {
+        if (!cancelled) {
+          setState({ url: u, loading: false, error: null, isLocalDevicePath: false });
+        }
+      })
+      .catch((e: Error) => {
+        if (!cancelled) {
+          setState({
+            url: null,
+            loading: false,
+            error: e.message || "Gagal memuat foto dari Firebase Storage.",
+            isLocalDevicePath: false,
+          });
+        }
+      });
+
     return () => {
       cancelled = true;
     };
   }, [path]);
 
-  return { url, error };
+  return state;
 }

@@ -28,11 +28,18 @@ function PriorityChip({ priority }: { priority: IncidentPriority }) {
 }
 
 function TicketPhoto({ path }: { path?: string }) {
-  const { url, error } = useStorageUrl(path);
+  const { url, error, isLocalDevicePath } = useStorageUrl(path);
   if (!path) {
     return (
       <div className="grid aspect-video place-items-center rounded-md border border-outline bg-surface-2 text-xs text-muted">
         Tidak ada foto lampiran
+      </div>
+    );
+  }
+  if (isLocalDevicePath) {
+    return (
+      <div className="grid aspect-video place-items-center rounded-md border border-outline bg-surface-2 p-3 text-center text-xs text-warning-text">
+        {error}
       </div>
     );
   }

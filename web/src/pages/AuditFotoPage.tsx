@@ -9,15 +9,17 @@ import Icon from "../components/Icon";
 import { DivisionChip, FlatProgressBar, VerificationChip } from "../components/ui";
 
 function Photo({ label, path }: { label: string; path?: string }) {
-  const { url, error } = useStorageUrl(path);
+  const { url, error, isLocalDevicePath } = useStorageUrl(path);
   return (
     <figure className="space-y-1.5">
       <figcaption className="text-xs font-semibold text-muted">{label}</figcaption>
-      <div className="grid aspect-video place-items-center overflow-hidden rounded-md border border-outline bg-surface-2 text-xs text-muted">
+      <div className="grid aspect-video place-items-center overflow-hidden rounded-md border border-outline bg-surface-2 p-2 text-center text-xs text-muted">
         {!path ? (
           "Tidak ada foto"
+        ) : isLocalDevicePath ? (
+          <span className="text-warning-text">{error}</span>
         ) : error ? (
-          "Gagal memuat"
+          <span className="text-danger-text">Gagal memuat foto</span>
         ) : url ? (
           <a href={url} target="_blank" rel="noreferrer" className="block h-full w-full">
             <img src={url} alt={label} className="h-full w-full object-contain" />
