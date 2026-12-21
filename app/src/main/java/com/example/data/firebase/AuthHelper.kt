@@ -11,7 +11,6 @@ import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
 import androidx.credentials.exceptions.GetCredentialException
 import androidx.credentials.exceptions.NoCredentialException
-import com.example.R
 import com.google.android.libraries.identity.googleid.GetGoogleIdOption
 import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
@@ -45,12 +44,24 @@ object AuthHelper {
         awaitClose { removeAuthStateListener(listener) }
     }
 
+    private fun resolveWebClientId(context: Context): String? {
+        val resId = context.resources.getIdentifier(
+            "default_web_client_id",
+            "string",
+            context.packageName
+        )
+        if (resId == 0) return null
+        return runCatching { context.getString(resId) }
+            .getOrNull()
+            ?.takeIf { it.isNotBlank() }
+    }
+
     suspend fun attemptAutoSignIn(
         context: Context,
         onIdToken: (String) -> Unit
     ) {
         val activity = context.findActivity() ?: return
-        val webClientId = context.getString(R.string.default_web_client_id)
+        val webClientId = resolveWebClientId(context) ?: return
         val credentialManager = CredentialManager.create(activity)
         val googleIdOption = GetGoogleIdOption.Builder()
             .setServerClientId(webClientId)
@@ -91,7 +102,12 @@ object AuthHelper {
             onError("Aktivitas layar tidak tersedia untuk memulai Google Sign-In.")
             return
         }
-        val webClientId = context.getString(R.string.default_web_client_id)
+        val webClientId = resolveWebClientId(context)
+        if (webClientId == null) {
+            Log.e(TAG, "default_web_client_id resource missing; check app/google-services.json")
+            onError("Konfigurasi Firebase (google-services.json) belum terpasang pada build ini.")
+            return
+        }
         val credentialManager = CredentialManager.create(activity)
         val signInOption = GetSignInWithGoogleOption.Builder(webClientId)
             .build()

@@ -4,6 +4,12 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.provider.Settings
 import android.util.Log
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -57,6 +63,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -85,7 +92,9 @@ import com.example.data.UserProfile
 import com.example.data.firebase.AuthHelper
 import com.example.data.firebase.AuthHelper.authStateFlow
 import com.example.data.firebase.SipantauFirestoreRepository
+import com.example.ui.components.LogoLoadingIndicator
 import com.example.ui.components.PrimaryFlatButton
+import com.example.ui.components.SplashLaunchScreen
 import com.example.ui.screens.cleaning.CleaningChecklistScreen
 import com.example.ui.screens.cleaning.CleaningHomeScreen
 import com.example.ui.screens.cleaning.CleaningQrScanScreen
@@ -167,44 +176,58 @@ fun SipantauApp() {
 
     var isSigningIn by remember { mutableStateOf(false) }
     var authError by remember { mutableStateOf<String?>(null) }
+    var showSplash by rememberSaveable { mutableStateOf(true) }
 
     SipantauTheme(themeMode = themeMode) {
-        val user = currentUser
-        if (user == null) {
-            LoginScreen(
-                isLoading = isSigningIn,
-                errorMessage = authError,
-                onGoogleIdToken = { idToken ->
-                    isSigningIn = true
-                    authError = null
-                    val cred = GoogleAuthProvider.getCredential(idToken, null)
-                    auth.signInWithCredential(cred)
-                        .addOnSuccessListener {
-                            isSigningIn = false
-                        }
-                        .addOnFailureListener { e ->
-                            Log.e("SipantauAuth", "Firebase signInWithCredential failed", e)
-                            isSigningIn = false
-                            authError = e.localizedMessage ?: "Gagal memverifikasi sesi Firebase."
-                        }
-                },
-                onAuthError = { message -> authError = message },
-                onClearError = { authError = null }
-            )
-        } else {
-            key(user.uid) {
-                AuthenticatedSessionRoot(
-                    firebaseUser = user,
-                    themeMode = themeMode,
-                    onToggleTheme = { mode ->
-                        scope.launch { themePrefs.setThemeMode(mode) }
-                    },
-                    onSignOut = {
-                        scope.launch {
-                            AuthHelper.signOutFully(context, auth)
-                        }
+        AnimatedContent(
+            targetState = showSplash,
+            transitionSpec = {
+                (fadeIn(animationSpec = tween(320)) + scaleIn(initialScale = 0.98f, animationSpec = tween(320))) togetherWith
+                    fadeOut(animationSpec = tween(260))
+            },
+            label = "launch_transition"
+        ) { splashVisible ->
+            if (splashVisible) {
+                SplashLaunchScreen(onFinished = { showSplash = false })
+            } else {
+                val user = currentUser
+                if (user == null) {
+                    LoginScreen(
+                        isLoading = isSigningIn,
+                        errorMessage = authError,
+                        onGoogleIdToken = { idToken ->
+                            isSigningIn = true
+                            authError = null
+                            val cred = GoogleAuthProvider.getCredential(idToken, null)
+                            auth.signInWithCredential(cred)
+                                .addOnSuccessListener {
+                                    isSigningIn = false
+                                }
+                                .addOnFailureListener { e ->
+                                    Log.e("SipantauAuth", "Firebase signInWithCredential failed", e)
+                                    isSigningIn = false
+                                    authError = e.localizedMessage ?: "Gagal memverifikasi sesi Firebase."
+                                }
+                        },
+                        onAuthError = { message -> authError = message },
+                        onClearError = { authError = null }
+                    )
+                } else {
+                    key(user.uid) {
+                        AuthenticatedSessionRoot(
+                            firebaseUser = user,
+                            themeMode = themeMode,
+                            onToggleTheme = { mode ->
+                                scope.launch { themePrefs.setThemeMode(mode) }
+                            },
+                            onSignOut = {
+                                scope.launch {
+                                    AuthHelper.signOutFully(context, auth)
+                                }
+                            }
+                        )
                     }
-                )
+                }
             }
         }
     }
@@ -253,17 +276,7 @@ private fun AuthenticatedSessionRoot(
                     .background(MaterialTheme.colorScheme.background),
                 contentAlignment = Alignment.Center
             ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
-                    Text(
-                        text = "Memuat profil dari Firestore tera-benteng...",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
+                LogoLoadingIndicator(label = "Memuat profil petugas...")
             }
         }
         ProfileSessionState.NeedsOnboarding -> {

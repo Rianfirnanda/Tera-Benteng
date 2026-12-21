@@ -114,7 +114,7 @@ jobs:
             echo "Restoring app/google-services.json from GitHub Secret"
             printf '%s' "$GOOGLE_SERVICES_SECRET" | tr -d '[:space:]' | base64 --decode > app/google-services.json
           elif [ ! -s "app/google-services.json" ]; then
-            echo "::warning::app/google-services.json not found. Firebase Auth/Firestore will not connect."
+            echo "::warning::app/google-services.json not found. APK will compile, but add secret GOOGLE_SERVICES_JSON_BASE64 so Google Sign-In works at runtime."
           fi
 
       - name: Make gradlew executable
