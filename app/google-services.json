@@ -1,0 +1,100 @@
+{
+  "project_info": {
+    "project_number": "898154199854",
+    "project_id": "tera-benteng",
+    "storage_bucket": "tera-benteng.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:898154199854:android:43774f5a16c3ba50e658bf",
+        "android_client_info": {
+          "package_name": "com.aistudio.sipantaubps.bengkulu"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "898154199854-7kqcebcni0lufphf2oc3fsc2klm58mhe.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.aistudio.sipantaubps.bengkulu",
+            "certificate_hash": "78d1872f2c5adf3d0a84ec503b67751cabf36a58"
+          }
+        },
+        {
+          "client_id": "898154199854-eudh02dcitu18fk5et7i3an9lint8vr0.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.aistudio.sipantaubps.bengkulu",
+            "certificate_hash": "e0757cd8f4fadcc0182183d4266d1ad7a5af12da"
+          }
+        },
+        {
+          "client_id": "898154199854-fo34hb386k4duke2mf5dke4rq6uhfmb7.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.aistudio.sipantaubps.bengkulu",
+            "certificate_hash": "315e4ebf954ea8e5bd330156285fc8f92e2be0d6"
+          }
+        },
+        {
+          "client_id": "898154199854-vs4p5fucb0sm0f2h1lgl4j5khcv4jfrr.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.aistudio.sipantaubps.bengkulu",
+            "certificate_hash": "347a75b9e875b8ad79b6f0afe40ef800d1a3c74e"
+          }
+        },
+        {
+          "client_id": "898154199854-2n0lb3oof2d2mt078togle41m8bqo5nu.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBOHejvVlaHiwZ95r6yh0tPmj5QoPiikI8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "898154199854-2n0lb3oof2d2mt078togle41m8bqo5nu.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:898154199854:android:5b222c5348c1f9abe658bf",
+        "android_client_info": {
+          "package_name": "com.bpsbenteng.terabenteng"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "898154199854-2n0lb3oof2d2mt078togle41m8bqo5nu.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBOHejvVlaHiwZ95r6yh0tPmj5QoPiikI8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "898154199854-2n0lb3oof2d2mt078togle41m8bqo5nu.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

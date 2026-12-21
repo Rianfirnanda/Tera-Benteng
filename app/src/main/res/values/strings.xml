@@ -8,7 +8,7 @@
     <string name="login_subtitle">Gunakan akun Google untuk melanjutkan.</string>
     <string name="login_nip_label">NIP / ID petugas</string>
     <string name="login_button">Masuk</string>
-    <string name="login_footer_note">Dikembangkan oleh tim Prakom Maganghub 2026</string>
+    <string name="login_footer_note">BPS Kabupaten Bengkulu Tengah</string>
 
     <!-- Bottom Navigation -->
     <string name="nav_home">Beranda</string>

@@ -86,7 +86,7 @@ export default function LoginPage() {
           </div>
         </div>
       </div>
-      <p className="mt-6 text-center text-xs text-muted">Dikembangkan oleh tim Prakom Maganghub 2026</p>
+      <p className="mt-6 text-center text-xs text-muted">BPS Kabupaten Bengkulu Tengah</p>
     </div>
   );
 }
