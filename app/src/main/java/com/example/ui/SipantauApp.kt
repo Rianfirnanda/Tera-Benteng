@@ -112,10 +112,12 @@ import com.example.ui.screens.security.SosIncidentScreen
 import com.example.ui.theme.SipantauTheme
 import com.example.ui.theme.ThemeMode
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 
 private object Routes {
@@ -171,8 +173,16 @@ fun SipantauApp() {
     val themePrefs = remember { ThemePreferences(context.applicationContext) }
     val themeMode by themePrefs.themeModeFlow.collectAsStateWithLifecycle(initialValue = ThemeMode.LIGHT)
 
-    val auth = remember { Firebase.auth }
-    val currentUser by auth.authStateFlow().collectAsStateWithLifecycle(initialValue = auth.currentUser)
+    val auth = remember(context) {
+        if (FirebaseApp.getApps(context.applicationContext).isEmpty()) {
+            runCatching { FirebaseApp.initializeApp(context.applicationContext) }
+        }
+        runCatching { Firebase.auth }
+            .onFailure { e -> Log.e("SipantauAuth", "FirebaseAuth unavailable at launch", e) }
+            .getOrNull()
+    }
+    val authState = remember(auth) { auth?.authStateFlow() ?: flowOf(null) }
+    val currentUser by authState.collectAsStateWithLifecycle(initialValue = auth?.currentUser)
 
     var isSigningIn by remember { mutableStateOf(false) }
     var authError by remember { mutableStateOf<String?>(null) }
@@ -191,15 +201,20 @@ fun SipantauApp() {
                 SplashLaunchScreen(onFinished = { showSplash = false })
             } else {
                 val user = currentUser
-                if (user == null) {
+                if (user == null || auth == null) {
                     LoginScreen(
                         isLoading = isSigningIn,
                         errorMessage = authError,
                         onGoogleIdToken = { idToken ->
+                            val firebaseAuth = auth
+                            if (firebaseAuth == null) {
+                                authError = "Konfigurasi Firebase belum tersedia pada build ini."
+                                return@LoginScreen
+                            }
                             isSigningIn = true
                             authError = null
                             val cred = GoogleAuthProvider.getCredential(idToken, null)
-                            auth.signInWithCredential(cred)
+                            firebaseAuth.signInWithCredential(cred)
                                 .addOnSuccessListener {
                                     isSigningIn = false
                                 }
