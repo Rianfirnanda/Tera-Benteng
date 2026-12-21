@@ -7,7 +7,7 @@ import { useCollection } from "../lib/hooks/useCollection";
 import { COLLECTIONS, type ExecutionLogDoc, type IncidentTicketDoc } from "../lib/types";
 import { NAV_ITEMS } from "../nav";
 import Icon from "./Icon";
-import { BrandMark, Initials } from "./ui";
+import { BpsLogo, BrandMark, Initials } from "./ui";
 
 export default function DashboardLayout() {
   const { profile, role, logout } = useAuth();
@@ -95,7 +95,10 @@ export default function DashboardLayout() {
         </button>
 
         <Link to="/beranda" className="flex min-w-0 items-center gap-3">
-          <BrandMark size={38} />
+          <div className="flex shrink-0 items-center gap-2 rounded bg-white/10 px-2 py-1">
+            <BpsLogo size={28} />
+            <BrandMark size={28} />
+          </div>
           <div className="min-w-0">
             <div className="truncate text-sm font-bold leading-tight tracking-title sm:text-base">
               Badan Pusat Statistik Kabupaten Bengkulu Tengah

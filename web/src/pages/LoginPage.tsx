@@ -3,7 +3,7 @@ import { Navigate } from "react-router-dom";
 import { useAuth } from "../lib/AuthContext";
 import { isFirebaseConfigured } from "../lib/firebase";
 import Icon from "../components/Icon";
-import { BrandMark } from "../components/ui";
+import { BpsLogo, BrandMark } from "../components/ui";
 
 function GoogleG() {
   return (
@@ -40,7 +40,10 @@ export default function LoginPage() {
       <div className="h-4" />
       <div className="w-full max-w-[440px]">
         <div className="flex flex-col items-center text-center">
-          <BrandMark size={64} />
+          <div className="flex items-center gap-3">
+            <BpsLogo size={52} />
+            <BrandMark size={56} />
+          </div>
           <h1 className="mt-4">Tera Benteng</h1>
           <p className="mt-1 text-sm text-muted">BPS Kabupaten Bengkulu Tengah</p>
           <p className="mt-1 text-xs text-muted">Terpadu, Evaluatif, Responsif, Akuntabel</p>

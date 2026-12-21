@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.Division
 import com.example.data.firebase.AuthHelper
+import com.example.ui.components.BpsLogo
 import com.example.ui.components.BrandMark
 import com.example.ui.components.FlatCard
 import com.example.ui.components.PrimaryFlatButton
@@ -116,8 +117,14 @@ fun LoginScreen(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                // Simple, restrained header
-                BrandMark(sizeDp = 64)
+                // Header logo BPS + Tera Benteng
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    BpsLogo(heightDp = 50)
+                    BrandMark(sizeDp = 56)
+                }
 
                 Spacer(modifier = Modifier.height(16.dp))
 

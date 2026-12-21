@@ -28,7 +28,7 @@ import { chunkArray, generateQrDataUrl } from "../utils/qr";
 import { QR_SOP_PRESETS, type QrSopPreset } from "../utils/sop";
 import Icon from "../components/Icon";
 import SopReferencePanel from "../components/SopReferencePanel";
-import { BrandMark, DivisionChip, FlatProgressBar, SectionHeader, StatusChip } from "../components/ui";
+import { BpsLogo, BrandMark, DivisionChip, FlatProgressBar, SectionHeader, StatusChip } from "../components/ui";
 
 const FREQ_LABEL: Record<Frequency, string> = {
   HOURLY: "Per 1 jam",
@@ -312,6 +312,7 @@ export default function QrCheckpointPage() {
                   className="flex flex-col items-center justify-between rounded-md border border-dashed border-outline p-3 text-center"
                 >
                   <div className="flex items-center gap-1.5">
+                    <BpsLogo size={16} />
                     <BrandMark size={18} />
                     <span className="text-[10px] font-bold uppercase tracking-wide text-primary">
                       Tera Benteng · BPS

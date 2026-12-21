@@ -63,6 +63,18 @@ export function BrandMark({ size = 36 }: { size?: number }) {
   );
 }
 
+/** Logo resmi Badan Pusat Statistik (BPS) — transparan SVG. */
+export function BpsLogo({ size = 36 }: { size?: number }) {
+  return (
+    <img
+      src="/bps-logo.svg"
+      alt="Logo Badan Pusat Statistik"
+      style={{ height: size, width: "auto" }}
+      className="shrink-0 object-contain"
+    />
+  );
+}
+
 export function Initials({ name, size = 40 }: { name?: string; size?: number }) {
   const text = (name ?? "")
     .split(" ")

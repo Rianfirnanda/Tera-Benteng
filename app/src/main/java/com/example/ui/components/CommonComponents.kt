@@ -441,6 +441,16 @@ fun MetricCell(
     }
 }
 
+@Composable
+fun BpsLogo(modifier: Modifier = Modifier, heightDp: Int = 32) {
+    Image(
+        painter = painterResource(id = R.drawable.logo_bps),
+        contentDescription = "Logo Badan Pusat Statistik",
+        contentScale = ContentScale.Fit,
+        modifier = modifier.height(heightDp.dp)
+    )
+}
+
 val BpsNavyHeader = Color(0xFF0D3B7A)
 
 /**
@@ -470,7 +480,8 @@ fun BpsInstitutionalHeader(
                 )
             }
         }
-        BrandMark(sizeDp = 36)
+        BpsLogo(heightDp = 30)
+        BrandMark(sizeDp = 30)
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = "Badan Pusat Statistik",
