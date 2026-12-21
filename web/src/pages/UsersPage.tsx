@@ -481,7 +481,7 @@ export default function UsersPage() {
           <form
             onSubmit={handleCreateManual}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg space-y-4 rounded-lg border border-outline bg-surface p-5"
+            className="my-4 max-h-[92vh] w-full max-w-lg space-y-4 overflow-y-auto rounded-lg border border-outline bg-surface p-4 sm:p-5"
           >
             <div className="flex items-center justify-between border-b border-outline pb-3">
               <div>

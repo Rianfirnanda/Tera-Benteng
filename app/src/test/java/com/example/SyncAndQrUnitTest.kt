@@ -105,4 +105,32 @@ class SyncAndQrUnitTest {
         assertFalse(StorageUploadHelper.isRemoteReference("/data/user/0/com.aistudio/files/evidence/proof.jpg"))
         assertTrue(StorageUploadHelper.isLocalFilePath("/data/user/0/com.aistudio/files/evidence/proof.jpg"))
     }
+
+    @Test
+    fun `checkpoint doc maps optional room coordinates and scan radius`() {
+        val withCoords = CheckpointDoc(
+            id = "cp_pst",
+            qrCode = "BPS-CLN-RUANG-PST-01",
+            title = "Ruang PST",
+            area = "Lantai 1",
+            division = "CLEANING",
+            latitude = -3.719684,
+            longitude = 102.317756,
+            radiusMeters = 25L
+        ).toDomain()
+        assertTrue(withCoords.hasCoordinates)
+        assertEquals(-3.719684, withCoords.latitude!!, 0.000001)
+        assertEquals(102.317756, withCoords.longitude!!, 0.000001)
+        assertEquals(25, withCoords.radiusMeters)
+
+        val withoutCoords = CheckpointDoc(
+            id = "cp_old",
+            qrCode = "QR-OLD-01",
+            title = "Koridor Lama",
+            area = "Lantai 1",
+            division = "CLEANING"
+        ).toDomain()
+        assertFalse(withoutCoords.hasCoordinates)
+        assertNull(withoutCoords.radiusMeters)
+    }
 }

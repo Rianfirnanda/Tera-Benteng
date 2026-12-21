@@ -16,12 +16,14 @@
   body,
   #root {
     height: 100%;
+    min-height: 100dvh;
   }
   body {
     @apply bg-canvas font-sans text-sm text-ink antialiased;
+    overflow-x: hidden;
   }
   h1 {
-    @apply text-[22px] font-semibold leading-7 tracking-headline;
+    @apply text-[20px] font-semibold leading-7 tracking-headline sm:text-[22px];
   }
   h2 {
     @apply text-base font-semibold leading-[22px];
@@ -31,18 +33,43 @@
   }
 }
 
+.tb-pin-icon {
+  background: transparent !important;
+  border: none !important;
+}
+
+.leaflet-popup-content-wrapper {
+  border-radius: 10px !important;
+  border: 1px solid #dde3ec;
+  box-shadow: 0 4px 16px rgba(15, 27, 45, 0.14) !important;
+}
+
+.leaflet-popup-content {
+  margin: 10px 12px !important;
+  max-width: min(260px, 72vw);
+}
+
+.leaflet-container {
+  font-family: inherit !important;
+  z-index: 1;
+}
+
+.overflow-x-auto {
+  -webkit-overflow-scrolling: touch;
+}
+
 @layer components {
   /* FlatCard: hairline 1px, radius 12, tanpa bayangan/gradient */
   .card {
-    @apply rounded-md border border-outline bg-surface p-4;
+    @apply rounded-md border border-outline bg-surface p-3.5 sm:p-4;
   }
   .card-pad-lg {
-    @apply p-5;
+    @apply p-4 sm:p-5;
   }
 
   /* PrimaryFlatButton / SecondaryFlatButton: min-height 48, radius 8, tanpa elevasi */
   .btn {
-    @apply inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded px-4 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60;
+    @apply inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded px-4 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-[48px];
   }
   .btn-primary {
     @apply btn bg-primary text-white hover:bg-launcher;
@@ -61,7 +88,7 @@
   }
 
   .input {
-    @apply min-h-[48px] w-full rounded border border-outline bg-surface px-3 text-sm text-ink placeholder:text-muted focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary;
+    @apply min-h-[44px] w-full rounded border border-outline bg-surface px-3 text-sm text-ink placeholder:text-muted focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary sm:min-h-[48px];
   }
   .label {
     @apply mb-1 block text-xs font-medium text-muted;
@@ -69,7 +96,7 @@
 
   /* StatusChip: kapsul, ikon + teks */
   .chip {
-    @apply inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold leading-[14px];
+    @apply inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold leading-[14px];
   }
   .chip-success {
     @apply chip bg-success-container text-success-text;
@@ -92,14 +119,14 @@
 
   /* MetricCell */
   .metric {
-    @apply flex flex-col items-center gap-0.5 rounded bg-surface-2 px-2 py-2.5;
+    @apply flex flex-col items-center gap-0.5 rounded bg-surface-2 px-2 py-2.5 text-center;
   }
 
   .table-flat {
     @apply w-full text-left text-sm;
   }
   .table-flat th {
-    @apply border-b border-outline px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-muted;
+    @apply whitespace-nowrap border-b border-outline px-3 py-2 text-[11px] font-semibold uppercase tracking-wide text-muted;
   }
   .table-flat td {
     @apply border-b border-outline-variant px-3 py-2.5;
@@ -111,8 +138,19 @@
     size: A4 portrait;
     margin: 10mm;
   }
-  body {
+  html,
+  body,
+  #root {
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
     background: #ffffff !important;
+  }
+  .print-unclip {
+    height: auto !important;
+    overflow: visible !important;
+    display: block !important;
+    padding: 0 !important;
   }
   .no-print {
     display: none !important;
@@ -120,9 +158,14 @@
   .print-sheet {
     break-after: page;
     page-break-after: always;
+    box-shadow: none !important;
   }
   .print-sheet:last-child {
     break-after: auto;
     page-break-after: auto;
+  }
+  .print-card {
+    break-inside: avoid;
+    page-break-inside: avoid;
   }
 }

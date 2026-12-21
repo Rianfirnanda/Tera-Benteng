@@ -232,11 +232,14 @@ class SipantauFirestoreRepository(
         slaMinutes: Int,
         proofMode: ProofMode,
         routeOrder: Int,
-        checklistItems: List<String>
+        checklistItems: List<String>,
+        latitude: Double? = null,
+        longitude: Double? = null,
+        radiusMeters: Int? = null
     ): Result<Unit> = runFirestoreWrite(OperationType.CREATE, "checkpoints") {
         requireUid(userId)
         val docRef = db.collection("checkpoints").document()
-        val payload = mapOf<String, Any>(
+        val payload = mutableMapOf<String, Any>(
             "qrCode" to qrCode.trim().uppercase(),
             "title" to title.trim(),
             "area" to area.trim(),
@@ -251,6 +254,13 @@ class SipantauFirestoreRepository(
             "createdAt" to FieldValue.serverTimestamp(),
             "updatedAt" to FieldValue.serverTimestamp()
         )
+        if (latitude != null && longitude != null) {
+            payload["latitude"] = latitude
+            payload["longitude"] = longitude
+            if (radiusMeters != null) {
+                payload["radiusMeters"] = radiusMeters.coerceIn(5, 500).toLong()
+            }
+        }
         docRef.set(payload).await()
     }
 

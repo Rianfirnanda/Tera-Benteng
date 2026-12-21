@@ -71,6 +71,10 @@ service cloud.firestore {
       return !(field in d) || (d[field] is string && d[field].size() <= maxLen);
     }
 
+    function isOptionalNumber(d, field, minVal, maxVal) {
+      return !(field in d) || (d[field] is number && d[field] >= minVal && d[field] <= maxVal);
+    }
+
     function isValidUserProfile(d, userId) {
       return d.keys().hasAll([
           'userId', 'nip', 'nama', 'email', 'divisi', 'role', 'jabatan',
@@ -110,6 +114,7 @@ service cloud.firestore {
         && d.keys().hasOnly([
           'qrCode', 'title', 'area', 'division', 'frequency', 'scheduleWindow',
           'slaMinutes', 'proofMode', 'routeOrder', 'checklistItems',
+          'latitude', 'longitude', 'radiusMeters',
           'createdByUid', 'createdAt', 'updatedAt'
         ])
         && d.qrCode is string && d.qrCode.size() >= 2 && d.qrCode.size() <= 60
@@ -122,6 +127,10 @@ service cloud.firestore {
         && d.proofMode in ['AFTER_ONLY', 'BEFORE_AFTER']
         && d.routeOrder is int && d.routeOrder >= 0 && d.routeOrder <= 999
         && d.checklistItems is list && d.checklistItems.size() <= 20
+        && isOptionalNumber(d, 'latitude', -90, 90)
+        && isOptionalNumber(d, 'longitude', -180, 180)
+        && ((!('latitude' in d) && !('longitude' in d)) || ('latitude' in d && 'longitude' in d))
+        && isOptionalNumber(d, 'radiusMeters', 5, 500)
         && d.createdByUid is string && d.createdByUid.size() >= 1 && d.createdByUid.size() <= 128
         && d.createdAt is timestamp && d.createdAt <= request.time
         && d.updatedAt is timestamp && d.updatedAt <= request.time;

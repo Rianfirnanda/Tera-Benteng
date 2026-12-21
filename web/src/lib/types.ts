@@ -55,6 +55,9 @@ export interface CheckpointDoc {
   proofMode: ProofMode;
   routeOrder: number;
   checklistItems: string[];
+  latitude?: number;
+  longitude?: number;
+  radiusMeters?: number;
   createdByUid: string;
   createdAt: Timestamp;
   updatedAt: Timestamp;

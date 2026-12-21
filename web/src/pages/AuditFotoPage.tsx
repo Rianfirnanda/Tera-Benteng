@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { collection, doc, query, serverTimestamp, updateDoc } from "firebase/firestore";
+import { collection, deleteField, doc, query, serverTimestamp, updateDoc } from "firebase/firestore";
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 import { db } from "../lib/firebase";
 import { useAuth } from "../lib/AuthContext";
@@ -13,6 +13,7 @@ import {
   type VerificationStatus,
   type WithId,
 } from "../lib/types";
+import { googleMapsUrl, parseCoordPair } from "../utils/office";
 import Icon from "../components/Icon";
 import { DivisionChip, FlatProgressBar, SectionHeader, StatusChip, VerificationChip } from "../components/ui";
 
@@ -118,7 +119,9 @@ export default function AuditFotoPage() {
           verifiedBy: firebaseUser.uid,
           verifiedAt: new Date().toISOString(),
           updatedAt: serverTimestamp(),
-          ...(decision === "REJECTED" ? { rejectionReason: finalReason } : {}),
+          ...(decision === "REJECTED"
+            ? { rejectionReason: finalReason }
+            : { rejectionReason: deleteField() }),
         });
         setSelectedId(null);
       } catch (e) {
@@ -132,6 +135,7 @@ export default function AuditFotoPage() {
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
       const tag = (e.target as HTMLElement).tagName;
       if (tag === "TEXTAREA" || tag === "INPUT" || tag === "SELECT") return;
       if (e.key.toLowerCase() === "a") void submit("APPROVED");
@@ -219,14 +223,14 @@ export default function AuditFotoPage() {
         </div>
       </div>
 
-      {/* Layout 3-Panel sesuai Hal. 4: Antrian | Detail Kegiatan | Status & Insiden */}
-      <div className="grid gap-4 xl:grid-cols-[17.5rem_1fr_19rem]">
+      {/* Layout 3-Panel responsif: Antrian | Detail Kegiatan | Status & Insiden */}
+      <div className="grid gap-4 md:grid-cols-[16rem_1fr] xl:grid-cols-[17.5rem_1fr_19rem]">
         {/* Panel Kiri: Daftar Antrian */}
         <div className="space-y-2">
           <div className="rounded-t-md bg-bps px-3 py-2 text-xs font-semibold text-white">
             Antrian Verifikasi ({queue.length})
           </div>
-          <ul className="max-h-72 space-y-2 overflow-auto xl:max-h-[72vh]">
+          <ul className="max-h-64 space-y-2 overflow-auto md:max-h-[70vh] xl:max-h-[72vh]">
             {loading && <li className="card text-sm text-muted">Memuat...</li>}
             {!loading && queue.length === 0 && (
               <li className="card text-center text-sm text-muted">
@@ -288,7 +292,7 @@ export default function AuditFotoPage() {
               />
             </div>
 
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               <div className="metric">
                 <span className="text-base font-semibold tabular-nums">
                   {current.checklistDone}/{current.checklistTotal}
@@ -301,11 +305,25 @@ export default function AuditFotoPage() {
                 </span>
                 <span className="text-[11px] text-muted">Mode bukti</span>
               </div>
-              <div className="metric">
-                <span className="truncate text-xs font-semibold text-ink">
+              <div className="metric col-span-2 sm:col-span-1">
+                <span className="break-words text-xs font-semibold text-ink">
                   {current.gpsLabel || "Tercatat"}
                 </span>
-                <span className="text-[11px] text-muted">GPS &amp; Geofence</span>
+                {(() => {
+                  const pair = parseCoordPair(current.gpsLabel ?? "");
+                  return pair ? (
+                    <a
+                      href={googleMapsUrl(pair.lat, pair.lng)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-[10px] font-semibold text-primary hover:underline"
+                    >
+                      Google Maps ↗
+                    </a>
+                  ) : (
+                    <span className="text-[11px] text-muted">GPS &amp; Geofence</span>
+                  );
+                })()}
               </div>
             </div>
             <FlatProgressBar value={checklistPct} />
@@ -382,7 +400,7 @@ export default function AuditFotoPage() {
         )}
 
         {/* Panel Kanan: Donut Status Kegiatan & Tiket Insiden Terbaru (Hal. 4) */}
-        <div className="space-y-4">
+        <div className="grid gap-4 md:col-span-2 md:grid-cols-2 xl:col-span-1 xl:block xl:space-y-4">
           <section className="card">
             <SectionHeader title="Status Kegiatan" />
             <div className="relative mx-auto h-40 w-40">

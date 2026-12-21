@@ -98,8 +98,15 @@ data class CheckpointTask(
     val proofMode: ProofMode = ProofMode.AFTER_ONLY,
     val beforePhotoPath: String? = null,
     val afterPhotoPath: String? = null,
-    val routeOrder: Int = 0
-)
+    val routeOrder: Int = 0,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val radiusMeters: Int? = null
+) {
+    val hasCoordinates: Boolean
+        get() = latitude != null && longitude != null &&
+            !(latitude == 0.0 && longitude == 0.0)
+}
 
 data class ExecutionLogItem(
     val id: String,

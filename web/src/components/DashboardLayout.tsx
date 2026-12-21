@@ -83,25 +83,27 @@ export default function DashboardLayout() {
   );
 
   return (
-    <div className="flex h-full flex-col overflow-hidden bg-canvas">
+    <div className="print-unclip flex h-[100dvh] flex-col overflow-hidden bg-canvas">
       {/* Header Institusional Biru BPS */}
-      <header className="no-print z-20 flex shrink-0 items-center gap-3 bg-bps px-4 py-2.5 text-white">
+      <header className="no-print z-20 flex shrink-0 items-center gap-2 bg-bps px-3 py-2 text-white sm:gap-3 sm:px-4 sm:py-2.5">
         <button
-          className="grid h-10 w-10 place-items-center rounded text-white hover:bg-white/10 md:hidden"
+          type="button"
+          className="grid h-10 w-10 shrink-0 place-items-center rounded text-white hover:bg-white/10 md:hidden"
           onClick={() => setOpen((o) => !o)}
           aria-label="Buka menu"
         >
           <Icon name={open ? "close" : "menu"} size={22} />
         </button>
 
-        <Link to="/beranda" className="flex min-w-0 items-center gap-3">
-          <div className="flex shrink-0 items-center gap-2 rounded bg-white/10 px-2 py-1">
-            <BpsLogo size={28} />
-            <BrandMark size={28} />
+        <Link to="/beranda" className="flex min-w-0 items-center gap-2 sm:gap-3">
+          <div className="flex shrink-0 items-center gap-1.5 rounded bg-white/10 px-1.5 py-1 sm:gap-2 sm:px-2">
+            <BpsLogo size={24} />
+            <BrandMark size={24} />
           </div>
           <div className="min-w-0">
-            <div className="truncate text-sm font-bold leading-tight tracking-title sm:text-base">
-              Badan Pusat Statistik Kabupaten Bengkulu Tengah
+            <div className="truncate text-[13px] font-bold leading-tight tracking-title sm:text-base">
+              <span className="sm:hidden">Tera Benteng · BPS</span>
+              <span className="hidden sm:inline">Badan Pusat Statistik Kabupaten Bengkulu Tengah</span>
             </div>
             <div className="hidden truncate text-xs text-white/80 sm:block">
               Sistem Monitoring Cleaning Service &amp; Security · Tera Benteng
@@ -147,7 +149,7 @@ export default function DashboardLayout() {
         </div>
       </header>
 
-      <div className="flex min-h-0 flex-1 overflow-hidden">
+      <div className="print-unclip flex min-h-0 flex-1 overflow-hidden">
         {/* Desktop sidebar */}
         <aside className="no-print hidden w-60 shrink-0 md:block">{sidebar}</aside>
 
@@ -159,8 +161,8 @@ export default function DashboardLayout() {
           </div>
         )}
 
-        <main className="flex-1 overflow-auto p-4 md:p-6">
-          <div className="mx-auto max-w-7xl">
+        <main className="print-unclip flex-1 overflow-auto p-3 sm:p-4 md:p-6">
+          <div className="mx-auto max-w-7xl print:max-w-none">
             <Outlet />
           </div>
         </main>

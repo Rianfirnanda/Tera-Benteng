@@ -378,7 +378,10 @@ class SipantauSessionViewModel(
         scheduleWindow: String,
         proofMode: ProofMode,
         routeOrder: Int,
-        checklistItems: List<String>
+        checklistItems: List<String>,
+        latitude: Double? = null,
+        longitude: Double? = null,
+        radiusMeters: Int? = null
     ) {
         viewModelScope.launch {
             val result = repository.createCheckpoint(
@@ -392,7 +395,10 @@ class SipantauSessionViewModel(
                 slaMinutes = 30,
                 proofMode = proofMode,
                 routeOrder = routeOrder,
-                checklistItems = checklistItems
+                checklistItems = checklistItems,
+                latitude = latitude,
+                longitude = longitude,
+                radiusMeters = radiusMeters
             )
             _feedbackMessage.value = result.fold(
                 onSuccess = { "Titik QR $qrCode disimpan ke Firestore." },

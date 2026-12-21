@@ -294,6 +294,13 @@ fun SecurityPatrolScreen(
                                     style = MaterialTheme.typography.bodySmall.tabular(),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
+                                if (point.hasCoordinates) {
+                                    Text(
+                                        text = "GPS titik pos ≤ ${point.radiusMeters ?: 25} m",
+                                        style = MaterialTheme.typography.labelSmall.tabular(),
+                                        color = statusColors.successText
+                                    )
+                                }
                             }
                             when {
                                 isRejected -> StatusChip("Ditolak", Icons.Rounded.ErrorOutline, StatusTone.DANGER)

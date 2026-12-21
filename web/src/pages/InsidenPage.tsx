@@ -9,6 +9,7 @@ import {
   type IncidentTicketDoc,
   type WithId,
 } from "../lib/types";
+import { googleMapsUrl, parseCoordPair } from "../utils/office";
 import Icon from "../components/Icon";
 import { StatusChip } from "../components/ui";
 
@@ -290,13 +291,28 @@ export default function InsidenPage() {
 
             <div className="grid gap-5 xl:grid-cols-2">
               <div className="space-y-3">
-                <dl className="grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-2 text-sm">
+                <dl className="grid grid-cols-[5.5rem_1fr] gap-x-3 gap-y-2 text-sm sm:grid-cols-[6.5rem_1fr]">
                   <dt className="text-muted">Pelapor</dt>
-                  <dd className="font-medium">{current.pelaporNama}</dd>
+                  <dd className="break-words font-medium">{current.pelaporNama}</dd>
                   <dt className="text-muted">Lokasi</dt>
-                  <dd>{current.location}</dd>
+                  <dd className="break-words">{current.location}</dd>
                   <dt className="text-muted">Koordinat GPS</dt>
-                  <dd className="tabular-nums">{current.gpsLabel || "-"}</dd>
+                  <dd className="space-y-0.5 break-words tabular-nums">
+                    <div>{current.gpsLabel || "-"}</div>
+                    {(() => {
+                      const pair = parseCoordPair(current.gpsLabel ?? "");
+                      return pair ? (
+                        <a
+                          href={googleMapsUrl(pair.lat, pair.lng)}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-block text-xs font-semibold text-primary hover:underline"
+                        >
+                          Buka di Google Maps ↗
+                        </a>
+                      ) : null;
+                    })()}
+                  </dd>
                 </dl>
                 <div>
                   <div className="mb-1 text-xs font-semibold text-muted">Kronologi / Deskripsi</div>

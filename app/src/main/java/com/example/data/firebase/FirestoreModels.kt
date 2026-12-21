@@ -79,6 +79,9 @@ data class CheckpointDoc(
     val proofMode: String = "AFTER_ONLY",
     val routeOrder: Long = 0L,
     val checklistItems: List<String> = emptyList(),
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val radiusMeters: Long? = null,
     val createdByUid: String = "",
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
@@ -131,7 +134,10 @@ data class CheckpointDoc(
             proofMode = effectiveProof,
             beforePhotoPath = draftBeforePath ?: completedTodayLog?.beforePhotoRef,
             afterPhotoPath = draftAfterPath ?: completedTodayLog?.afterPhotoRef,
-            routeOrder = routeOrder.toInt()
+            routeOrder = routeOrder.toInt(),
+            latitude = latitude,
+            longitude = longitude,
+            radiusMeters = radiusMeters?.toInt()
         )
     }
 }

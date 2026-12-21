@@ -392,7 +392,7 @@ export default function LaporanPage() {
       </div>
 
       {/* Baris 5 Kartu Metrik Atas (Hal. 6) */}
-      <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 lg:grid-cols-5">
+      <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 md:grid-cols-3 xl:grid-cols-5">
         <StatCard
           label="Total Petugas Aktif"
           icon="people"
@@ -432,7 +432,7 @@ export default function LaporanPage() {
       <div className="grid gap-4 lg:grid-cols-12">
         <section className="card lg:col-span-4">
           <SectionHeader title="Komposisi Bobot KPI" />
-          <div className="flex items-center gap-3">
+          <div className="flex flex-col items-center gap-4 sm:flex-row">
             <div className="relative h-40 w-40 shrink-0">
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
@@ -449,7 +449,7 @@ export default function LaporanPage() {
                 <span className="text-[10px] text-muted">Total</span>
               </div>
             </div>
-            <div className="flex-1 space-y-2 text-xs">
+            <div className="w-full flex-1 space-y-2 text-xs">
               {WEIGHT_SLICES.map((s) => (
                 <div key={s.name} className="flex items-center justify-between gap-2">
                   <span className="flex items-center gap-1.5 text-muted">

@@ -340,7 +340,7 @@ export default function JadwalShiftPage() {
           >
             Minggu depan →
           </button>
-          <span className="ml-1 text-xs font-semibold text-ink tabular-nums">
+          <span className="w-full text-xs font-semibold text-ink tabular-nums sm:ml-1 sm:w-auto">
             {weekDays[0].dateKey} s/d {weekDays[6].dateKey}
           </span>
         </div>
@@ -363,7 +363,7 @@ export default function JadwalShiftPage() {
       </div>
 
       {/* Grid kalender 7 hari */}
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-7">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-7">
         {weekDays.map((day) => {
           const items = byDate.get(day.dateKey) ?? [];
           const isToday = day.dateKey === toDateKey();
@@ -418,9 +418,10 @@ export default function JadwalShiftPage() {
                             type="button"
                             onClick={() => handleDelete(item)}
                             title="Hapus jadwal"
-                            className="shrink-0 text-muted hover:text-danger-text"
+                            aria-label="Hapus jadwal"
+                            className="shrink-0 p-1 text-muted hover:text-danger-text"
                           >
-                            <Icon name="trash" size={13} />
+                            <Icon name="trash" size={14} />
                           </button>
                         )}
                       </div>
@@ -494,13 +495,13 @@ export default function JadwalShiftPage() {
       {/* Modal Assign Shift (MANAGER) */}
       {modalOpen && isManager && (
         <div
-          className="fixed inset-0 z-40 grid place-items-center bg-ink/50 p-4"
+          className="fixed inset-0 z-40 grid place-items-center overflow-y-auto bg-ink/50 p-4"
           onClick={() => setModalOpen(false)}
         >
           <form
             onSubmit={handleAssign}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-md space-y-4 rounded-lg border border-outline bg-surface p-5"
+            className="my-4 max-h-[92vh] w-full max-w-md space-y-4 overflow-y-auto rounded-lg border border-outline bg-surface p-4 sm:p-5"
           >
             <div className="flex items-center justify-between border-b border-outline pb-3">
               <h2>Assign Jadwal Shift</h2>

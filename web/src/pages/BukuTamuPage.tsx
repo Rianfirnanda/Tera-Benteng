@@ -18,9 +18,12 @@ function KtpPreviewModal({
   const { url, error, isLocalDevicePath } = useStorageUrl(guest.idCardPhotoRef);
 
   return (
-    <div className="fixed inset-0 z-40 grid place-items-center bg-ink/50 p-4" onClick={onClose}>
+    <div
+      className="fixed inset-0 z-40 grid place-items-center overflow-y-auto bg-ink/50 p-4"
+      onClick={onClose}
+    >
       <div
-        className="w-full max-w-lg rounded-lg border border-outline bg-surface p-5"
+        className="my-4 max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-lg border border-outline bg-surface p-4 sm:p-5"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3 border-b border-outline pb-3">
@@ -159,7 +162,7 @@ export default function BukuTamuPage() {
       )}
 
       {/* Filter bar */}
-      <div className="card grid gap-3 sm:grid-cols-3">
+      <div className="card grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
         <div>
           <label htmlFor="guest-search" className="label">
             Cari tamu / instansi / kartu
@@ -247,7 +250,7 @@ export default function BukuTamuPage() {
                   <div className="font-semibold text-ink">{g.visitorName}</div>
                   <div className="text-xs text-muted">{g.originAndPurpose}</div>
                 </td>
-                <td className="font-medium tabular-nums">{g.badgeNumber}</td>
+                <td className="break-words font-medium tabular-nums">{g.badgeNumber}</td>
                 <td className="text-muted">{g.officerName}</td>
                 <td className="text-xs tabular-nums">
                   <div>Masuk: {g.checkInTime}</div>

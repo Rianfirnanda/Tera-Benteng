@@ -26,7 +26,7 @@ import {
   type WithId,
 } from "../lib/types";
 import { daysAgoKey, toDateKey } from "../utils/date";
-import { formatCoordinates } from "../utils/office";
+import { formatCoordinates, googleMapsUrl, isValidLatLng } from "../utils/office";
 import GeofenceMap from "../components/GeofenceMap";
 import Icon, { type IconName } from "../components/Icon";
 import {
@@ -91,9 +91,12 @@ function SelfieModal({
 }) {
   const { url, loading, error, isLocalDevicePath } = useStorageUrl(log.selfieRef);
   return (
-    <div className="fixed inset-0 z-40 grid place-items-center bg-ink/50 p-4" onClick={onClose}>
+    <div
+      className="fixed inset-0 z-40 grid place-items-center overflow-y-auto bg-ink/50 p-4"
+      onClick={onClose}
+    >
       <div
-        className="w-full max-w-md rounded-lg border border-outline bg-surface p-5"
+        className="my-4 max-h-[92vh] w-full max-w-md overflow-y-auto rounded-lg border border-outline bg-surface p-4 sm:p-5"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-3 border-b border-outline pb-3">
@@ -128,7 +131,19 @@ function SelfieModal({
           )}
         </div>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
-          <span className="font-mono">{formatCoordinates(log.latitude, log.longitude)}</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="font-mono">{formatCoordinates(log.latitude, log.longitude)}</span>
+            {isValidLatLng(log.latitude, log.longitude) && (
+              <a
+                href={googleMapsUrl(log.latitude, log.longitude)}
+                target="_blank"
+                rel="noreferrer"
+                className="font-semibold text-primary hover:underline"
+              >
+                Google Maps ↗
+              </a>
+            )}
+          </div>
           {log.mockDetected || !log.insideGeofence ? (
             <StatusChip
               label={log.mockDetected ? "Mock location" : "Luar area kantor"}
@@ -544,7 +559,7 @@ export default function BerandaPage() {
                   </td>
                   <td className="text-xs">
                     <div className="font-medium text-ink">{f.kegiatan}</div>
-                    <div className="truncate text-muted">{f.lokasi}</div>
+                    <div className="max-w-[220px] truncate text-muted">{f.lokasi}</div>
                   </td>
                   <td>
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -552,10 +567,11 @@ export default function BerandaPage() {
                       {f.attendanceLog?.selfieRef && (
                         <button
                           type="button"
+                          aria-label="Lihat swafoto check-in"
                           onClick={() => setSelfieLog(f.attendanceLog!)}
-                          className="btn-secondary btn-sm !min-h-[26px] !px-2"
+                          className="btn-secondary btn-sm !min-h-[32px] !min-w-[32px] !px-2"
                         >
-                          <Icon name="eye" size={12} />
+                          <Icon name="eye" size={14} />
                         </button>
                       )}
                     </div>

@@ -1,7 +1,20 @@
-import { Circle, CircleMarker, MapContainer, Popup, TileLayer } from "react-leaflet";
+import { useMemo } from "react";
+import { Circle, CircleMarker, MapContainer, Popup } from "react-leaflet";
 import { useStorageUrl } from "../lib/hooks/useStorageUrl";
 import type { AttendanceLogDoc, WithId } from "../lib/types";
-import { OFFICE_CONFIG, formatCoordinates, isValidLatLng } from "../utils/office";
+import {
+  OFFICE_CONFIG,
+  formatCoordinates,
+  googleMapsUrl,
+  isValidLatLng,
+} from "../utils/office";
+import {
+  BaseMapLayers,
+  MapControlBridge,
+  MapResizeGuard,
+  MapSmoothCenter,
+  useMapLayerMode,
+} from "./MapBase";
 
 function SelfieThumb({ path, userName }: { path?: string; userName: string }) {
   const { url, loading, error, isLocalDevicePath } = useStorageUrl(path);
@@ -22,7 +35,12 @@ function SelfieThumb({ path, userName }: { path?: string; userName: string }) {
         </div>
       )}
       {url && (
-        <a href={url} target="_blank" rel="noreferrer" className="block overflow-hidden rounded border border-outline">
+        <a
+          href={url}
+          target="_blank"
+          rel="noreferrer"
+          className="block overflow-hidden rounded border border-outline"
+        >
           <img
             src={url}
             alt={`Swafoto ${userName}`}
@@ -48,102 +66,136 @@ export default function GeofenceMap({
   logs: WithId<AttendanceLogDoc>[];
   office?: GeofenceOfficeTarget;
 }) {
-  const officeCenter: [number, number] = [
-    office?.latitude ?? OFFICE_CONFIG.lat,
-    office?.longitude ?? OFFICE_CONFIG.lng,
-  ];
+  const [layerMode, setLayerMode] = useMapLayerMode();
+
+  const officeLat = office?.latitude ?? OFFICE_CONFIG.lat;
+  const officeLng = office?.longitude ?? OFFICE_CONFIG.lng;
+  const officeCenter = useMemo<[number, number]>(
+    () => [officeLat, officeLng],
+    [officeLat, officeLng],
+  );
   const officeName = office?.siteName || OFFICE_CONFIG.siteName;
   const officeRadius = office?.geofenceRadiusMeters ?? OFFICE_CONFIG.geofenceRadiusMeters;
 
-  const validLogs = logs.filter((l) => isValidLatLng(l.latitude, l.longitude));
-  const center: [number, number] = validLogs.length
-    ? [validLogs[0].latitude, validLogs[0].longitude]
-    : officeCenter;
+  const validLogs = useMemo(
+    () => logs.filter((l) => isValidLatLng(l.latitude, l.longitude)),
+    [logs],
+  );
+  const fitPoints = useMemo<[number, number][]>(
+    () => validLogs.map((l) => [l.latitude, l.longitude]),
+    [validLogs],
+  );
 
   return (
-    <MapContainer
-      center={center}
-      zoom={17}
-      className="h-72 w-full rounded-md border border-outline sm:h-80"
-      key={`${center.join(",")}-${officeCenter.join(",")}-${officeRadius}`}
-    >
-      <TileLayer
-        attribution="&copy; OpenStreetMap"
-        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-      />
-
-      {/* Titik pusat kantor BPS & radius geofence (tersinkron dengan Firestore app_config/office_geofence) */}
-      <Circle
+    <div className="relative h-72 w-full overflow-hidden rounded-md border border-outline sm:h-80 lg:h-96">
+      <MapContainer
         center={officeCenter}
-        radius={officeRadius}
-        pathOptions={{
-          color: "#1E4B8F",
-          fillColor: "#1E4B8F",
-          fillOpacity: 0.1,
-          weight: 2,
-          dashArray: "6 4",
-        }}
-      />
-      <CircleMarker
-        center={officeCenter}
-        radius={6}
-        pathOptions={{ color: "#1E4B8F", fillColor: "#1E4B8F", fillOpacity: 0.9 }}
+        zoom={17}
+        maxZoom={20}
+        className="h-full w-full"
       >
-        <Popup>
-          <div className="text-xs">
-            <div className="font-semibold text-ink">{officeName}</div>
-            <div className="text-muted">Radius geofence ≤ {officeRadius} m</div>
-            <div className="mt-0.5 font-mono text-[11px] text-muted">
-              {formatCoordinates(officeCenter[0], officeCenter[1])}
-            </div>
-          </div>
-        </Popup>
-      </CircleMarker>
+        <BaseMapLayers mode={layerMode} />
+        <MapResizeGuard />
+        <MapSmoothCenter lat={officeLat} lng={officeLng} zoom={17} />
+        <MapControlBridge
+          mode={layerMode}
+          onChangeMode={setLayerMode}
+          officeCenter={officeCenter}
+          fitPoints={fitPoints}
+          fitZoom={17}
+        />
 
-      {/* Pin lokasi check-in petugas hari ini */}
-      {validLogs.map((l) => {
-        const bad = l.mockDetected || !l.insideGeofence;
-        const color = bad ? "#C2413B" : "#2E7D5B"; // danger / success dari tema Android
-        const statusText = l.mockDetected
-          ? "Mock location terdeteksi"
-          : !l.insideGeofence
-            ? "Di luar area kantor"
-            : "Dalam area kantor";
-        return (
-          <CircleMarker
-            key={l.id}
-            center={[l.latitude, l.longitude]}
-            radius={8}
-            pathOptions={{ color, fillColor: color, fillOpacity: 0.78, weight: 2 }}
-          >
-            <Popup maxWidth={260} minWidth={200}>
-              <div className="text-xs leading-snug text-ink">
-                <div className="font-semibold">{l.userName}</div>
-                <div className="text-[11px] text-muted">
-                  {l.division === "SECURITY" ? "Security" : "Cleaning"} · NIP {l.nip}
-                </div>
-                <div className="mt-1 tabular-nums">
-                  Masuk: <b>{l.checkInTimeLabel}</b>
-                  {l.checkOutTimeLabel ? ` · Keluar: ${l.checkOutTimeLabel}` : ""}
-                </div>
-                <div className="tabular-nums text-muted">
-                  Jarak: {l.gpsDistanceMeters} m · {formatCoordinates(l.latitude, l.longitude)}
-                </div>
-                <div
-                  className={`mt-1.5 inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                    bad
-                      ? "bg-danger-container text-danger-text"
-                      : "bg-success-container text-success-text"
-                  }`}
-                >
-                  {statusText}
-                </div>
-                <SelfieThumb path={l.selfieRef} userName={l.userName} />
+        {/* Titik pusat kantor BPS & radius geofence (tersinkron dengan Firestore app_config/office_geofence) */}
+        <Circle
+          center={officeCenter}
+          radius={officeRadius}
+          pathOptions={{
+            color: "#1E4B8F",
+            fillColor: "#1E4B8F",
+            fillOpacity: 0.12,
+            weight: 2,
+            dashArray: "6 4",
+          }}
+        />
+        <CircleMarker
+          center={officeCenter}
+          radius={6}
+          pathOptions={{ color: "#ffffff", fillColor: "#1E4B8F", fillOpacity: 0.95, weight: 2 }}
+        >
+          <Popup>
+            <div className="space-y-1 text-xs">
+              <div className="font-semibold text-ink">{officeName}</div>
+              <div className="text-muted">Radius geofence ≤ {officeRadius} m</div>
+              <div className="font-mono text-[11px] text-muted">
+                {formatCoordinates(officeLat, officeLng)}
               </div>
-            </Popup>
-          </CircleMarker>
-        );
-      })}
-    </MapContainer>
+              <a
+                href={googleMapsUrl(officeLat, officeLng)}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-block pt-0.5 text-[11px] font-semibold text-primary hover:underline"
+              >
+                Buka di Google Maps ↗
+              </a>
+            </div>
+          </Popup>
+        </CircleMarker>
+
+        {/* Pin lokasi check-in petugas hari ini */}
+        {validLogs.map((l) => {
+          const bad = l.mockDetected || !l.insideGeofence;
+          const color = bad ? "#C2413B" : "#2E7D5B";
+          const statusText = l.mockDetected
+            ? "Mock location terdeteksi"
+            : !l.insideGeofence
+              ? "Di luar area kantor"
+              : "Dalam area kantor";
+          return (
+            <CircleMarker
+              key={l.id}
+              center={[l.latitude, l.longitude]}
+              radius={8}
+              pathOptions={{ color: "#ffffff", fillColor: color, fillOpacity: 0.92, weight: 2 }}
+            >
+              <Popup maxWidth={260} minWidth={190}>
+                <div className="text-xs leading-snug text-ink">
+                  <div className="font-semibold">{l.userName}</div>
+                  <div className="text-[11px] text-muted">
+                    {l.division === "SECURITY" ? "Security" : "Cleaning"} · NIP {l.nip}
+                  </div>
+                  <div className="mt-1 tabular-nums">
+                    Masuk: <b>{l.checkInTimeLabel}</b>
+                    {l.checkOutTimeLabel ? ` · Keluar: ${l.checkOutTimeLabel}` : ""}
+                  </div>
+                  <div className="tabular-nums text-muted">
+                    Jarak: {l.gpsDistanceMeters} m · {formatCoordinates(l.latitude, l.longitude)}
+                  </div>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                    <span
+                      className={`inline-block rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+                        bad
+                          ? "bg-danger-container text-danger-text"
+                          : "bg-success-container text-success-text"
+                      }`}
+                    >
+                      {statusText}
+                    </span>
+                    <a
+                      href={googleMapsUrl(l.latitude, l.longitude)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-[11px] font-semibold text-primary hover:underline"
+                    >
+                      Google Maps ↗
+                    </a>
+                  </div>
+                  <SelfieThumb path={l.selfieRef} userName={l.userName} />
+                </div>
+              </Popup>
+            </CircleMarker>
+          );
+        })}
+      </MapContainer>
+    </div>
   );
 }

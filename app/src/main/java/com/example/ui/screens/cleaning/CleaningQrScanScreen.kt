@@ -342,6 +342,13 @@ fun CleaningQrScanScreen(
                                 style = MaterialTheme.typography.bodySmall.tabular(),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                            if (task.hasCoordinates) {
+                                Text(
+                                    text = "GPS titik ruangan ≤ ${task.radiusMeters ?: 25} m",
+                                    style = MaterialTheme.typography.labelSmall.tabular(),
+                                    color = statusColors.successText
+                                )
+                            }
                             if (!task.rejectionReason.isNullOrBlank() &&
                                 task.status == com.example.data.TaskStatus.REJECTED
                             ) {
