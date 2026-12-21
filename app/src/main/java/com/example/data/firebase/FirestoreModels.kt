@@ -304,3 +304,16 @@ data class IncidentTicketDoc(
         )
     }
 }
+
+@Keep
+@IgnoreExtraProperties
+data class OfficeGeofenceConfigDoc(
+    @DocumentId val id: String = "",
+    val siteId: String = "bps-bengkulu-tengah",
+    val siteName: String = OfficeConfig.OFFICE_NAME,
+    val latitude: Double = OfficeConfig.OFFICE_LAT,
+    val longitude: Double = OfficeConfig.OFFICE_LNG,
+    val geofenceRadiusMeters: Double = OfficeConfig.MAX_GEOFENCE_RADIUS_METERS,
+    val updatedBy: String = "",
+    @ServerTimestamp val updatedAt: Timestamp? = null
+)

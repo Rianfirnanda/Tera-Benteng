@@ -13,6 +13,7 @@ const UsersPage = lazy(() => import("./pages/UsersPage"));
 const BukuTamuPage = lazy(() => import("./pages/BukuTamuPage"));
 const InsidenPage = lazy(() => import("./pages/InsidenPage"));
 const LaporanPage = lazy(() => import("./pages/LaporanPage"));
+const PengaturanPage = lazy(() => import("./pages/PengaturanPage"));
 const PlaceholderPage = lazy(() => import("./pages/PlaceholderPage"));
 
 const READY: Record<string, ComponentType> = {
@@ -24,6 +25,7 @@ const READY: Record<string, ComponentType> = {
   "/buku-tamu": BukuTamuPage,
   "/insiden": InsidenPage,
   "/laporan": LaporanPage,
+  "/pengaturan": PengaturanPage,
 };
 
 function PageLoader() {

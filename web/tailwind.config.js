@@ -31,6 +31,7 @@ export default {
         danger: { DEFAULT: "#C2413B", container: "#FBE7E5", text: "#A32F2A" },
         sos: "#C2413B",
         launcher: "#1A4178", // ic_launcher_background
+        bps: { DEFAULT: "#0D3B7A", dark: "#092B5A", light: "#1E4B8F" },
       },
       borderRadius: {
         sm: "4px", // extraSmall

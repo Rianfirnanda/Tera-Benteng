@@ -115,7 +115,7 @@ object LocationHelper {
             latitude = location.latitude,
             longitude = location.longitude,
             distanceMeters = dist,
-            isInsideGeofence = dist <= OfficeConfig.MAX_GEOFENCE_RADIUS_METERS,
+            isInsideGeofence = dist <= OfficeConfig.activeRadiusMeters,
             isMockDetected = isMock,
             hasFix = true,
             sourceLabel = if (isMock) "Mock location terdeteksi" else "GPS perangkat aktif",
@@ -125,8 +125,8 @@ object LocationHelper {
     }
 
     private fun noPermissionReading() = LiveGpsReading(
-        latitude = OfficeConfig.OFFICE_LAT,
-        longitude = OfficeConfig.OFFICE_LNG,
+        latitude = OfficeConfig.activeLat,
+        longitude = OfficeConfig.activeLng,
         distanceMeters = 0,
         isInsideGeofence = false,
         isMockDetected = false,
@@ -136,8 +136,8 @@ object LocationHelper {
     )
 
     private fun noFixReading(message: String) = LiveGpsReading(
-        latitude = OfficeConfig.OFFICE_LAT,
-        longitude = OfficeConfig.OFFICE_LNG,
+        latitude = OfficeConfig.activeLat,
+        longitude = OfficeConfig.activeLng,
         distanceMeters = 0,
         isInsideGeofence = false,
         isMockDetected = false,

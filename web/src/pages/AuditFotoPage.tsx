@@ -1,18 +1,31 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { collection, doc, query, serverTimestamp, updateDoc, where } from "firebase/firestore";
+import { Link } from "react-router-dom";
+import { collection, doc, query, serverTimestamp, updateDoc } from "firebase/firestore";
+import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
 import { db } from "../lib/firebase";
 import { useAuth } from "../lib/AuthContext";
 import { useCollection } from "../lib/hooks/useCollection";
 import { useStorageUrl } from "../lib/hooks/useStorageUrl";
-import { COLLECTIONS, type ExecutionLogDoc, type WithId } from "../lib/types";
+import {
+  COLLECTIONS,
+  type ExecutionLogDoc,
+  type IncidentTicketDoc,
+  type VerificationStatus,
+  type WithId,
+} from "../lib/types";
 import Icon from "../components/Icon";
-import { DivisionChip, FlatProgressBar, VerificationChip } from "../components/ui";
+import { DivisionChip, FlatProgressBar, SectionHeader, StatusChip, VerificationChip } from "../components/ui";
 
-function Photo({ label, path }: { label: string; path?: string }) {
+const pct = (n: number, d: number) => (d > 0 ? Math.round((n / d) * 100) : 0);
+
+function Photo({ label, path, tone }: { label: string; path?: string; tone: "before" | "after" }) {
   const { url, error, isLocalDevicePath } = useStorageUrl(path);
   return (
     <figure className="space-y-1.5">
-      <figcaption className="text-xs font-semibold text-muted">{label}</figcaption>
+      <figcaption className="flex items-center justify-between text-xs font-semibold">
+        <span className={tone === "after" ? "text-success-text" : "text-muted"}>{label}</span>
+        {tone === "after" && path && <StatusChip label="Bukti akhir" icon="check" tone="success" />}
+      </figcaption>
       <div className="grid aspect-video place-items-center overflow-hidden rounded-md border border-outline bg-surface-2 p-2 text-center text-xs text-muted">
         {!path ? (
           "Tidak ada foto"
@@ -34,35 +47,66 @@ function Photo({ label, path }: { label: string; path?: string }) {
 
 export default function AuditFotoPage() {
   const { firebaseUser } = useAuth();
+  const [statusFilter, setStatusFilter] = useState<"ALL" | VerificationStatus>("PENDING");
+  const [search, setSearch] = useState("");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const [saving, setSaving] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const reasonRef = useRef<HTMLTextAreaElement>(null);
 
-  // Sort di klien agar tidak perlu composite index (verificationStatus + createdAt).
   const { data, loading, error } = useCollection<ExecutionLogDoc>(
-    () =>
-      query(collection(db, COLLECTIONS.executionLogs), where("verificationStatus", "==", "PENDING")),
+    () => query(collection(db, COLLECTIONS.executionLogs)),
     [],
   );
-  const queue = useMemo(
-    () => [...data].sort((a, b) => (a.createdAt?.toMillis?.() ?? 0) - (b.createdAt?.toMillis?.() ?? 0)),
-    [data],
+  const incidents = useCollection<IncidentTicketDoc>(
+    () => query(collection(db, COLLECTIONS.incidentTickets)),
+    [],
   );
+
+  const counts = useMemo(() => {
+    const pending = data.filter((l) => l.verificationStatus === "PENDING").length;
+    const approved = data.filter((l) => l.verificationStatus === "APPROVED").length;
+    const rejected = data.filter((l) => l.verificationStatus === "REJECTED").length;
+    return { pending, approved, rejected, total: data.length };
+  }, [data]);
+
+  const queue = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return data
+      .filter((l) => {
+        if (statusFilter !== "ALL" && l.verificationStatus !== statusFilter) return false;
+        if (q) {
+          const hay = `${l.userName} ${l.locationName} ${l.qrCode} ${l.nip}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      })
+      .sort((a, b) => (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0));
+  }, [data, statusFilter, search]);
+
   const current: WithId<ExecutionLogDoc> | undefined =
     queue.find((l) => l.id === selectedId) ?? queue[0];
 
+  const latestIncidents = useMemo(
+    () =>
+      [...incidents.data]
+        .sort((a, b) => (b.createdAt?.toMillis?.() ?? 0) - (a.createdAt?.toMillis?.() ?? 0))
+        .slice(0, 4),
+    [incidents.data],
+  );
+
   useEffect(() => {
-    setReason("");
+    setReason(current?.rejectionReason ?? "");
     setActionError(null);
-  }, [current?.id]);
+  }, [current?.id, current?.rejectionReason]);
 
   const submit = useCallback(
-    async (decision: "APPROVED" | "REJECTED") => {
+    async (decision: "APPROVED" | "REJECTED", prefixNote?: string) => {
       if (!current || !firebaseUser || saving) return;
+      const finalReason = (prefixNote ? `${prefixNote}: ${reason.trim()}` : reason.trim()).slice(0, 300);
       if (decision === "REJECTED" && reason.trim().length < 3) {
-        setActionError("Alasan penolakan wajib diisi (maks. 300 karakter).");
+        setActionError("Alasan penolakan / perbaikan wajib diisi (min. 3 karakter).");
         reasonRef.current?.focus();
         return;
       }
@@ -72,10 +116,9 @@ export default function AuditFotoPage() {
         await updateDoc(doc(db, COLLECTIONS.executionLogs, current.id), {
           verificationStatus: decision,
           verifiedBy: firebaseUser.uid,
-          // Blueprint: verifiedAt bertipe string → ISO-8601.
           verifiedAt: new Date().toISOString(),
           updatedAt: serverTimestamp(),
-          ...(decision === "REJECTED" ? { rejectionReason: reason.trim().slice(0, 300) } : {}),
+          ...(decision === "REJECTED" ? { rejectionReason: finalReason } : {}),
         });
         setSelectedId(null);
       } catch (e) {
@@ -90,7 +133,7 @@ export default function AuditFotoPage() {
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       const tag = (e.target as HTMLElement).tagName;
-      if (tag === "TEXTAREA" || tag === "INPUT") return;
+      if (tag === "TEXTAREA" || tag === "INPUT" || tag === "SELECT") return;
       if (e.key.toLowerCase() === "a") void submit("APPROVED");
       if (e.key.toLowerCase() === "r") {
         e.preventDefault();
@@ -107,21 +150,28 @@ export default function AuditFotoPage() {
       : 0
     : 0;
 
+  const statusSlices = [
+    { name: "Disetujui", value: counts.approved, color: "#2E7D5B" },
+    { name: "Menunggu", value: counts.pending, color: "#B7791F" },
+    { name: "Ditolak", value: counts.rejected, color: "#C2413B" },
+  ];
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h1>Audit Foto & Verifikasi</h1>
-          <p className="text-sm text-muted">Target SLA audit ≤ 2 jam sejak dikirim petugas.</p>
+          <h1>Audit Foto &amp; Verifikasi</h1>
+          <p className="text-sm text-muted">
+            Antrian audit bukti foto Sebelum/Sesudah · Target SLA audit ≤ 2 jam.
+          </p>
         </div>
-        <div className="flex items-center gap-2 text-xs text-muted">
-          <span className="chip-warning">
-            <Icon name="schedule" size={14} />
-            {queue.length} menunggu audit
-          </span>
+        <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
+          <StatusChip label={`${counts.pending} menunggu`} icon="schedule" tone="warning" />
+          <StatusChip label={`${counts.approved} disetujui`} icon="check" tone="success" />
+          <StatusChip label={`${counts.rejected} ditolak`} icon="error" tone="danger" />
           <span className="hidden sm:inline">
             <kbd className="rounded border border-outline bg-surface px-1.5">A</kbd> setujui ·{" "}
-            <kbd className="rounded border border-outline bg-surface px-1.5">R</kbd> tolak
+            <kbd className="rounded border border-outline bg-surface px-1.5">R</kbd> perbaikan
           </span>
         </div>
       </div>
@@ -133,84 +183,147 @@ export default function AuditFotoPage() {
         </div>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-[20rem_1fr]">
-        {/* Antrian */}
-        <ul className="max-h-64 space-y-2 overflow-auto lg:max-h-[70vh]">
-          {loading && <li className="card text-sm text-muted">Memuat...</li>}
-          {!loading && queue.length === 0 && (
-            <li className="card text-center text-sm text-muted">Antrian kosong. Semua sudah diaudit.</li>
-          )}
-          {queue.map((l) => (
-            <li key={l.id}>
-              <button
-                onClick={() => setSelectedId(l.id)}
-                className={`w-full rounded-md border p-3 text-left transition-colors ${
-                  l.id === current?.id
-                    ? "border-primary bg-primary-container"
-                    : "border-outline bg-surface hover:bg-surface-2"
-                }`}
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0 font-semibold">{l.locationName}</div>
-                  <VerificationChip status={l.verificationStatus} />
-                </div>
-                <div className="mt-1 text-xs text-muted">
-                  {l.userName} · {l.dateLabel} {l.timeLabel}
-                </div>
-              </button>
-            </li>
+      {/* Filter bar */}
+      <div className="card flex flex-wrap items-center gap-3 !py-3">
+        <div className="flex flex-wrap gap-1.5">
+          {(
+            [
+              ["PENDING", `Menunggu (${counts.pending})`],
+              ["APPROVED", `Disetujui (${counts.approved})`],
+              ["REJECTED", `Ditolak (${counts.rejected})`],
+              ["ALL", `Semua (${counts.total})`],
+            ] as const
+          ).map(([val, label]) => (
+            <button
+              key={val}
+              type="button"
+              onClick={() => setStatusFilter(val)}
+              className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
+                statusFilter === val
+                  ? "bg-bps text-white"
+                  : "bg-surface-2 text-muted hover:text-ink"
+              }`}
+            >
+              {label}
+            </button>
           ))}
-        </ul>
+        </div>
+        <div className="ml-auto w-full sm:w-64">
+          <input
+            type="text"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Cari petugas, lokasi, kode QR..."
+            className="input !min-h-[36px] text-xs"
+          />
+        </div>
+      </div>
 
-        {/* Detail / split view */}
+      {/* Layout 3-Panel sesuai Hal. 4: Antrian | Detail Kegiatan | Status & Insiden */}
+      <div className="grid gap-4 xl:grid-cols-[17.5rem_1fr_19rem]">
+        {/* Panel Kiri: Daftar Antrian */}
+        <div className="space-y-2">
+          <div className="rounded-t-md bg-bps px-3 py-2 text-xs font-semibold text-white">
+            Antrian Verifikasi ({queue.length})
+          </div>
+          <ul className="max-h-72 space-y-2 overflow-auto xl:max-h-[72vh]">
+            {loading && <li className="card text-sm text-muted">Memuat...</li>}
+            {!loading && queue.length === 0 && (
+              <li className="card text-center text-sm text-muted">
+                Tidak ada laporan pada filter ini.
+              </li>
+            )}
+            {queue.map((l) => (
+              <li key={l.id}>
+                <button
+                  onClick={() => setSelectedId(l.id)}
+                  className={`w-full rounded-md border p-3 text-left transition-colors ${
+                    l.id === current?.id
+                      ? "border-primary bg-primary-container"
+                      : "border-outline bg-surface hover:bg-surface-2"
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0 truncate text-sm font-semibold text-ink">
+                      {l.locationName}
+                    </div>
+                    <VerificationChip status={l.verificationStatus} />
+                  </div>
+                  <div className="mt-1 flex items-center justify-between gap-2 text-xs text-muted">
+                    <span className="truncate">{l.userName}</span>
+                    <span className="shrink-0 tabular-nums">{l.timeLabel}</span>
+                  </div>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        {/* Panel Tengah: Detail Kegiatan + Foto Sebelum & Sesudah */}
         {current ? (
-          <div className="card card-pad-lg grid gap-5 xl:grid-cols-[1fr_20rem]">
-            <div className="space-y-4">
-              <div className="grid gap-3 sm:grid-cols-2">
-                {current.proofMode === "BEFORE_AFTER" && <Photo label="Sebelum" path={current.beforePhotoRef} />}
-                <Photo label="Sesudah" path={current.afterPhotoRef} />
+          <div className="card card-pad-lg space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-outline pb-3">
+              <div>
+                <h2 className="text-base font-bold text-ink">Detail Kegiatan: {current.locationName}</h2>
+                <p className="text-xs text-muted tabular-nums">
+                  {current.dateLabel} · {current.timeLabel} · QR {current.qrCode}
+                </p>
               </div>
-
-              <div className="grid grid-cols-3 gap-2">
-                <div className="metric">
-                  <span className="text-base font-semibold tabular-nums">
-                    {current.checklistDone}/{current.checklistTotal}
-                  </span>
-                  <span className="text-[11px] text-muted">Checklist</span>
-                </div>
-                <div className="metric">
-                  <DivisionChip division={current.division} />
-                  <span className="mt-0.5 text-[11px] text-muted">Divisi</span>
-                </div>
-                <div className="metric">
-                  <span className="text-base font-semibold">{current.proofMode === "BEFORE_AFTER" ? "2 foto" : "1 foto"}</span>
-                  <span className="text-[11px] text-muted">Bukti</span>
-                </div>
+              <div className="flex items-center gap-1.5">
+                <DivisionChip division={current.division} />
+                <VerificationChip status={current.verificationStatus} />
               </div>
-              <FlatProgressBar value={checklistPct} />
-
-              <dl className="grid grid-cols-[7rem_1fr] gap-x-3 gap-y-2 text-sm">
-                <dt className="text-muted">Petugas</dt>
-                <dd className="font-medium">
-                  {current.userName} ({current.nip})
-                </dd>
-                <dt className="text-muted">Lokasi</dt>
-                <dd>{current.locationName}</dd>
-                <dt className="text-muted">GPS</dt>
-                <dd>{current.gpsLabel ?? "-"}</dd>
-                <dt className="text-muted">Ringkasan</dt>
-                <dd>{current.summary || "-"}</dd>
-              </dl>
             </div>
 
-            <div className="space-y-3 xl:border-l xl:border-outline xl:pl-5">
-              <h2>Keputusan audit</h2>
-              <button disabled={saving} onClick={() => submit("APPROVED")} className="btn-success">
-                <Icon name="check" /> Setujui (A)
-              </button>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Photo
+                label="Sebelum Pembersihan"
+                path={current.beforePhotoRef}
+                tone="before"
+              />
+              <Photo
+                label="Sesudah Pembersihan"
+                path={current.afterPhotoRef}
+                tone="after"
+              />
+            </div>
+
+            <div className="grid grid-cols-3 gap-2">
+              <div className="metric">
+                <span className="text-base font-semibold tabular-nums">
+                  {current.checklistDone}/{current.checklistTotal}
+                </span>
+                <span className="text-[11px] text-muted">Checklist</span>
+              </div>
+              <div className="metric">
+                <span className="text-base font-semibold">
+                  {current.proofMode === "BEFORE_AFTER" ? "2 foto" : "1 foto"}
+                </span>
+                <span className="text-[11px] text-muted">Mode bukti</span>
+              </div>
+              <div className="metric">
+                <span className="truncate text-xs font-semibold text-ink">
+                  {current.gpsLabel || "Tercatat"}
+                </span>
+                <span className="text-[11px] text-muted">GPS &amp; Geofence</span>
+              </div>
+            </div>
+            <FlatProgressBar value={checklistPct} />
+
+            <dl className="grid grid-cols-[6.5rem_1fr] gap-x-3 gap-y-1.5 rounded-md bg-canvas p-3 text-sm">
+              <dt className="text-muted">Petugas</dt>
+              <dd className="font-medium">
+                {current.userName} ({current.nip})
+              </dd>
+              <dt className="text-muted">Catatan</dt>
+              <dd>{current.summary || "-"}</dd>
+            </dl>
+
+            {/* Panel Keputusan Audit */}
+            <div className="space-y-3 border-t border-outline pt-4">
               <div>
                 <label htmlFor="reason" className="label">
-                  Alasan penolakan (wajib untuk tolak)
+                  Catatan / Alasan Penolakan (wajib untuk Tolak / Minta Perbaikan)
                 </label>
                 <textarea
                   id="reason"
@@ -218,25 +331,143 @@ export default function AuditFotoPage() {
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
                   maxLength={300}
-                  rows={4}
-                  className="input min-h-[96px] py-2"
+                  rows={2}
+                  placeholder="Contoh: Area sudut lantai masih kotor, mohon foto ulang..."
+                  className="input min-h-[68px] py-2"
                 />
-                <div className="mt-1 text-right text-[11px] text-muted tabular-nums">{reason.length}/300</div>
+                <div className="mt-1 text-right text-[11px] text-muted tabular-nums">
+                  {reason.length}/300
+                </div>
               </div>
-              <button disabled={saving} onClick={() => submit("REJECTED")} className="btn-danger">
-                <Icon name="error" /> Perlu perbaikan (R lalu klik)
-              </button>
+
               {actionError && (
                 <div role="alert" className="flex gap-2 rounded bg-danger-container p-3 text-xs text-danger-text">
                   <Icon name="error" size={16} />
                   {actionError}
                 </div>
               )}
+
+              <div className="grid gap-2 sm:grid-cols-3">
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => submit("APPROVED")}
+                  className="btn-success !min-h-[42px]"
+                >
+                  <Icon name="check" size={16} /> Setujui (A)
+                </button>
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => submit("REJECTED")}
+                  className="btn-danger !min-h-[42px]"
+                >
+                  <Icon name="close" size={16} /> Tolak
+                </button>
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={() => submit("REJECTED", "Minta Perbaikan")}
+                  className="btn-secondary !min-h-[42px] !border-warning !text-warning-text hover:!bg-warning-container"
+                >
+                  <Icon name="error" size={16} /> Minta Perbaikan
+                </button>
+              </div>
             </div>
           </div>
         ) : (
-          <div className="card grid place-items-center py-16 text-sm text-muted">Pilih item dari antrian.</div>
+          <div className="card grid place-items-center py-16 text-sm text-muted">
+            Pilih item dari antrian verifikasi.
+          </div>
         )}
+
+        {/* Panel Kanan: Donut Status Kegiatan & Tiket Insiden Terbaru (Hal. 4) */}
+        <div className="space-y-4">
+          <section className="card">
+            <SectionHeader title="Status Kegiatan" />
+            <div className="relative mx-auto h-40 w-40">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={
+                      counts.total > 0
+                        ? statusSlices
+                        : [{ name: "Kosong", value: 1, color: "#EEF2F7" }]
+                    }
+                    dataKey="value"
+                    innerRadius={44}
+                    outerRadius={66}
+                    paddingAngle={counts.total > 0 ? 2 : 0}
+                    stroke="none"
+                  >
+                    {(counts.total > 0
+                      ? statusSlices
+                      : [{ name: "Kosong", value: 1, color: "#EEF2F7" }]
+                    ).map((s) => (
+                      <Cell key={s.name} fill={s.color} />
+                    ))}
+                  </Pie>
+                  <Tooltip />
+                </PieChart>
+              </ResponsiveContainer>
+              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                <span className="text-xl font-bold text-ink tabular-nums">
+                  {pct(counts.approved, counts.total)}%
+                </span>
+                <span className="text-[10px] text-muted">Disetujui</span>
+              </div>
+            </div>
+            <div className="mt-3 space-y-1.5 text-xs">
+              {statusSlices.map((s) => (
+                <div key={s.name} className="flex items-center justify-between">
+                  <span className="flex items-center gap-2 text-muted">
+                    <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: s.color }} />
+                    {s.name}
+                  </span>
+                  <span className="font-semibold text-ink tabular-nums">
+                    {s.value} ({pct(s.value, counts.total)}%)
+                  </span>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <section className="card">
+            <SectionHeader
+              title="Tiket Insiden / SOS"
+              right={
+                <Link to="/insiden" className="text-xs font-semibold text-primary hover:underline">
+                  Lihat Semua
+                </Link>
+              }
+            />
+            {latestIncidents.length === 0 ? (
+              <p className="py-4 text-center text-xs text-muted">Belum ada tiket insiden.</p>
+            ) : (
+              <ul className="divide-y divide-outline-variant text-xs">
+                {latestIncidents.map((t) => (
+                  <li key={t.id} className="py-2.5 first:pt-0 last:pb-0">
+                    <div className="flex items-start justify-between gap-2">
+                      <span className="font-semibold text-ink">{t.title}</span>
+                      {t.resolved ? (
+                        <StatusChip label="Selesai" icon="check" tone="success" />
+                      ) : t.priority === "SOS" ? (
+                        <span className="rounded-full bg-sos px-2 py-0.5 text-[10px] font-bold text-white">
+                          SOS
+                        </span>
+                      ) : (
+                        <StatusChip label="Proses" icon="schedule" tone="warning" />
+                      )}
+                    </div>
+                    <div className="mt-0.5 text-[11px] text-muted">
+                      {t.location} · {t.reportedAt}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
       </div>
     </div>
   );

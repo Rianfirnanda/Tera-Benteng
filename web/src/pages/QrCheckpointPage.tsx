@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { Link } from "react-router-dom";
 import {
   addDoc,
   collection,
@@ -7,6 +8,7 @@ import {
   query,
   serverTimestamp,
   updateDoc,
+  where,
 } from "firebase/firestore";
 import { db } from "../lib/firebase";
 import { useAuth } from "../lib/AuthContext";
@@ -15,13 +17,16 @@ import {
   COLLECTIONS,
   type CheckpointDoc,
   type Division,
+  type ExecutionLogDoc,
   type Frequency,
   type ProofMode,
+  type ShiftScheduleDoc,
   type WithId,
 } from "../lib/types";
+import { toDateKey } from "../utils/date";
 import { chunkArray, generateQrDataUrl } from "../utils/qr";
 import Icon from "../components/Icon";
-import { BrandMark, DivisionChip, StatusChip } from "../components/ui";
+import { BrandMark, DivisionChip, FlatProgressBar, SectionHeader, StatusChip } from "../components/ui";
 
 const FREQ_LABEL: Record<Frequency, string> = {
   HOURLY: "Per jam",
@@ -83,10 +88,47 @@ function QrImage({ value, size = 180 }: { value: string; size?: number }) {
 
 export default function QrCheckpointPage() {
   const { firebaseUser } = useAuth();
+  const today = toDateKey();
   const { data, loading, error } = useCollection<CheckpointDoc>(
     () => query(collection(db, COLLECTIONS.checkpoints)),
     [],
   );
+  const execToday = useCollection<ExecutionLogDoc>(
+    () => query(collection(db, COLLECTIONS.executionLogs), where("dateKey", "==", today)),
+    [today],
+  );
+  const schedules = useCollection<ShiftScheduleDoc>(
+    () => query(collection(db, COLLECTIONS.shiftSchedules)),
+    [],
+  );
+
+  // Ringkasan Progres Patroli Security & Shift Hari Ini (Hal. 5)
+  const patrolSummary = useMemo(() => {
+    const secPoints = data
+      .filter((c) => c.division === "SECURITY")
+      .sort((a, b) => a.routeOrder - b.routeOrder);
+    const scannedByCp = new Map<string, string>();
+    for (const e of execToday.data) {
+      if (e.division === "SECURITY" && !scannedByCp.has(e.checkpointId)) {
+        scannedByCp.set(e.checkpointId, e.timeLabel);
+      }
+    }
+    const done = secPoints.filter((c) => scannedByCp.has(c.id)).length;
+    const pct = secPoints.length > 0 ? Math.round((done / secPoints.length) * 100) : 0;
+    return { points: secPoints, scannedByCp, done, total: secPoints.length, pct };
+  }, [data, execToday.data]);
+
+  const shiftTodaySummary = useMemo(() => {
+    const todayItems = schedules.data.filter((s) => s.dateLabel.trim() === today);
+    const countBy = (kw: string) =>
+      todayItems.filter((s) => s.shiftName.toLowerCase().includes(kw)).length;
+    return {
+      pagi: countBy("pagi"),
+      siang: countBy("siang"),
+      malam: countBy("malam"),
+      total: todayItems.length,
+    };
+  }, [schedules.data, today]);
 
   const [divFilter, setDivFilter] = useState<"ALL" | Division>("ALL");
   const [areaFilter, setAreaFilter] = useState("ALL");
@@ -312,6 +354,66 @@ export default function QrCheckpointPage() {
           Gagal memuat checkpoints: {error}
         </div>
       )}
+
+      {/* Ringkasan Jadwal Shift & Progres Patroli Security Hari Ini (Hal. 5) */}
+      <div className="grid gap-4 lg:grid-cols-2">
+        <section className="card">
+          <SectionHeader
+            title="Jadwal & Shift Petugas Hari Ini"
+            right={
+              <Link to="/jadwal-shift" className="text-xs font-semibold text-primary hover:underline">
+                Kelola Jadwal →
+              </Link>
+            }
+          />
+          <div className="grid grid-cols-3 gap-2">
+            <div className="metric">
+              <span className="text-lg font-bold text-primary tabular-nums">{shiftTodaySummary.pagi}</span>
+              <span className="text-[11px] text-muted">Shift Pagi</span>
+              <span className="text-[10px] text-muted">07.00–15.00</span>
+            </div>
+            <div className="metric">
+              <span className="text-lg font-bold text-warning-text tabular-nums">{shiftTodaySummary.siang}</span>
+              <span className="text-[11px] text-muted">Shift Siang</span>
+              <span className="text-[10px] text-muted">15.00–23.00</span>
+            </div>
+            <div className="metric">
+              <span className="text-lg font-bold text-ink tabular-nums">{shiftTodaySummary.malam}</span>
+              <span className="text-[11px] text-muted">Shift Malam</span>
+              <span className="text-[10px] text-muted">23.00–07.00</span>
+            </div>
+          </div>
+        </section>
+
+        <section className="card">
+          <SectionHeader
+            title="Progres Patroli Security (Hari Ini)"
+            right={
+              <span className="text-xs font-bold text-success-text tabular-nums">
+                {patrolSummary.pct}% ({patrolSummary.done}/{patrolSummary.total} titik)
+              </span>
+            }
+          />
+          <FlatProgressBar value={patrolSummary.pct} tone="success" />
+          <div className="mt-3 flex flex-wrap gap-1.5">
+            {patrolSummary.points.length === 0 ? (
+              <span className="text-xs text-muted">Belum ada checkpoint Security terdaftar.</span>
+            ) : (
+              patrolSummary.points.slice(0, 6).map((cp) => {
+                const time = patrolSummary.scannedByCp.get(cp.id);
+                return (
+                  <StatusChip
+                    key={cp.id}
+                    label={time ? `${cp.title} (${time})` : cp.title}
+                    icon={time ? "check" : "schedule"}
+                    tone={time ? "success" : "neutral"}
+                  />
+                );
+              })
+            )}
+          </div>
+        </section>
+      </div>
 
       {/* Filter bar */}
       <div className="card grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

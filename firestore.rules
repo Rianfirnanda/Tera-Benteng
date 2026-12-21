@@ -1,4 +1,25 @@
 rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model & RBAC (Tera Benteng)
+// ===============================================================
+// Roles stored in /users/{uid}:
+//   - OFFICER: Android field officer (owner-scoped access only)
+//   - SUPERVISOR: Active web dashboard staff (read all 7 collections,
+//                 manage checkpoints, verify execution_logs, resolve incident_tickets)
+//   - MANAGER: Active web dashboard admin (all SUPERVISOR permissions +
+//              create/update users, manage shift_schedules)
+// Collections:
+//   1. users/{userId}
+//   2. checkpoints/{cpId}
+//   3. shift_schedules/{schedId}
+//   4. attendance_logs/{attId}
+//   5. execution_logs/{execId}
+//   6. guest_logs/{guestId}
+//   7. incident_tickets/{ticketId}
+//   8. app_config/{configId} (office_geofence: shared GPS & geofence config)
+// ===============================================================
+
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -13,6 +34,25 @@ service cloud.firestore {
 
     function isOwner(uid) {
       return isSignedIn() && request.auth.uid == uid;
+    }
+
+    function userDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function isActiveStaff(roles) {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && userDoc().status == 'ACTIVE'
+        && userDoc().role in roles;
+    }
+
+    function isSupervisorOrManager() {
+      return isActiveStaff(['SUPERVISOR', 'MANAGER']);
+    }
+
+    function isManager() {
+      return isActiveStaff(['MANAGER']);
     }
 
     function isValidId(id) {
@@ -47,7 +87,7 @@ service cloud.firestore {
         && d.nama is string && d.nama.size() >= 2 && d.nama.size() <= 100
         && d.email is string && d.email.size() >= 3 && d.email.size() <= 120
         && d.divisi in ['CLEANING', 'SECURITY']
-        && d.role == 'OFFICER'
+        && d.role in ['OFFICER', 'SUPERVISOR', 'MANAGER']
         && d.jabatan is string && d.jabatan.size() >= 2 && d.jabatan.size() <= 80
         && d.siteId is string && d.siteId.size() >= 2 && d.siteId.size() <= 60
         && d.siteName is string && d.siteName.size() >= 2 && d.siteName.size() <= 120
@@ -55,7 +95,7 @@ service cloud.firestore {
         && d.shiftTimeRange is string && d.shiftTimeRange.size() >= 3 && d.shiftTimeRange.size() <= 40
         && d.zoneName is string && d.zoneName.size() >= 2 && d.zoneName.size() <= 100
         && d.supervisorName is string && d.supervisorName.size() >= 2 && d.supervisorName.size() <= 100
-        && d.deviceId is string && d.deviceId.size() >= 2 && d.deviceId.size() <= 80
+        && d.deviceId is string && d.deviceId.size() >= 0 && d.deviceId.size() <= 80
         && d.status in ['ACTIVE', 'INACTIVE']
         && d.createdAt is timestamp && d.createdAt <= request.time
         && d.updatedAt is timestamp && d.updatedAt <= request.time;
@@ -225,19 +265,54 @@ service cloud.firestore {
         && d.updatedAt is timestamp && d.updatedAt <= request.time;
     }
 
-    match /users/{userId} {
-      allow get: if isOwner(userId);
-      allow list: if false;
-      allow create: if isOwner(userId) && isValidId(userId) && isValidUserProfile(incoming(), userId);
-      allow update: if isOwner(userId)
-        && incoming().userId == existing().userId
-        && incoming().role == existing().role
-        && incoming().createdAt == existing().createdAt
-        && incoming().diff(existing()).affectedKeys().hasOnly([
-          'nip', 'nama', 'divisi', 'jabatan', 'shiftCode', 'shiftTimeRange',
-          'zoneName', 'supervisorName', 'deviceId', 'updatedAt'
+    function isValidOfficeGeofenceConfig(d) {
+      return d.keys().hasAll([
+          'siteId', 'siteName', 'latitude', 'longitude',
+          'geofenceRadiusMeters', 'updatedBy', 'updatedAt'
         ])
-        && isValidUserProfile(incoming(), userId);
+        && d.keys().hasOnly([
+          'siteId', 'siteName', 'latitude', 'longitude',
+          'geofenceRadiusMeters', 'updatedBy', 'updatedAt'
+        ])
+        && d.siteId is string && d.siteId.size() >= 2 && d.siteId.size() <= 60
+        && d.siteName is string && d.siteName.size() >= 2 && d.siteName.size() <= 120
+        && d.latitude is number && d.latitude >= -90 && d.latitude <= 90
+        && d.longitude is number && d.longitude >= -180 && d.longitude <= 180
+        && d.geofenceRadiusMeters is number && d.geofenceRadiusMeters >= 10 && d.geofenceRadiusMeters <= 5000
+        && d.updatedBy is string && d.updatedBy == request.auth.uid
+        && d.updatedAt is timestamp && d.updatedAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) || isSupervisorOrManager();
+      allow list: if isSupervisorOrManager();
+      allow create: if isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && (
+          (isOwner(userId) && incoming().role == 'OFFICER')
+          || isManager()
+        );
+      allow update: if incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && isValidUserProfile(incoming(), userId)
+        && (
+          (
+            isOwner(userId)
+            && incoming().role == existing().role
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'nip', 'nama', 'divisi', 'jabatan', 'shiftCode', 'shiftTimeRange',
+              'zoneName', 'supervisorName', 'deviceId', 'updatedAt'
+            ])
+          )
+          || (
+            isManager()
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'nip', 'nama', 'email', 'divisi', 'role', 'jabatan',
+              'siteId', 'siteName', 'shiftCode', 'shiftTimeRange',
+              'zoneName', 'supervisorName', 'deviceId', 'status', 'updatedAt'
+            ])
+          )
+        );
       allow delete: if false;
     }
 
@@ -247,28 +322,28 @@ service cloud.firestore {
         && isValidId(cpId)
         && incoming().createdByUid == request.auth.uid
         && isValidCheckpoint(incoming());
-      allow update: if isOwner(existing().createdByUid)
+      allow update: if (isOwner(existing().createdByUid) || isSupervisorOrManager())
         && incoming().createdByUid == existing().createdByUid
         && incoming().createdAt == existing().createdAt
         && isValidCheckpoint(incoming());
-      allow delete: if isOwner(existing().createdByUid);
+      allow delete: if isOwner(existing().createdByUid) || isSupervisorOrManager();
     }
 
     match /shift_schedules/{schedId} {
-      allow get, list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow get, list: if (isSignedIn() && resource.data.userId == request.auth.uid) || isSupervisorOrManager();
       allow create: if isSignedIn()
         && isValidId(schedId)
-        && incoming().userId == request.auth.uid
+        && (incoming().userId == request.auth.uid || isManager())
         && isValidShiftSchedule(incoming());
-      allow update: if isOwner(existing().userId)
+      allow update: if (isOwner(existing().userId) || isManager())
         && incoming().userId == existing().userId
         && incoming().createdAt == existing().createdAt
         && isValidShiftSchedule(incoming());
-      allow delete: if isOwner(existing().userId);
+      allow delete: if isOwner(existing().userId) || isManager();
     }
 
     match /attendance_logs/{attId} {
-      allow get, list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow get, list: if (isSignedIn() && resource.data.userId == request.auth.uid) || isSupervisorOrManager();
       allow create: if isSignedIn()
         && isValidId(attId)
         && incoming().userId == request.auth.uid
@@ -286,18 +361,26 @@ service cloud.firestore {
     }
 
     match /execution_logs/{execId} {
-      allow get, list: if isSignedIn() && resource.data.userId == request.auth.uid;
+      allow get, list: if (isSignedIn() && resource.data.userId == request.auth.uid) || isSupervisorOrManager();
       allow create: if isSignedIn()
         && isValidId(execId)
         && incoming().userId == request.auth.uid
         && incoming().verificationStatus == 'PENDING'
         && isValidExecutionLog(incoming());
-      allow update: if false;
+      allow update: if isSupervisorOrManager()
+        && incoming().userId == existing().userId
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'verificationStatus', 'verifiedBy', 'verifiedAt', 'rejectionReason', 'updatedAt'
+        ])
+        && incoming().verificationStatus in ['APPROVED', 'REJECTED']
+        && incoming().verifiedBy == request.auth.uid
+        && isValidExecutionLog(incoming());
       allow delete: if false;
     }
 
     match /guest_logs/{guestId} {
-      allow get, list: if isSignedIn() && resource.data.createdByUid == request.auth.uid;
+      allow get, list: if (isSignedIn() && resource.data.createdByUid == request.auth.uid) || isSupervisorOrManager();
       allow create: if isSignedIn()
         && isValidId(guestId)
         && incoming().createdByUid == request.auth.uid
@@ -313,17 +396,35 @@ service cloud.firestore {
     }
 
     match /incident_tickets/{ticketId} {
-      allow get, list: if isSignedIn() && resource.data.pelaporUid == request.auth.uid;
+      allow get, list: if (isSignedIn() && resource.data.pelaporUid == request.auth.uid) || isSupervisorOrManager();
       allow create: if isSignedIn()
         && isValidId(ticketId)
         && incoming().pelaporUid == request.auth.uid
         && incoming().resolved == false
         && isValidIncidentTicket(incoming());
-      allow update: if isOwner(existing().pelaporUid)
-        && incoming().pelaporUid == existing().pelaporUid
+      allow update: if incoming().pelaporUid == existing().pelaporUid
         && incoming().createdAt == existing().createdAt
-        && incoming().diff(existing()).affectedKeys().hasOnly(['description', 'resolved', 'updatedAt'])
-        && isValidIncidentTicket(incoming());
+        && isValidIncidentTicket(incoming())
+        && (
+          (
+            isOwner(existing().pelaporUid)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['description', 'resolved', 'updatedAt'])
+          )
+          || (
+            isSupervisorOrManager()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['resolved', 'updatedAt'])
+            && incoming().resolved == true
+          )
+        );
+      allow delete: if false;
+    }
+
+    match /app_config/{configId} {
+      allow get: if isSignedIn() && configId == 'office_geofence';
+      allow list: if isSupervisorOrManager();
+      allow create, update: if isManager()
+        && configId == 'office_geofence'
+        && isValidOfficeGeofenceConfig(incoming());
       allow delete: if false;
     }
   }

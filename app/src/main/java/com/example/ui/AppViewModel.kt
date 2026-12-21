@@ -91,6 +91,27 @@ class SipantauSessionViewModel(
     private val _liveGpsReading = MutableStateFlow(LocationHelper.readCachedGpsStatus(appContext))
     val liveGpsReading: StateFlow<LiveGpsReading> = _liveGpsReading.asStateFlow()
 
+    init {
+        viewModelScope.launch {
+            repository.observeOfficeGeofenceConfig()
+                .catch { error ->
+                    if (error is CancellationException) throw error
+                    Log.w(TAG, "Error observing office geofence config", error)
+                }
+                .collect { cfg ->
+                    if (cfg != null) {
+                        OfficeConfig.updateFromRemote(
+                            latitude = cfg.latitude,
+                            longitude = cfg.longitude,
+                            radiusMeters = cfg.geofenceRadiusMeters,
+                            siteName = cfg.siteName
+                        )
+                        _liveGpsReading.value = LocationHelper.readCachedGpsStatus(appContext)
+                    }
+                }
+        }
+    }
+
     private val _drafts = MutableStateFlow<Map<String, TaskDraftState>>(emptyMap())
 
     private fun <T> Flow<T>.catchFirestore(
@@ -377,7 +398,7 @@ class SipantauSessionViewModel(
         val profile = currentProfileOrNull() ?: return
         val gps = _liveGpsReading.value
         if (!gps.isPermissionGranted || !gps.hasFix || gps.isMockDetected || !gps.isInsideGeofence) {
-            _feedbackMessage.value = "Check-in ditolak: lokasi GPS belum valid, palsu, atau di luar radius 50 m."
+            _feedbackMessage.value = "Check-in ditolak: lokasi GPS belum valid, palsu, atau di luar radius ${OfficeConfig.activeRadiusMeters.toInt()} m."
             return
         }
         viewModelScope.launch {

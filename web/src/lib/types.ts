@@ -153,6 +153,17 @@ export interface IncidentTicketDoc {
   updatedAt: Timestamp;
 }
 
+/** /app_config/office_geofence */
+export interface OfficeGeofenceConfigDoc {
+  siteId: string;
+  siteName: string;
+  latitude: number;
+  longitude: number;
+  geofenceRadiusMeters: number;
+  updatedBy: string;
+  updatedAt: Timestamp;
+}
+
 /** Dokumen + id Firestore. */
 export type WithId<T> = T & { id: string };
 
@@ -164,4 +175,5 @@ export const COLLECTIONS = {
   executionLogs: "execution_logs",
   guestLogs: "guest_logs",
   incidentTickets: "incident_tickets",
+  appConfig: "app_config",
 } as const;

@@ -51,6 +51,20 @@ class SipantauFirestoreRepository(
     // Real-time snapshot observers (using ServerTimestampBehavior.ESTIMATE)
     // -------------------------------------------------------------------------
 
+    fun observeOfficeGeofenceConfig(): Flow<OfficeGeofenceConfigDoc?> =
+        db.collection("app_config").document("office_geofence")
+            .snapshots()
+            .map { snapshot ->
+                if (snapshot.exists()) {
+                    snapshot.toObject(
+                        OfficeGeofenceConfigDoc::class.java,
+                        DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                    )
+                } else {
+                    null
+                }
+            }
+
     fun observeUserProfile(userId: String): Flow<UserProfileDoc?> =
         db.collection("users").document(userId)
             .snapshots()

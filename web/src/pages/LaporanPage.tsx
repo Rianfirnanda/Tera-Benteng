@@ -4,6 +4,12 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
+  Cell,
+  Legend,
+  Line,
+  LineChart,
+  Pie,
+  PieChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -39,15 +45,34 @@ function monthBounds(ym: string): { start: string; end: string } {
   };
 }
 
+function getLast6Months(): string[] {
+  const now = new Date();
+  const res: string[] = [];
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    res.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`);
+  }
+  return res;
+}
+
 function escapeCsv(val: string | number): string {
   const s = String(val);
   if (/[",\n\r]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
   return s;
 }
 
+const WEIGHT_SLICES = [
+  { name: "Kehadiran", value: 25, color: "#1E4B8F" },
+  { name: "Kepatuhan SOP", value: 35, color: "#2E7D5B" },
+  { name: "Kualitas Foto", value: 25, color: "#B7791F" },
+  { name: "Kecepatan Respons", value: 15, color: "#2B7A8C" },
+];
+
 export default function LaporanPage() {
   const currentMonth = toDateKey().slice(0, 7);
   const initialBounds = monthBounds(currentMonth);
+  const last6Months = useMemo(() => getLast6Months(), []);
+  const sixMonthStart = `${last6Months[0]}-01`;
 
   const [month, setMonth] = useState(currentMonth);
   const [startDate, setStartDate] = useState(initialBounds.start);
@@ -63,23 +88,13 @@ export default function LaporanPage() {
       ),
     [],
   );
-  const attendance = useCollection<AttendanceLogDoc>(
-    () =>
-      query(
-        collection(db, COLLECTIONS.attendanceLogs),
-        where("dateKey", ">=", startDate),
-        where("dateKey", "<=", endDate),
-      ),
-    [startDate, endDate],
+  const attendance6m = useCollection<AttendanceLogDoc>(
+    () => query(collection(db, COLLECTIONS.attendanceLogs), where("dateKey", ">=", sixMonthStart)),
+    [sixMonthStart],
   );
-  const executions = useCollection<ExecutionLogDoc>(
-    () =>
-      query(
-        collection(db, COLLECTIONS.executionLogs),
-        where("dateKey", ">=", startDate),
-        where("dateKey", "<=", endDate),
-      ),
-    [startDate, endDate],
+  const executions6m = useCollection<ExecutionLogDoc>(
+    () => query(collection(db, COLLECTIONS.executionLogs), where("dateKey", ">=", sixMonthStart)),
+    [sixMonthStart],
   );
   const incidents = useCollection<IncidentTicketDoc>(
     () => query(collection(db, COLLECTIONS.incidentTickets)),
@@ -100,12 +115,24 @@ export default function LaporanPage() {
     [officers.data, divFilter],
   );
   const filteredAttendance = useMemo(
-    () => attendance.data.filter((a) => (divFilter === "ALL" ? true : a.division === divFilter)),
-    [attendance.data, divFilter],
+    () =>
+      attendance6m.data.filter(
+        (a) =>
+          a.dateKey >= startDate &&
+          a.dateKey <= endDate &&
+          (divFilter === "ALL" ? true : a.division === divFilter),
+      ),
+    [attendance6m.data, startDate, endDate, divFilter],
   );
   const filteredExecutions = useMemo(
-    () => executions.data.filter((e) => (divFilter === "ALL" ? true : e.division === divFilter)),
-    [executions.data, divFilter],
+    () =>
+      executions6m.data.filter(
+        (e) =>
+          e.dateKey >= startDate &&
+          e.dateKey <= endDate &&
+          (divFilter === "ALL" ? true : e.division === divFilter),
+      ),
+    [executions6m.data, startDate, endDate, divFilter],
   );
   const filteredIncidents = useMemo(
     () =>
@@ -142,15 +169,74 @@ export default function LaporanPage() {
     [filteredOfficers, filteredAttendance, filteredExecutions, summary.incidentScore, elapsedDays],
   );
 
+  const pendingCount = useMemo(
+    () => filteredExecutions.filter((e) => e.verificationStatus === "PENDING").length,
+    [filteredExecutions],
+  );
+  const rejectedCount = useMemo(
+    () => filteredExecutions.filter((e) => e.verificationStatus === "REJECTED").length,
+    [filteredExecutions],
+  );
+
   const breakdownChart = useMemo(
     () => [
-      { komponen: "Kehadiran (25%)", skor: summary.attendanceScore },
-      { komponen: "Tugas (35%)", skor: summary.taskScore },
-      { komponen: "Kualitas Foto (25%)", skor: summary.photoScore },
-      { komponen: "Respons Tiket (15%)", skor: summary.incidentScore },
+      { komponen: "Kehadiran (25%)", skor: summary.attendanceScore, color: "#1E4B8F" },
+      { komponen: "Kepatuhan (35%)", skor: summary.taskScore, color: "#2E7D5B" },
+      { komponen: "Kualitas (25%)", skor: summary.photoScore, color: "#B7791F" },
+      { komponen: "Respons (15%)", skor: summary.incidentScore, color: "#2B7A8C" },
     ],
     [summary],
   );
+
+  // Tren Kinerja 6 Bulan Terakhir (Hal. 6)
+  const trend6m = useMemo(() => {
+    return last6Months.map((ym) => {
+      const b = monthBounds(ym);
+      const days = Math.max(1, countElapsedDays(b.start, b.end));
+      const att = attendance6m.data.filter(
+        (a) =>
+          a.dateKey >= b.start &&
+          a.dateKey <= b.end &&
+          (divFilter === "ALL" ? true : a.division === divFilter),
+      );
+      const exec = executions6m.data.filter(
+        (e) =>
+          e.dateKey >= b.start &&
+          e.dateKey <= b.end &&
+          (divFilter === "ALL" ? true : e.division === divFilter),
+      );
+      const inc = incidents.data.filter((t) => {
+        const key = t.createdAt?.toDate ? toDateKey(t.createdAt.toDate()) : "";
+        return key >= b.start && key <= b.end;
+      });
+      const kpi = computeKpiSummary({
+        officers: filteredOfficers,
+        attendance: att,
+        executions: exec,
+        incidents: inc,
+        elapsedDays: days,
+      });
+      return {
+        bulan: ym,
+        Kehadiran: kpi.attendanceScore,
+        Kepatuhan: kpi.taskScore,
+        Kualitas: kpi.photoScore,
+        Total: kpi.totalScore,
+      };
+    });
+  }, [last6Months, attendance6m.data, executions6m.data, incidents.data, filteredOfficers, divFilter]);
+
+  // Rekap Tugas per Kategori (Cleaning vs Security)
+  const categoryRecap = useMemo(() => {
+    const build = (div: Division, label: string) => {
+      const list = filteredExecutions.filter((e) => e.division === div);
+      const done = list.reduce((s, e) => s + e.checklistDone, 0);
+      const total = list.reduce((s, e) => s + e.checklistTotal, 0);
+      const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+      return { div, label, reports: list.length, done, total, pct };
+    };
+    return [build("CLEANING", "Cleaning Service"), build("SECURITY", "Security / Patroli")];
+  }, [filteredExecutions]);
 
   function handleExportCsv() {
     const headers = [
@@ -200,30 +286,47 @@ export default function LaporanPage() {
     URL.revokeObjectURL(url);
   }
 
-  const errors = [officers, attendance, executions, incidents].map((x) => x.error).filter(Boolean);
+  const errors = [officers, attendance6m, executions6m, incidents].map((x) => x.error).filter(Boolean);
   const kpiTone =
     summary.totalScore >= 85 ? "success" : summary.totalScore >= 70 ? "warning" : "danger";
+  const kpiPredicate =
+    summary.totalScore >= 90
+      ? "Sangat Baik"
+      : summary.totalScore >= 80
+        ? "Baik"
+        : summary.totalScore >= 70
+          ? "Cukup"
+          : "Perlu Evaluasi";
 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h1>Laporan KPI &amp; SLA</h1>
+          <h1>Dashboard Kinerja, KPI &amp; SLA</h1>
           <p className="text-sm text-muted">
-            Bobot penilaian: Kehadiran {KPI_WEIGHTS.attendance * 100}% · Tugas{" "}
-            {KPI_WEIGHTS.tasks * 100}% · Kualitas foto {KPI_WEIGHTS.photoQuality * 100}% · Respons
-            tiket {KPI_WEIGHTS.incidentResponse * 100}%.
+            Bobot: Kehadiran {KPI_WEIGHTS.attendance * 100}% · Kepatuhan {KPI_WEIGHTS.tasks * 100}% ·
+            Kualitas Foto {KPI_WEIGHTS.photoQuality * 100}% · Respons {KPI_WEIGHTS.incidentResponse * 100}%.
           </p>
         </div>
-        <button
-          type="button"
-          disabled={rows.length === 0}
-          onClick={handleExportCsv}
-          className="btn-primary btn-sm !min-h-[40px]"
-        >
-          <Icon name="download" size={16} />
-          Export CSV
-        </button>
+        <div className="no-print flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="btn-secondary btn-sm !min-h-[40px]"
+          >
+            <Icon name="print" size={16} />
+            Cetak / PDF
+          </button>
+          <button
+            type="button"
+            disabled={rows.length === 0}
+            onClick={handleExportCsv}
+            className="btn-primary btn-sm !min-h-[40px]"
+          >
+            <Icon name="download" size={16} />
+            Export Excel / CSV
+          </button>
+        </div>
       </div>
 
       {errors.length > 0 && (
@@ -234,10 +337,10 @@ export default function LaporanPage() {
       )}
 
       {/* Filter periode & divisi */}
-      <div className="card grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="no-print card grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <div>
           <label htmlFor="lap-month" className="label">
-            Pilih Bulan (cepat)
+            Periode Bulan
           </label>
           <input
             id="lap-month"
@@ -288,65 +391,167 @@ export default function LaporanPage() {
         </div>
       </div>
 
-      {/* Ringkasan KPI */}
+      {/* Baris 5 Kartu Metrik Atas (Hal. 6) */}
       <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 lg:grid-cols-5">
         <StatCard
-          label="Skor Total KPI"
-          icon="chart"
-          value={`${summary.totalScore}%`}
-          tone={kpiTone}
-          progress={summary.totalScore}
-          hint={`${elapsedDays} hari berjalan · ${filteredOfficers.length} petugas`}
-        />
-        <StatCard
-          label="Kehadiran (25%)"
+          label="Total Petugas Aktif"
           icon="people"
-          value={`${summary.attendanceScore}%`}
-          progress={summary.attendanceScore}
-          hint={`${summary.validAttendanceDays}/${summary.expectedAttendanceDays} hari-orang valid`}
+          value={filteredOfficers.length}
+          hint={`${elapsedDays} hari berjalan`}
         />
         <StatCard
-          label="Tugas (35%)"
+          label="Kehadiran Valid"
           icon="check"
-          value={`${summary.taskScore}%`}
-          progress={summary.taskScore}
-          hint={`${summary.checklistDone}/${summary.checklistTotal} item checklist`}
+          value={`${summary.attendanceScore}%`}
+          tone="success"
+          hint={`${summary.validAttendanceDays}/${summary.expectedAttendanceDays} hari-orang`}
         />
         <StatCard
-          label="Kualitas Foto (25%)"
-          icon="photo"
-          value={`${summary.photoScore}%`}
-          progress={summary.photoScore}
-          hint={`${summary.approvedPhotos}/${summary.auditedPhotos} foto disetujui`}
+          label="Tugas Selesai"
+          icon="check"
+          value={summary.checklistDone}
+          hint={`Dari ${summary.checklistTotal} item (${summary.taskScore}%)`}
         />
         <StatCard
-          label="Respons Tiket (15%)"
-          icon="siren"
-          value={`${summary.incidentScore}%`}
-          progress={summary.incidentScore}
-          hint={
-            summary.totalIncidents === 0
-              ? "Tidak ada insiden"
-              : `${summary.resolvedIncidents}/${summary.totalIncidents} tiket selesai`
-          }
+          label="Menunggu Audit"
+          icon="schedule"
+          value={pendingCount}
+          tone={pendingCount > 0 ? "warning" : "default"}
+          hint="Laporan belum diverifikasi"
+        />
+        <StatCard
+          label="Perlu Perbaikan"
+          icon="error"
+          value={rejectedCount}
+          tone={rejectedCount > 0 ? "danger" : "success"}
+          hint={`${summary.approvedPhotos} foto disetujui`}
         />
       </div>
 
-      {/* Grafik komponen KPI */}
-      <section className="card">
-        <SectionHeader title="Perbandingan Komponen KPI (%)" />
-        <div className="h-64">
-          <ResponsiveContainer>
-            <BarChart data={breakdownChart}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#DDE3EC" vertical={false} />
-              <XAxis dataKey="komponen" tick={{ fill: "#55627A", fontSize: 12 }} stroke="#DDE3EC" />
-              <YAxis domain={[0, 100]} tick={{ fill: "#55627A", fontSize: 12 }} stroke="#DDE3EC" />
-              <Tooltip cursor={{ fill: "#EEF2F7" }} contentStyle={{ borderRadius: 8, borderColor: "#DDE3EC" }} />
-              <Bar dataKey="skor" name="Skor (%)" fill="#1E4B8F" radius={[4, 4, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      </section>
+      {/* Baris Visualisasi 3 Kolom: Bobot KPI | Capaian Bar | Skor Kinerja Total (Hal. 6) */}
+      <div className="grid gap-4 lg:grid-cols-12">
+        <section className="card lg:col-span-4">
+          <SectionHeader title="Komposisi Bobot KPI" />
+          <div className="flex items-center gap-3">
+            <div className="relative h-40 w-40 shrink-0">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie data={WEIGHT_SLICES} dataKey="value" innerRadius={42} outerRadius={64} stroke="none">
+                    {WEIGHT_SLICES.map((s) => (
+                      <Cell key={s.name} fill={s.color} />
+                    ))}
+                  </Pie>
+                  <Tooltip />
+                </PieChart>
+              </ResponsiveContainer>
+              <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+                <span className="text-base font-bold text-ink">100%</span>
+                <span className="text-[10px] text-muted">Total</span>
+              </div>
+            </div>
+            <div className="flex-1 space-y-2 text-xs">
+              {WEIGHT_SLICES.map((s) => (
+                <div key={s.name} className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-1.5 text-muted">
+                    <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: s.color }} />
+                    {s.name}
+                  </span>
+                  <span className="font-semibold text-ink tabular-nums">{s.value}%</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className="card lg:col-span-5">
+          <SectionHeader title="Capaian KPI Periode Ini (%)" />
+          <div className="h-44 w-full min-w-0">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={breakdownChart} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#DDE3EC" vertical={false} />
+                <XAxis dataKey="komponen" tick={{ fill: "#55627A", fontSize: 11 }} stroke="#DDE3EC" />
+                <YAxis domain={[0, 100]} tick={{ fill: "#55627A", fontSize: 11 }} stroke="#DDE3EC" />
+                <Tooltip cursor={{ fill: "#EEF2F7" }} contentStyle={{ borderRadius: 8, borderColor: "#DDE3EC" }} />
+                <Bar dataKey="skor" name="Skor (%)" radius={[4, 4, 0, 0]}>
+                  {breakdownChart.map((b) => (
+                    <Cell key={b.komponen} fill={b.color} />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </section>
+
+        <section className="card flex flex-col items-center justify-center bg-bps text-center text-white lg:col-span-3">
+          <div className="text-xs font-semibold uppercase tracking-wide text-white/80">
+            Skor Kinerja (KPI)
+          </div>
+          <div className="mt-2 text-5xl font-bold tracking-display tabular-nums">
+            {summary.totalScore}%
+          </div>
+          <div className="mt-3">
+            <span
+              className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-bold ${
+                kpiTone === "success"
+                  ? "bg-success text-white"
+                  : kpiTone === "warning"
+                    ? "bg-warning text-white"
+                    : "bg-danger text-white"
+              }`}
+            >
+              {kpiPredicate}
+            </span>
+          </div>
+          <div className="mt-3 text-[11px] text-white/75 tabular-nums">
+            {startDate} s/d {endDate}
+          </div>
+        </section>
+      </div>
+
+      {/* Tren 6 Bulan & Rekap Kategori (Hal. 6) */}
+      <div className="grid gap-4 lg:grid-cols-12">
+        <section className="card lg:col-span-7">
+          <SectionHeader title="Tren Kinerja 6 Bulan Terakhir" />
+          <div className="h-60 w-full min-w-0">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={trend6m} margin={{ top: 8, right: 12, left: -12, bottom: 4 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#DDE3EC" vertical={false} />
+                <XAxis dataKey="bulan" tick={{ fill: "#55627A", fontSize: 11 }} stroke="#DDE3EC" />
+                <YAxis domain={[0, 100]} tick={{ fill: "#55627A", fontSize: 11 }} stroke="#DDE3EC" />
+                <Tooltip contentStyle={{ borderRadius: 8, borderColor: "#DDE3EC" }} />
+                <Legend wrapperStyle={{ fontSize: 11 }} />
+                <Line type="monotone" dataKey="Total" stroke="#0D3B7A" strokeWidth={2.5} dot={{ r: 3 }} />
+                <Line type="monotone" dataKey="Kehadiran" stroke="#1E4B8F" strokeWidth={1.5} dot={{ r: 2.5 }} />
+                <Line type="monotone" dataKey="Kepatuhan" stroke="#2E7D5B" strokeWidth={1.5} dot={{ r: 2.5 }} />
+                <Line type="monotone" dataKey="Kualitas" stroke="#B7791F" strokeWidth={1.5} dot={{ r: 2.5 }} />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+        </section>
+
+        <section className="card lg:col-span-5">
+          <SectionHeader title="Rekap Tugas per Kategori" />
+          <div className="space-y-4">
+            {categoryRecap.map((c) => (
+              <div key={c.div} className="rounded-md border border-outline bg-canvas p-3">
+                <div className="flex items-center justify-between gap-2">
+                  <DivisionChip division={c.div} />
+                  <span className="text-sm font-bold text-ink tabular-nums">{c.pct}%</span>
+                </div>
+                <div className="mt-2">
+                  <FlatProgressBar value={c.pct} tone={c.div === "CLEANING" ? "primary" : "success"} />
+                </div>
+                <div className="mt-1.5 flex justify-between text-xs text-muted tabular-nums">
+                  <span>{c.reports} laporan</span>
+                  <span>
+                    {c.done}/{c.total} checklist selesai
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      </div>
 
       {/* Tabel rekap per petugas */}
       <section className="card overflow-x-auto !p-0">

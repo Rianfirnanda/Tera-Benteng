@@ -170,7 +170,7 @@ fun SmartCheckInScreen(
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Text(
-                        text = "Validasi GPS asli Haversine ≤ 50 m & Anti Fake GPS",
+                        text = "Validasi GPS asli Haversine ≤ ${OfficeConfig.activeRadiusMeters.toInt()} m & Anti Fake GPS",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -219,8 +219,8 @@ fun SmartCheckInScreen(
                                 !gpsReading.isPermissionGranted -> "Berikan izin lokasi agar jarak dari kantor BPS dapat divalidasi."
                                 !gpsReading.hasFix -> "Pastikan layanan lokasi perangkat aktif lalu tekan perbarui."
                                 gpsReading.isMockDetected -> "Matikan aplikasi lokasi palsu / Mock Location. Check-in dinonaktifkan."
-                                !gpsReading.isInsideGeofence -> "Dekati kantor BPS (maksimal ${OfficeConfig.MAX_GEOFENCE_RADIUS_METERS.toInt()} m). Check-in dinonaktifkan."
-                                else -> "Anti Fake GPS aman • Jarak Haversine ${gpsReading.distanceMeters} m ≤ 50 m."
+                                !gpsReading.isInsideGeofence -> "Dekati kantor BPS (maksimal ${OfficeConfig.activeRadiusMeters.toInt()} m). Check-in dinonaktifkan."
+                                else -> "Anti Fake GPS aman • Jarak Haversine ${gpsReading.distanceMeters} m ≤ ${OfficeConfig.activeRadiusMeters.toInt()} m."
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = if (isInvalid) statusColors.dangerText else statusColors.successText
@@ -261,7 +261,7 @@ fun SmartCheckInScreen(
 
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Titik pusat kantor: ${OfficeConfig.formatCoordinates(OfficeConfig.OFFICE_LAT, OfficeConfig.OFFICE_LNG)}",
+                    text = "Titik pusat kantor: ${OfficeConfig.formatCoordinates(OfficeConfig.activeLat, OfficeConfig.activeLng)}",
                     style = MaterialTheme.typography.labelSmall.tabular(),
                     color = if (isInvalid) statusColors.dangerText.copy(alpha = 0.85f) else statusColors.successText.copy(alpha = 0.85f)
                 )
@@ -384,7 +384,7 @@ fun SmartCheckInScreen(
                         !gpsReading.isPermissionGranted -> "Dinonaktifkan: aktifkan izin lokasi GPS terlebih dahulu."
                         !gpsReading.hasFix -> "Dinonaktifkan: tunggu sinyal GPS perangkat terkunci."
                         gpsReading.isMockDetected -> "Dinonaktifkan: nonaktifkan Fake GPS / Mock Location."
-                        !gpsReading.isInsideGeofence -> "Dinonaktifkan: perangkat berada di luar radius 50 meter."
+                        !gpsReading.isInsideGeofence -> "Dinonaktifkan: perangkat berada di luar radius ${OfficeConfig.activeRadiusMeters.toInt()} meter."
                         selfiePath.isNullOrBlank() -> "Dinonaktifkan: ambil swafoto langsung terlebih dahulu."
                         else -> ""
                     },

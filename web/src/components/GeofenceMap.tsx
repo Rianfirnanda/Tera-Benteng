@@ -3,8 +3,6 @@ import { useStorageUrl } from "../lib/hooks/useStorageUrl";
 import type { AttendanceLogDoc, WithId } from "../lib/types";
 import { OFFICE_CONFIG, formatCoordinates, isValidLatLng } from "../utils/office";
 
-const OFFICE_CENTER: [number, number] = [OFFICE_CONFIG.lat, OFFICE_CONFIG.lng];
-
 function SelfieThumb({ path, userName }: { path?: string; userName: string }) {
   const { url, loading, error, isLocalDevicePath } = useStorageUrl(path);
   if (!path) return null;
@@ -36,28 +34,48 @@ function SelfieThumb({ path, userName }: { path?: string; userName: string }) {
   );
 }
 
-export default function GeofenceMap({ logs }: { logs: WithId<AttendanceLogDoc>[] }) {
+export interface GeofenceOfficeTarget {
+  siteName: string;
+  latitude: number;
+  longitude: number;
+  geofenceRadiusMeters: number;
+}
+
+export default function GeofenceMap({
+  logs,
+  office,
+}: {
+  logs: WithId<AttendanceLogDoc>[];
+  office?: GeofenceOfficeTarget;
+}) {
+  const officeCenter: [number, number] = [
+    office?.latitude ?? OFFICE_CONFIG.lat,
+    office?.longitude ?? OFFICE_CONFIG.lng,
+  ];
+  const officeName = office?.siteName || OFFICE_CONFIG.siteName;
+  const officeRadius = office?.geofenceRadiusMeters ?? OFFICE_CONFIG.geofenceRadiusMeters;
+
   const validLogs = logs.filter((l) => isValidLatLng(l.latitude, l.longitude));
   const center: [number, number] = validLogs.length
     ? [validLogs[0].latitude, validLogs[0].longitude]
-    : OFFICE_CENTER;
+    : officeCenter;
 
   return (
     <MapContainer
       center={center}
       zoom={17}
       className="h-72 w-full rounded-md border border-outline sm:h-80"
-      key={center.join(",")}
+      key={`${center.join(",")}-${officeCenter.join(",")}-${officeRadius}`}
     >
       <TileLayer
         attribution="&copy; OpenStreetMap"
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
 
-      {/* Titik pusat kantor BPS & radius geofence 50 m (sesuai OfficeConfig.kt Android) */}
+      {/* Titik pusat kantor BPS & radius geofence (tersinkron dengan Firestore app_config/office_geofence) */}
       <Circle
-        center={OFFICE_CENTER}
-        radius={OFFICE_CONFIG.geofenceRadiusMeters}
+        center={officeCenter}
+        radius={officeRadius}
         pathOptions={{
           color: "#1E4B8F",
           fillColor: "#1E4B8F",
@@ -67,16 +85,16 @@ export default function GeofenceMap({ logs }: { logs: WithId<AttendanceLogDoc>[]
         }}
       />
       <CircleMarker
-        center={OFFICE_CENTER}
+        center={officeCenter}
         radius={6}
         pathOptions={{ color: "#1E4B8F", fillColor: "#1E4B8F", fillOpacity: 0.9 }}
       >
         <Popup>
           <div className="text-xs">
-            <div className="font-semibold text-ink">{OFFICE_CONFIG.siteName}</div>
-            <div className="text-muted">Radius geofence ≤ {OFFICE_CONFIG.geofenceRadiusMeters} m</div>
+            <div className="font-semibold text-ink">{officeName}</div>
+            <div className="text-muted">Radius geofence ≤ {officeRadius} m</div>
             <div className="mt-0.5 font-mono text-[11px] text-muted">
-              {formatCoordinates(OFFICE_CONFIG.lat, OFFICE_CONFIG.lng)}
+              {formatCoordinates(officeCenter[0], officeCenter[1])}
             </div>
           </div>
         </Popup>

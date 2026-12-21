@@ -23,6 +23,7 @@ import androidx.compose.material.icons.automirrored.rounded.Assignment
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.LocationOn
@@ -37,6 +38,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
@@ -45,12 +47,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.AttendanceState
 import com.example.data.CheckpointTask
+import com.example.data.OfficeConfig
 import com.example.data.TaskStatus
 import com.example.data.UserProfile
-import com.example.ui.components.BrandMark
+import com.example.ui.components.BpsInstitutionalHeader
+import com.example.ui.components.CardSectionBanner
 import com.example.ui.components.FlatCard
 import com.example.ui.components.FlatProgressBar
-import com.example.ui.components.SectionHeader
+import com.example.ui.components.MetricCell
 import com.example.ui.components.StatusChip
 import com.example.ui.components.StatusTone
 import com.example.ui.components.TaskStatusChip
@@ -71,11 +75,10 @@ fun CleaningHomeScreen(
 ) {
     val statusColors = SipantauThemeTokens.status
     val doneCount = tasks.count { it.status == TaskStatus.DONE }
+    val inProgressCount = tasks.count { it.status == TaskStatus.IN_PROGRESS }
+    val pendingCount = tasks.count { it.status == TaskStatus.PENDING || it.status == TaskStatus.REJECTED }
     val totalCount = tasks.size
     val progress = if (totalCount > 0) doneCount.toFloat() / totalCount else 0f
-    val lastCompletedTask = tasks
-        .filter { !it.completedAt.isNullOrBlank() }
-        .maxByOrNull { it.completedAt ?: "" }
 
     val initials = user.name
         .split(" ")
@@ -83,315 +86,339 @@ fun CleaningHomeScreen(
         .take(2)
         .joinToString("") { it.first().uppercase() }
 
-    LazyColumn(
+    Column(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .background(MaterialTheme.colorScheme.background)
     ) {
-        // 1. Header "BPS Kabupaten Bengkulu Tengah" + judul "Beranda"
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                BrandMark(sizeDp = 36)
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "BPS Kabupaten Bengkulu Tengah",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = "Beranda",
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                }
-            }
-        }
+        // 1. Header Biru Institusional BPS (Hal. 1)
+        BpsInstitutionalHeader(badgeCount = pendingCount)
 
-        // 2. Kartu status Check-in GPS berada di paling atas (ketuk untuk Smart Shift Check-in)
-        item {
-            val isOk = attendance.isCheckedIn && attendance.isInsideGeofence && attendance.isMockLocationClean
-            val statusBg = when {
-                isOk -> statusColors.successContainer
-                !attendance.isMockLocationClean || !attendance.isInsideGeofence -> MaterialTheme.colorScheme.errorContainer
-                else -> statusColors.warningContainer
-            }
-            val statusBorder = when {
-                isOk -> statusColors.success.copy(alpha = 0.45f)
-                !attendance.isMockLocationClean || !attendance.isInsideGeofence -> MaterialTheme.colorScheme.error.copy(alpha = 0.5f)
-                else -> statusColors.warning.copy(alpha = 0.45f)
-            }
-            val statusFg = when {
-                isOk -> statusColors.successText
-                !attendance.isMockLocationClean || !attendance.isInsideGeofence -> statusColors.dangerText
-                else -> statusColors.warningText
-            }
-            val statusIcon = when {
-                isOk -> Icons.Rounded.CheckCircle
-                !attendance.isMockLocationClean || !attendance.isInsideGeofence -> Icons.Rounded.ErrorOutline
-                else -> Icons.Rounded.LocationOn
-            }
-
-            FlatCard(
-                onClick = onOpenSmartCheckIn,
-                containerColor = statusBg,
-                borderColor = statusBorder,
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                modifier = Modifier.testTag("cs_attendance_card")
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Icon(
-                        imageVector = statusIcon,
-                        contentDescription = null,
-                        tint = statusFg,
-                        modifier = Modifier.size(22.dp)
-                    )
-                    Column(modifier = Modifier.weight(1f)) {
-                        val headline = if (attendance.isCheckedIn && attendance.checkInTime != null) {
-                            "Check-in berhasil • ${attendance.checkInTime} • dalam area kantor (${attendance.gpsDistanceMeters} m)"
-                        } else {
-                            "Belum check-in • Ketuk untuk verifikasi GPS & swafoto"
-                        }
-                        Text(
-                            text = headline,
-                            style = MaterialTheme.typography.labelLarge.tabular(),
-                            color = statusFg
-                        )
-                        Text(
-                            text = if (attendance.isCheckedIn) {
-                                "Anti Fake GPS aktif • Ketuk untuk detail atau check-out"
-                            } else {
-                                "Radius maksimal 50 m • Kamera langsung (tanpa galeri)"
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = statusFg.copy(alpha = 0.85f)
-                        )
-                    }
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                        contentDescription = "Buka Smart Shift Check-in",
-                        tint = statusFg,
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-            }
-        }
-
-        // 3. Kartu profil ringkas (inisial, nama, jabatan, badge shift & jam kerja)
-        item {
-            FlatCard(contentPadding = PaddingValues(12.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(44.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.primaryContainer),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = initials,
-                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                            color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = user.name,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = "${user.roleLabel} • ${user.nip}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1
-                        )
-                    }
-                    Column(horizontalAlignment = Alignment.End) {
-                        StatusChip(
-                            label = user.shiftCode,
-                            icon = Icons.Rounded.Schedule,
-                            tone = StatusTone.PRIMARY
-                        )
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = user.shiftTimeRange,
-                            style = MaterialTheme.typography.labelSmall.tabular(),
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
-        }
-
-        // 4. Baris 4 aksi cepat: "Scan QR" solid primary, "Tugas", "Foto", "Riwayat" outline
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                QuickActionButton(
-                    label = "Scan QR",
-                    icon = Icons.Rounded.QrCodeScanner,
-                    isPrimarySolid = true,
-                    onClick = onNavigateToScanQr,
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("cs_quick_scan_qr")
-                )
-                QuickActionButton(
-                    label = "Tugas",
-                    icon = Icons.AutoMirrored.Rounded.Assignment,
-                    isPrimarySolid = false,
-                    onClick = onNavigateToTasks,
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("cs_quick_tasks")
-                )
-                QuickActionButton(
-                    label = "Foto",
-                    icon = Icons.Rounded.CameraAlt,
-                    isPrimarySolid = false,
-                    onClick = {
-                        val target = tasks.firstOrNull { it.status == TaskStatus.REJECTED }
-                            ?: tasks.firstOrNull { it.status != TaskStatus.DONE }
-                            ?: tasks.firstOrNull()
-                        if (target != null) onOpenTaskChecklist(target)
-                    },
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("cs_quick_photo")
-                )
-                QuickActionButton(
-                    label = "Riwayat",
-                    icon = Icons.Rounded.History,
-                    isPrimarySolid = false,
-                    onClick = onNavigateToHistory,
-                    modifier = Modifier
-                        .weight(1f)
-                        .testTag("cs_quick_history")
-                )
-            }
-        }
-
-        // 5. Kartu "Progres hari ini" + aktivitas terakhir
-        item {
-            FlatCard(contentPadding = PaddingValues(12.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = "Progres hari ini",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = "$doneCount dari $totalCount selesai",
-                        style = MaterialTheme.typography.labelLarge.tabular(),
-                        color = statusColors.successText
-                    )
-                }
-                Spacer(modifier = Modifier.height(8.dp))
-                FlatProgressBar(
-                    progress = progress,
-                    indicatorColor = statusColors.success
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = if (lastCompletedTask != null) {
-                        "Aktivitas terakhir: ${lastCompletedTask.title} • ${lastCompletedTask.completedAt}"
-                    } else {
-                        "Belum ada aktivitas selesai hari ini."
-                    },
-                    style = MaterialTheme.typography.bodySmall.tabular(),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-
-        // 6. Daftar "Tugas hari ini" langsung terlihat tanpa scroll jauh
-        item {
-            SectionHeader(
-                title = "Tugas hari ini",
-                actionLabel = "Lihat semua",
-                onActionClick = onNavigateToTasks
-            )
-        }
-
-        item {
-            FlatCard(contentPadding = PaddingValues(0.dp)) {
-                tasks.forEachIndexed { index, task ->
-                    val statusIcon = when (task.status) {
-                        TaskStatus.DONE -> Icons.Rounded.CheckCircle
-                        TaskStatus.IN_PROGRESS -> Icons.Rounded.Schedule
-                        TaskStatus.REJECTED -> Icons.Rounded.ErrorOutline
-                        TaskStatus.PENDING -> Icons.Rounded.Schedule
-                    }
-                    val iconTint = when (task.status) {
-                        TaskStatus.DONE -> statusColors.success
-                        TaskStatus.IN_PROGRESS -> MaterialTheme.colorScheme.primary
-                        TaskStatus.REJECTED -> MaterialTheme.colorScheme.error
-                        TaskStatus.PENDING -> MaterialTheme.colorScheme.onSurfaceVariant
-                    }
-
+        LazyColumn(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            // 2. Kartu Profil Petugas + Badge Shift (Hal. 1)
+            item {
+                FlatCard(contentPadding = PaddingValues(12.dp)) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onOpenTaskChecklist(task) }
-                            .heightIn(min = 56.dp)
-                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Icon(
-                            imageVector = statusIcon,
-                            contentDescription = task.status.label,
-                            tint = iconTint,
-                            modifier = Modifier.size(20.dp)
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(48.dp)
+                                .clip(CircleShape)
+                                .background(MaterialTheme.colorScheme.primaryContainer),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = initials,
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = task.title,
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                text = user.name,
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                 color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = "${task.scheduleWindow} • ${task.qrCode} • ${task.frequency.label}",
-                                style = MaterialTheme.typography.bodySmall.tabular(),
+                                text = user.roleLabel,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1
+                            )
+                            Text(
+                                text = "NIP: ${user.nip}",
+                                style = MaterialTheme.typography.labelSmall.tabular(),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1
                             )
                         }
-                        TaskStatusChip(status = task.status)
+                        Column(horizontalAlignment = Alignment.End) {
+                            StatusChip(
+                                label = "Shift ${user.shiftCode}",
+                                icon = Icons.Rounded.Schedule,
+                                tone = StatusTone.PRIMARY
+                            )
+                            Spacer(modifier = Modifier.height(3.dp))
+                            Text(
+                                text = user.shiftTimeRange,
+                                style = MaterialTheme.typography.labelSmall.tabular(),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                     }
-                    if (index < tasks.lastIndex) {
-                        HorizontalDivider(
-                            thickness = 1.dp,
-                            color = MaterialTheme.colorScheme.outline
+                }
+            }
+
+            // 3. Banner Hijau Absensi Hari Ini / Check-in Berhasil (Hal. 1)
+            item {
+                val isOk = attendance.isCheckedIn && attendance.isInsideGeofence && attendance.isMockLocationClean
+                val bannerBg = when {
+                    isOk -> statusColors.success
+                    !attendance.isMockLocationClean || !attendance.isInsideGeofence -> MaterialTheme.colorScheme.error
+                    else -> statusColors.warning
+                }
+
+                FlatCard(
+                    onClick = onOpenSmartCheckIn,
+                    containerColor = bannerBg,
+                    borderColor = bannerBg,
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+                    modifier = Modifier.testTag("cs_attendance_card")
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.2f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = if (isOk) Icons.Rounded.CheckCircle else Icons.Rounded.LocationOn,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Absensi Hari Ini",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.White.copy(alpha = 0.9f)
+                            )
+                            Text(
+                                text = if (attendance.isCheckedIn) "Check-in Berhasil" else "Belum Check-in",
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                color = Color.White
+                            )
+                            Text(
+                                text = if (attendance.isCheckedIn && attendance.checkInTime != null) {
+                                    "${attendance.dateLabel} • ${attendance.checkInTime}"
+                                } else {
+                                    "Ketuk untuk verifikasi GPS ≤ ${OfficeConfig.activeRadiusMeters.toInt()} m"
+                                },
+                                style = MaterialTheme.typography.labelSmall.tabular(),
+                                color = Color.White.copy(alpha = 0.9f)
+                            )
+                        }
+                        Column(horizontalAlignment = Alignment.End) {
+                            Icon(
+                                imageVector = Icons.Rounded.LocationOn,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Text(
+                                text = if (attendance.isCheckedIn) "Dalam Area Kantor" else "Smart Check-in",
+                                style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                                color = Color.White,
+                                textAlign = TextAlign.End
+                            )
+                            if (attendance.isCheckedIn) {
+                                Text(
+                                    text = "(± ${attendance.gpsDistanceMeters} m)",
+                                    style = MaterialTheme.typography.labelSmall.tabular(),
+                                    color = Color.White.copy(alpha = 0.9f)
+                                )
+                            }
+                        }
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                            contentDescription = "Buka Smart Shift Check-in",
+                            tint = Color.White,
+                            modifier = Modifier.size(20.dp)
                         )
+                    }
+                }
+            }
+
+            // 4. Grid 4 Tombol Aksi Cepat (Hal. 1)
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    QuickActionButton(
+                        label = "Scan QR\nRuangan",
+                        icon = Icons.Rounded.QrCodeScanner,
+                        isPrimarySolid = true,
+                        onClick = onNavigateToScanQr,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("cs_quick_scan_qr")
+                    )
+                    QuickActionButton(
+                        label = "Daftar\nTugas",
+                        icon = Icons.AutoMirrored.Rounded.Assignment,
+                        isPrimarySolid = false,
+                        onClick = onNavigateToTasks,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("cs_quick_tasks")
+                    )
+                    QuickActionButton(
+                        label = "Foto\nBukti",
+                        icon = Icons.Rounded.CameraAlt,
+                        isPrimarySolid = false,
+                        onClick = {
+                            val target = tasks.firstOrNull { it.status == TaskStatus.REJECTED }
+                                ?: tasks.firstOrNull { it.status != TaskStatus.DONE }
+                                ?: tasks.firstOrNull()
+                            if (target != null) onOpenTaskChecklist(target)
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("cs_quick_photo")
+                    )
+                    QuickActionButton(
+                        label = "Riwayat\nPekerjaan",
+                        icon = Icons.Rounded.History,
+                        isPrimarySolid = false,
+                        onClick = onNavigateToHistory,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("cs_quick_history")
+                    )
+                }
+            }
+
+            // 5. Kartu Progress Pekerjaan Hari Ini + 4 Kotak Angka (Hal. 1)
+            item {
+                FlatCard(contentPadding = PaddingValues(0.dp)) {
+                    CardSectionBanner(
+                        title = "Progress Pekerjaan Hari Ini",
+                        trailing = "$doneCount / $totalCount Selesai",
+                        icon = Icons.Rounded.CleaningServices
+                    )
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        FlatProgressBar(
+                            progress = progress,
+                            indicatorColor = statusColors.success
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            MetricCell(
+                                value = doneCount.toString(),
+                                label = "Selesai",
+                                valueColor = statusColors.successText,
+                                icon = Icons.Rounded.CheckCircle,
+                                modifier = Modifier.weight(1f)
+                            )
+                            MetricCell(
+                                value = inProgressCount.toString(),
+                                label = "Proses",
+                                valueColor = statusColors.warningText,
+                                icon = Icons.Rounded.Schedule,
+                                modifier = Modifier.weight(1f)
+                            )
+                            MetricCell(
+                                value = pendingCount.toString(),
+                                label = "Tertunda",
+                                valueColor = statusColors.dangerText,
+                                icon = Icons.Rounded.ErrorOutline,
+                                modifier = Modifier.weight(1f)
+                            )
+                            MetricCell(
+                                value = totalCount.toString(),
+                                label = "Total",
+                                valueColor = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                }
+            }
+
+            // 6. Kartu Daftar Tugas Hari Ini (Hal. 1)
+            item {
+                FlatCard(contentPadding = PaddingValues(0.dp)) {
+                    CardSectionBanner(
+                        title = "Daftar Tugas Hari Ini",
+                        trailing = "Lihat Semua >",
+                        icon = Icons.AutoMirrored.Rounded.Assignment,
+                        onTrailingClick = onNavigateToTasks
+                    )
+                    if (tasks.isEmpty()) {
+                        Text(
+                            text = "Belum ada daftar tugas untuk hari ini.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(16.dp)
+                        )
+                    } else {
+                        tasks.forEachIndexed { index, task ->
+                            val statusIcon = when (task.status) {
+                                TaskStatus.DONE -> Icons.Rounded.CheckCircle
+                                TaskStatus.IN_PROGRESS -> Icons.Rounded.Schedule
+                                TaskStatus.REJECTED -> Icons.Rounded.ErrorOutline
+                                TaskStatus.PENDING -> Icons.Rounded.Schedule
+                            }
+                            val iconTint = when (task.status) {
+                                TaskStatus.DONE -> statusColors.success
+                                TaskStatus.IN_PROGRESS -> MaterialTheme.colorScheme.primary
+                                TaskStatus.REJECTED -> MaterialTheme.colorScheme.error
+                                TaskStatus.PENDING -> MaterialTheme.colorScheme.onSurfaceVariant
+                            }
+
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onOpenTaskChecklist(task) }
+                                    .heightIn(min = 56.dp)
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    imageVector = statusIcon,
+                                    contentDescription = task.status.label,
+                                    tint = iconTint,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = task.title,
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "${task.scheduleWindow} • ${task.qrCode}",
+                                        style = MaterialTheme.typography.bodySmall.tabular(),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1
+                                    )
+                                }
+                                TaskStatusChip(status = task.status)
+                            }
+                            if (index < tasks.lastIndex) {
+                                HorizontalDivider(
+                                    thickness = 1.dp,
+                                    color = MaterialTheme.colorScheme.outline
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -418,8 +445,8 @@ private fun QuickActionButton(
 
     Surface(
         onClick = onClick,
-        modifier = modifier.heightIn(min = 68.dp),
-        shape = RoundedCornerShape(8.dp),
+        modifier = modifier.heightIn(min = 76.dp),
+        shape = RoundedCornerShape(10.dp),
         color = bgColor,
         border = border,
         tonalElevation = 0.dp,
@@ -438,13 +465,13 @@ private fun QuickActionButton(
                 tint = iconColor,
                 modifier = Modifier.size(22.dp)
             )
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(5.dp))
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                 color = fgColor,
                 textAlign = TextAlign.Center,
-                maxLines = 1
+                maxLines = 2
             )
         }
     }

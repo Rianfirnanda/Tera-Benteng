@@ -15,12 +15,39 @@ import kotlin.math.sqrt
 object OfficeConfig {
     const val OFFICE_NAME = "BPS Kabupaten Bengkulu Tengah"
 
-    // TODO: Sesuaikan titik koordinat gedung kantor Anda di sini
+    // Koordinat & radius bawaan (fallback sebelum tersinkron dari Firestore app_config/office_geofence)
     const val OFFICE_LAT = -3.719684
     const val OFFICE_LNG = 102.317756
 
     // Radius geofence maksimal dalam meter
     const val MAX_GEOFENCE_RADIUS_METERS = 50.0
+
+    @Volatile var activeOfficeName: String = OFFICE_NAME
+        private set
+    @Volatile var activeLat: Double = OFFICE_LAT
+        private set
+    @Volatile var activeLng: Double = OFFICE_LNG
+        private set
+    @Volatile var activeRadiusMeters: Double = MAX_GEOFENCE_RADIUS_METERS
+        private set
+
+    fun updateFromRemote(
+        latitude: Double,
+        longitude: Double,
+        radiusMeters: Double,
+        siteName: String? = null
+    ) {
+        if (latitude in -90.0..90.0 && longitude in -180.0..180.0 && !(latitude == 0.0 && longitude == 0.0)) {
+            activeLat = latitude
+            activeLng = longitude
+        }
+        if (radiusMeters in 10.0..5000.0) {
+            activeRadiusMeters = radiusMeters
+        }
+        if (!siteName.isNullOrBlank()) {
+            activeOfficeName = siteName.trim()
+        }
+    }
 
     /**
      * Menghitung jarak Haversine antara dua koordinat GPS dalam satuan meter.
@@ -28,8 +55,8 @@ object OfficeConfig {
     fun haversineDistanceMeters(
         lat1: Double,
         lng1: Double,
-        lat2: Double = OFFICE_LAT,
-        lng2: Double = OFFICE_LNG
+        lat2: Double = activeLat,
+        lng2: Double = activeLng
     ): Double {
         val earthRadiusMeters = 6_371_000.0
         val dLat = Math.toRadians(lat2 - lat1)

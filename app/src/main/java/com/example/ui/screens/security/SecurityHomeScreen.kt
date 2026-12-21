@@ -26,13 +26,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.ReportProblem
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -59,10 +59,10 @@ import androidx.compose.ui.unit.dp
 import com.example.data.CheckpointTask
 import com.example.data.TaskStatus
 import com.example.data.UserProfile
-import com.example.ui.components.BrandMark
+import com.example.ui.components.BpsInstitutionalHeader
+import com.example.ui.components.CardSectionBanner
 import com.example.ui.components.FlatCard
 import com.example.ui.components.FlatProgressBar
-import com.example.ui.components.SectionHeader
 import com.example.ui.components.StatusChip
 import com.example.ui.components.StatusTone
 import com.example.ui.theme.SipantauThemeTokens
@@ -82,9 +82,10 @@ fun SecurityHomeScreen(
 ) {
     val statusColors = SipantauThemeTokens.status
     val donePatrols = patrols.count { it.status == TaskStatus.DONE }
+    val remainingPatrols = patrols.count { it.status != TaskStatus.DONE }
     val totalPatrols = patrols.size
     val progress = if (totalPatrols > 0) donePatrols.toFloat() / totalPatrols else 0f
-    val nextPoint = patrols.firstOrNull { it.status != TaskStatus.DONE }
+    val progressPct = if (totalPatrols > 0) (donePatrols * 100) / totalPatrols else 0
 
     val initials = user.name
         .split(" ")
@@ -97,6 +98,9 @@ fun SecurityHomeScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
     ) {
+        // 1. Header Biru Institusional BPS (Hal. 2)
+        BpsInstitutionalHeader(badgeCount = remainingPatrols)
+
         LazyColumn(
             modifier = Modifier
                 .weight(1f)
@@ -104,32 +108,7 @@ fun SecurityHomeScreen(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // 1. Header "BPS Kabupaten Bengkulu Tengah" + judul "Beranda"
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    BrandMark(sizeDp = 36)
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "BPS Kabupaten Bengkulu Tengah",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = "Beranda",
-                            style = MaterialTheme.typography.headlineMedium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                }
-            }
-
-            // 2. Kartu profil ringkas dengan badge shift & jam kerja
+            // 2. Kartu Profil Security + Status Aktif + Tombol Cepat QR + Shift Hari Ini (Hal. 2)
             item {
                 FlatCard(contentPadding = PaddingValues(12.dp)) {
                     Row(
@@ -139,86 +118,126 @@ fun SecurityHomeScreen(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(44.dp)
+                                .size(48.dp)
                                 .clip(CircleShape)
                                 .background(MaterialTheme.colorScheme.primaryContainer),
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
                                 text = initials,
-                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                 color = MaterialTheme.colorScheme.primary
                             )
                         }
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = user.name,
-                                style = MaterialTheme.typography.titleMedium,
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                                 color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = "${user.roleLabel} • ${user.nip}",
-                                style = MaterialTheme.typography.bodySmall,
+                                text = "${user.roleLabel} • NIP ${user.nip}",
+                                style = MaterialTheme.typography.bodySmall.tabular(),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1
                             )
-                        }
-                        Column(horizontalAlignment = Alignment.End) {
+                            Spacer(modifier = Modifier.height(4.dp))
                             StatusChip(
-                                label = user.shiftCode,
-                                icon = Icons.Rounded.Schedule,
-                                tone = StatusTone.PRIMARY
+                                label = user.statusLabel,
+                                icon = Icons.Rounded.CheckCircle,
+                                tone = StatusTone.SUCCESS
                             )
-                            Spacer(modifier = Modifier.height(2.dp))
+                        }
+                        Surface(
+                            onClick = onNavigateToPatrol,
+                            shape = RoundedCornerShape(10.dp),
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(46.dp)
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(
+                                    imageVector = Icons.Rounded.QrCodeScanner,
+                                    contentDescription = "Scan QR Patroli",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+                    HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outline)
+                    Spacer(modifier = Modifier.height(8.dp))
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column {
+                            Text(
+                                text = "Shift ${user.shiftCode}",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
                             Text(
                                 text = user.shiftTimeRange,
                                 style = MaterialTheme.typography.labelSmall.tabular(),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
+                        StatusChip(
+                            label = "Sedang Bertugas",
+                            icon = Icons.Rounded.Shield,
+                            tone = StatusTone.SUCCESS
+                        )
                     }
                 }
             }
 
-            // 3. Baris 4 aksi cepat: "Patroli QR" solid primary, "Log tamu", "Foto", "Jadwal" outline
+            // 3. Baris 4 Aksi Cepat: Patroli QR, Log Pengunjung, Lapor Insiden, Jadwal Shift (Hal. 2)
             item {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     SecurityQuickActionButton(
-                        label = "Patroli QR",
+                        label = "Patroli\nQR",
                         icon = Icons.Rounded.QrCodeScanner,
                         isPrimarySolid = true,
+                        iconTintOverride = null,
                         onClick = onNavigateToPatrol,
                         modifier = Modifier
                             .weight(1f)
                             .testTag("sec_quick_patrol")
                     )
                     SecurityQuickActionButton(
-                        label = "Log tamu",
+                        label = "Log\nPengunjung",
                         icon = Icons.Rounded.Groups,
                         isPrimarySolid = false,
+                        iconTintOverride = null,
                         onClick = onNavigateToGuests,
                         modifier = Modifier
                             .weight(1f)
                             .testTag("sec_quick_guests")
                     )
                     SecurityQuickActionButton(
-                        label = "Foto",
-                        icon = Icons.Rounded.CameraAlt,
+                        label = "Lapor\nInsiden",
+                        icon = Icons.Rounded.ReportProblem,
                         isPrimarySolid = false,
-                        onClick = onNavigateToPatrol,
+                        iconTintOverride = statusColors.sosRed,
+                        onClick = onOpenSosReport,
                         modifier = Modifier
                             .weight(1f)
-                            .testTag("sec_quick_photo")
+                            .testTag("sec_quick_incident")
                     )
                     SecurityQuickActionButton(
-                        label = "Jadwal",
+                        label = "Jadwal\nShift",
                         icon = Icons.Rounded.CalendarMonth,
                         isPrimarySolid = false,
+                        iconTintOverride = null,
                         onClick = onNavigateToSchedule,
                         modifier = Modifier
                             .weight(1f)
@@ -227,107 +246,87 @@ fun SecurityHomeScreen(
                 }
             }
 
-            // 4. Kartu "Patroli hari ini" dengan progress bar & keterangan titik berikutnya
-            item {
-                FlatCard(contentPadding = PaddingValues(12.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Patroli hari ini",
-                            style = MaterialTheme.typography.titleMedium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        Text(
-                            text = "$donePatrols dari $totalPatrols titik",
-                            style = MaterialTheme.typography.labelLarge.tabular(),
-                            color = statusColors.successText
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    FlatProgressBar(
-                        progress = progress,
-                        indicatorColor = statusColors.success
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = if (nextPoint != null) {
-                            "Titik berikutnya: ${nextPoint.title} • ${nextPoint.qrCode}"
-                        } else {
-                            "Seluruh titik patroli pada ronde ini telah selesai."
-                        },
-                        style = MaterialTheme.typography.bodySmall.tabular(),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-
-            // 5. Daftar "Titik patroli" menunjukkan dengan jelas titik sudah / belum dipindai
-            item {
-                SectionHeader(
-                    title = "Titik patroli",
-                    actionLabel = "Lihat rute",
-                    onActionClick = onNavigateToPatrol
-                )
-            }
-
+            // 4. Kartu Progress Patroli Hari Ini + Daftar Titik QR (Hal. 2)
             item {
                 FlatCard(contentPadding = PaddingValues(0.dp)) {
-                    patrols.forEachIndexed { index, point ->
-                        val isDone = point.status == TaskStatus.DONE
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { onNavigateToPatrol() }
-                                .heightIn(min = 56.dp)
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Icon(
-                                imageVector = if (isDone) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
-                                contentDescription = if (isDone) "Sudah dipindai" else "Belum dipindai",
-                                tint = if (isDone) statusColors.success else MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(20.dp)
-                            )
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(
-                                    text = point.title,
-                                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                    CardSectionBanner(
+                        title = "Progress Patroli Hari Ini",
+                        trailing = "$donePatrols / $totalPatrols Titik ($progressPct%)",
+                        icon = Icons.Rounded.Shield
+                    )
+                    Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
+                        FlatProgressBar(
+                            progress = progress,
+                            indicatorColor = statusColors.success
+                        )
+                    }
+                    HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outline)
+                    if (patrols.isEmpty()) {
+                        Text(
+                            text = "Belum ada titik patroli terdaftar.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(16.dp)
+                        )
+                    } else {
+                        patrols.forEachIndexed { index, point ->
+                            val isDone = point.status == TaskStatus.DONE
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable { onNavigateToPatrol() }
+                                    .heightIn(min = 58.dp)
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (isDone) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                                    contentDescription = if (isDone) "Sudah dipindai" else "Belum dipindai",
+                                    tint = if (isDone) statusColors.success else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(22.dp)
                                 )
-                                Text(
-                                    text = if (isDone) {
-                                        "${point.qrCode} • Dipindai ${point.completedAt ?: "-"}"
-                                    } else {
-                                        "${point.qrCode} • Belum dipindai (urutan #${point.routeOrder})"
-                                    },
-                                    style = MaterialTheme.typography.bodySmall.tabular(),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    maxLines = 1
-                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "Titik: ${point.title}",
+                                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Text(
+                                        text = "Kode QR: ${point.qrCode}",
+                                        style = MaterialTheme.typography.labelSmall.tabular(),
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1
+                                    )
+                                    Text(
+                                        text = if (isDone) {
+                                            "Waktu Scan: ${point.completedAt ?: "-"}"
+                                        } else {
+                                            "Status: Belum dipindai (urutan #${point.routeOrder})"
+                                        },
+                                        style = MaterialTheme.typography.labelSmall.tabular(),
+                                        color = if (isDone) statusColors.successText else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        maxLines = 1
+                                    )
+                                }
+                                if (isDone) {
+                                    StatusChip("Selesai", Icons.Rounded.CheckCircle, StatusTone.SUCCESS)
+                                } else {
+                                    StatusChip("Belum", Icons.Rounded.Schedule, StatusTone.NEUTRAL)
+                                }
                             }
-                            if (isDone) {
-                                StatusChip("Selesai", Icons.Rounded.CheckCircle, StatusTone.SUCCESS)
-                            } else {
-                                StatusChip("Belum", Icons.Rounded.Schedule, StatusTone.NEUTRAL)
+                            if (index < patrols.lastIndex) {
+                                HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outline)
                             }
-                        }
-                        if (index < patrols.lastIndex) {
-                            HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outline)
                         }
                     }
                 }
             }
         }
 
-        // 6. Area terpisah di bagian bawah: Tombol merah solid "Lapor insiden (SOS)" tekan & tahan 2 detik
+        // 5. Area terpisah di bagian bawah: Tombol merah solid "Lapor insiden (SOS)" tekan & tahan 2 detik
         HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outline)
         Column(
             modifier = Modifier
@@ -407,7 +406,6 @@ private fun HoldToTriggerSosButton(
             },
         contentAlignment = Alignment.Center
     ) {
-        // Hold progress overlay bar filling smoothly left-to-right over 2 seconds
         if (animatedProgress > 0f) {
             Box(
                 modifier = Modifier
@@ -446,12 +444,13 @@ private fun SecurityQuickActionButton(
     label: String,
     icon: ImageVector,
     isPrimarySolid: Boolean,
+    iconTintOverride: Color?,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val bgColor = if (isPrimarySolid) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface
     val fgColor = if (isPrimarySolid) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface
-    val iconColor = if (isPrimarySolid) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary
+    val iconColor = iconTintOverride ?: if (isPrimarySolid) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary
     val border = if (isPrimarySolid) {
         BorderStroke(1.dp, MaterialTheme.colorScheme.primary)
     } else {
@@ -460,8 +459,8 @@ private fun SecurityQuickActionButton(
 
     Surface(
         onClick = onClick,
-        modifier = modifier.heightIn(min = 68.dp),
-        shape = RoundedCornerShape(8.dp),
+        modifier = modifier.heightIn(min = 76.dp),
+        shape = RoundedCornerShape(10.dp),
         color = bgColor,
         border = border,
         tonalElevation = 0.dp,
@@ -480,13 +479,13 @@ private fun SecurityQuickActionButton(
                 tint = iconColor,
                 modifier = Modifier.size(22.dp)
             )
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(5.dp))
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
                 color = fgColor,
                 textAlign = TextAlign.Center,
-                maxLines = 1
+                maxLines = 2
             )
         }
     }

@@ -56,6 +56,8 @@ import androidx.core.content.ContextCompat
 import com.example.data.CheckpointTask
 import com.example.data.ProofMode
 import com.example.data.TaskStatus
+import com.example.ui.components.BpsInstitutionalHeader
+import com.example.ui.components.CardSectionBanner
 import com.example.ui.components.FlatCard
 import com.example.ui.components.LocalPhotoPreview
 import com.example.ui.components.PrimaryFlatButton
@@ -147,57 +149,81 @@ fun CleaningChecklistScreen(
         }
     }
 
-    LazyColumn(
+    Column(
         modifier = modifier
             .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .background(MaterialTheme.colorScheme.background)
     ) {
-        item {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                IconButton(onClick = onBack) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = "Kembali"
-                    )
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = task.title,
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = "${task.area} • SLA ${task.slaMinutes} mnt",
-                        style = MaterialTheme.typography.bodySmall.tabular(),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                TaskStatusChip(status = task.status)
-            }
-        }
+        // Header Biru Institusional BPS dengan tombol kembali (Hal. 1 kanan)
+        BpsInstitutionalHeader(onBack = onBack)
 
-        item {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                StatusChip(
-                    label = "QR ${task.qrCode}",
-                    icon = Icons.Rounded.QrCode2,
-                    tone = StatusTone.PRIMARY
-                )
-                StatusChip(
-                    label = task.frequency.label,
-                    icon = Icons.Rounded.Schedule,
-                    tone = StatusTone.NEUTRAL
-                )
+        LazyColumn(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            item {
+                FlatCard(contentPadding = PaddingValues(12.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.QrCode2,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(32.dp)
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Checklist Ruangan (QR)",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = task.title,
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        TaskStatusChip(status = task.status)
+                    }
+                }
             }
-        }
+
+            // Kartu Informasi Pekerjaan (Hal. 1 kanan)
+            item {
+                FlatCard(contentPadding = PaddingValues(0.dp)) {
+                    CardSectionBanner(
+                        title = "Informasi Pekerjaan",
+                        icon = Icons.Rounded.Schedule
+                    )
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Area / Zona", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(task.area, style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold), color = MaterialTheme.colorScheme.onSurface)
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Jadwal & SLA", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("${task.scheduleWindow} • ${task.slaMinutes} mnt", style = MaterialTheme.typography.bodySmall.tabular().copy(fontWeight = FontWeight.SemiBold), color = MaterialTheme.colorScheme.onSurface)
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Kode QR", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(task.qrCode, style = MaterialTheme.typography.bodySmall.tabular().copy(fontWeight = FontWeight.SemiBold), color = MaterialTheme.colorScheme.primary)
+                        }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text("Frekuensi", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(task.frequency.label, style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold), color = MaterialTheme.colorScheme.onSurface)
+                        }
+                    }
+                }
+            }
 
         if (task.status == TaskStatus.REJECTED && !task.note.isNullOrBlank()) {
             item {
@@ -223,28 +249,13 @@ fun CleaningChecklistScreen(
             }
         }
 
-        // Dynamic SOP Checklist Card
+        // Dynamic SOP Checklist Card (Hal. 1 kanan)
         item {
             FlatCard(contentPadding = PaddingValues(0.dp)) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 12.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Checklist SOP (${task.frequency.label})",
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = "$checkedCount/$totalChecklist",
-                        style = MaterialTheme.typography.labelLarge.tabular(),
-                        color = if (allChecklistChecked) statusColors.successText else MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outline)
+                CardSectionBanner(
+                    title = "Checklist Pekerjaan ($checkedCount/$totalChecklist)",
+                    icon = Icons.Rounded.CheckCircle
+                )
                 task.checklist.forEachIndexed { index, item ->
                     Row(
                         modifier = Modifier
@@ -318,96 +329,130 @@ fun CleaningChecklistScreen(
             }
         }
 
-        // Photo Proof section (camera-only, unlocked after all checklist checked)
+        // Photo Proof section: berdampingan Sebelum & Sesudah (Hal. 1 kanan)
         item {
-            FlatCard {
-                if (!allChecklistChecked) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(statusColors.warningContainer, RoundedCornerShape(8.dp))
-                            .padding(10.dp)
-                    ) {
+            FlatCard(contentPadding = PaddingValues(0.dp)) {
+                CardSectionBanner(
+                    title = "Foto Bukti Kegiatan",
+                    icon = Icons.Rounded.CameraAlt
+                )
+                Column(modifier = Modifier.padding(12.dp)) {
+                    if (!allChecklistChecked) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(statusColors.warningContainer, RoundedCornerShape(8.dp))
+                                .padding(10.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Lock,
+                                    contentDescription = null,
+                                    tint = statusColors.warningText,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Text(
+                                    text = "Centang seluruh item checklist wajib ($checkedCount/$totalChecklist) untuk membuka kamera bukti.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = statusColors.warningText
+                                )
+                            }
+                        }
+                        Spacer(modifier = Modifier.height(10.dp))
+                    }
+
+                    if (task.proofMode == ProofMode.BEFORE_AFTER) {
                         Row(
-                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Lock,
-                                contentDescription = null,
-                                tint = statusColors.warningText,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Text(
-                                text = "Centang seluruh item checklist wajib ($checkedCount/$totalChecklist) untuk membuka kamera bukti.",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = statusColors.warningText
-                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Sebelum",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                LocalPhotoPreview(
+                                    photoPath = task.beforePhotoPath,
+                                    contentDescription = "Foto bukti sebelum pembersihan",
+                                    placeholderText = "Belum ada foto",
+                                    height = 140.dp
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                PrimaryFlatButton(
+                                    text = "Foto Sebelum",
+                                    onClick = { launchCameraCapture(true) },
+                                    enabled = allChecklistChecked,
+                                    leadingIcon = Icons.Rounded.CameraAlt,
+                                    modifier = Modifier.testTag("cs_camera_before_button")
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "Sesudah",
+                                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                    color = statusColors.successText
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                LocalPhotoPreview(
+                                    photoPath = task.afterPhotoPath,
+                                    contentDescription = "Foto bukti sesudah pembersihan",
+                                    placeholderText = "Belum ada foto",
+                                    height = 140.dp
+                                )
+                                Spacer(modifier = Modifier.height(6.dp))
+                                PrimaryFlatButton(
+                                    text = "Foto Sesudah",
+                                    onClick = { launchCameraCapture(false) },
+                                    enabled = allChecklistChecked,
+                                    leadingIcon = Icons.Rounded.CameraAlt,
+                                    modifier = Modifier.testTag("cs_camera_after_button")
+                                )
+                            }
                         }
+                    } else {
+                        Text(
+                            text = "Foto Sesudah",
+                            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                            color = statusColors.successText
+                        )
+                        Spacer(modifier = Modifier.height(6.dp))
+                        LocalPhotoPreview(
+                            photoPath = task.afterPhotoPath,
+                            contentDescription = "Foto bukti sesudah pembersihan",
+                            placeholderText = "Belum ada foto Sesudah",
+                            height = 170.dp
+                        )
+                        Spacer(modifier = Modifier.height(8.dp))
+                        PrimaryFlatButton(
+                            text = "Ambil foto Sesudah",
+                            onClick = { launchCameraCapture(false) },
+                            enabled = allChecklistChecked,
+                            leadingIcon = Icons.Rounded.CameraAlt,
+                            modifier = Modifier.testTag("cs_camera_after_button")
+                        )
                     }
-                    Spacer(modifier = Modifier.height(10.dp))
-                }
 
-                if (task.proofMode == ProofMode.BEFORE_AFTER) {
-                    Text(
-                        text = "Foto Sebelum",
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    LocalPhotoPreview(
-                        photoPath = task.beforePhotoPath,
-                        contentDescription = "Foto bukti sebelum pembersihan",
-                        placeholderText = "Belum ada foto Sebelum",
-                        height = 170.dp
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    PrimaryFlatButton(
-                        text = "Ambil foto Sebelum",
-                        onClick = { launchCameraCapture(true) },
-                        enabled = allChecklistChecked,
-                        leadingIcon = Icons.Rounded.CameraAlt,
-                        modifier = Modifier.testTag("cs_camera_before_button")
-                    )
-                    Spacer(modifier = Modifier.height(14.dp))
-                }
+                    if (cameraNotice != null) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            text = cameraNotice!!,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = statusColors.warningText
+                        )
+                    }
 
-                Text(
-                    text = "Foto Sesudah",
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                LocalPhotoPreview(
-                    photoPath = task.afterPhotoPath,
-                    contentDescription = "Foto bukti sesudah pembersihan",
-                    placeholderText = "Belum ada foto Sesudah",
-                    height = 170.dp
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                PrimaryFlatButton(
-                    text = "Ambil foto Sesudah",
-                    onClick = { launchCameraCapture(false) },
-                    enabled = allChecklistChecked,
-                    leadingIcon = Icons.Rounded.CameraAlt,
-                    modifier = Modifier.testTag("cs_camera_after_button")
-                )
-
-                if (cameraNotice != null) {
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = cameraNotice!!,
+                        text = "Watermark permanen otomatis ditambahkan: tanggal, jam WIB, dan koordinat GPS.",
                         style = MaterialTheme.typography.bodySmall,
-                        color = statusColors.warningText
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
-
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = "Watermark permanen otomatis ditambahkan: tanggal, jam WIB, dan koordinat GPS.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
             }
         }
 
@@ -438,6 +483,7 @@ fun CleaningChecklistScreen(
                 modifier = Modifier.testTag("cs_submit_checklist_button")
             )
             Spacer(modifier = Modifier.height(20.dp))
+        }
         }
     }
 }
