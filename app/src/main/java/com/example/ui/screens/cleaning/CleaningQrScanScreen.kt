@@ -2,13 +2,8 @@ package com.example.ui.screens.cleaning
 
 import android.Manifest
 import android.content.pm.PackageManager
-import android.view.ViewGroup
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.camera.core.CameraSelector
-import androidx.camera.core.Preview
-import androidx.camera.lifecycle.ProcessCameraProvider
-import androidx.camera.view.PreviewView
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -31,14 +26,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.QrCodeScanner
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,20 +42,22 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.data.CheckpointTask
 import com.example.data.Division
+import com.example.data.OfficeConfig
 import com.example.data.ProofMode
 import com.example.data.TaskFrequency
 import com.example.ui.components.AddCheckpointSheet
 import com.example.ui.components.FlatCard
+import com.example.ui.components.LiveQrScannerView
 import com.example.ui.components.PrimaryFlatButton
 import com.example.ui.components.SecondaryFlatButton
 import com.example.ui.components.SectionHeader
@@ -68,10 +66,12 @@ import com.example.ui.components.StatusTone
 import com.example.ui.components.TaskStatusChip
 import com.example.ui.theme.SipantauThemeTokens
 import com.example.ui.theme.tabular
+import com.example.utils.QrMatcher
 
 @Composable
 fun CleaningQrScanScreen(
     tasks: List<CheckpointTask>,
+    canManageCheckpoints: Boolean,
     onSelectRoomQr: (CheckpointTask) -> Unit,
     onCreateCheckpoint: (
         qrCode: String,
@@ -86,7 +86,13 @@ fun CleaningQrScanScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val haptics = LocalHapticFeedback.current
+    val statusColors = SipantauThemeTokens.status
+
     var showAddSheet by remember { mutableStateOf(false) }
+    var isScanningActive by remember { mutableStateOf(true) }
+    var unknownQrValue by remember { mutableStateOf<String?>(null) }
+
     var hasCameraPermission by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
@@ -115,7 +121,7 @@ fun CleaningQrScanScreen(
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    text = "Arahkan kamera ke stiker QR ruangan atau pilih titik terdaftar di Firestore.",
+                    text = "Arahkan kamera ke stiker QR yang dibuat di Dashboard Web atau pilih titik di bawah.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -127,22 +133,34 @@ fun CleaningQrScanScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(220.dp)
+                        .height(250.dp)
                         .clip(RoundedCornerShape(10.dp))
-                        .background(SipantauThemeTokens.status.surface2)
+                        .background(statusColors.surface2)
                         .border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(10.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     if (hasCameraPermission) {
-                        CameraQrPreview(modifier = Modifier.fillMaxSize())
-                        Box(
-                            modifier = Modifier
-                                .size(144.dp)
-                                .border(
-                                    width = 2.dp,
-                                    color = MaterialTheme.colorScheme.surface,
-                                    shape = RoundedCornerShape(12.dp)
-                                )
+                        LiveQrScannerView(
+                            isScanningActive = isScanningActive && !showAddSheet,
+                            hintText = if (isScanningActive) {
+                                "Arahkan kamera ke kode QR ruangan"
+                            } else {
+                                "Pemindaian dijeda"
+                            },
+                            onCodeScanned = { rawCode ->
+                                val match = QrMatcher.findMatchingCheckpoint(rawCode, tasks)
+                                if (match != null) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    isScanningActive = false
+                                    unknownQrValue = null
+                                    onSelectRoomQr(match)
+                                } else {
+                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    isScanningActive = false
+                                    unknownQrValue = rawCode
+                                }
+                            },
+                            modifier = Modifier.fillMaxSize()
                         )
                     } else {
                         Column(
@@ -168,6 +186,47 @@ fun CleaningQrScanScreen(
 
                 Spacer(modifier = Modifier.height(10.dp))
 
+                unknownQrValue?.let { scanned ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(MaterialTheme.colorScheme.errorContainer, RoundedCornerShape(8.dp))
+                            .padding(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.ErrorOutline,
+                            contentDescription = null,
+                            tint = statusColors.dangerText,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "QR tidak dikenal: $scanned",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = statusColors.dangerText
+                            )
+                            Text(
+                                text = "Pastikan stiker QR sudah dibuat di Dashboard Web pada divisi Cleaning Service.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = statusColors.dangerText
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    SecondaryFlatButton(
+                        text = "Pindai ulang kode QR",
+                        leadingIcon = Icons.Rounded.Refresh,
+                        onClick = {
+                            unknownQrValue = null
+                            isScanningActive = true
+                        },
+                        modifier = Modifier.testTag("cs_qr_rescan_button")
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
+
                 if (!hasCameraPermission) {
                     PrimaryFlatButton(
                         text = "Izinkan kamera pemindai",
@@ -184,7 +243,7 @@ fun CleaningQrScanScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     StatusChip(
-                        label = "GPS tervalidasi ≤ 50 m",
+                        label = "GPS tervalidasi ≤ ${OfficeConfig.activeRadiusMeters.toInt()} m",
                         icon = Icons.Rounded.CheckCircle,
                         tone = StatusTone.SUCCESS
                     )
@@ -205,23 +264,29 @@ fun CleaningQrScanScreen(
             item {
                 FlatCard {
                     Text(
-                        text = "Belum ada titik QR ruangan di database Firestore.",
+                        text = "Belum ada titik QR ruangan yang tersinkron.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurface
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Daftarkan ruangan pertama agar checklist dan bukti foto langsung tersinkron ke Web Dashboard.",
+                        text = if (canManageCheckpoints) {
+                            "Daftarkan ruangan pertama agar kode QR dan checklist langsung tersinkron ke Web Dashboard."
+                        } else {
+                            "Hubungi Supervisor/Manager untuk membuat titik QR ruangan di Dashboard Web. Daftar akan otomatis muncul di sini."
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Spacer(modifier = Modifier.height(12.dp))
-                    PrimaryFlatButton(
-                        text = "Tambah titik QR ruangan",
-                        leadingIcon = Icons.Rounded.Add,
-                        onClick = { showAddSheet = true },
-                        modifier = Modifier.testTag("cs_add_checkpoint_button")
-                    )
+                    if (canManageCheckpoints) {
+                        Spacer(modifier = Modifier.height(12.dp))
+                        PrimaryFlatButton(
+                            text = "Tambah titik QR ruangan",
+                            leadingIcon = Icons.Rounded.Add,
+                            onClick = { showAddSheet = true },
+                            modifier = Modifier.testTag("cs_add_checkpoint_button")
+                        )
+                    }
                 }
             }
         } else {
@@ -234,7 +299,14 @@ fun CleaningQrScanScreen(
                         .testTag("cs_qr_item_${task.qrCode}"),
                     shape = RoundedCornerShape(12.dp),
                     color = MaterialTheme.colorScheme.surface,
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                    border = BorderStroke(
+                        1.dp,
+                        if (task.status == com.example.data.TaskStatus.REJECTED) {
+                            MaterialTheme.colorScheme.error.copy(alpha = 0.6f)
+                        } else {
+                            MaterialTheme.colorScheme.outline
+                        }
+                    ),
                     tonalElevation = 0.dp,
                     shadowElevation = 0.dp
                 ) {
@@ -270,24 +342,47 @@ fun CleaningQrScanScreen(
                                 style = MaterialTheme.typography.bodySmall.tabular(),
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
+                            if (!task.rejectionReason.isNullOrBlank() &&
+                                task.status == com.example.data.TaskStatus.REJECTED
+                            ) {
+                                Text(
+                                    text = "Revisi: ${task.rejectionReason}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = statusColors.dangerText
+                                )
+                            }
                         }
                         TaskStatusChip(status = task.status)
                     }
                 }
             }
 
-            item {
-                SecondaryFlatButton(
-                    text = "Tambah titik QR baru",
-                    leadingIcon = Icons.Rounded.Add,
-                    onClick = { showAddSheet = true },
-                    modifier = Modifier.testTag("cs_add_checkpoint_secondary")
-                )
+            if (canManageCheckpoints) {
+                item {
+                    SecondaryFlatButton(
+                        text = "Tambah titik QR baru",
+                        leadingIcon = Icons.Rounded.Add,
+                        onClick = { showAddSheet = true },
+                        modifier = Modifier.testTag("cs_add_checkpoint_secondary")
+                    )
+                }
+            } else {
+                item {
+                    Text(
+                        text = "Titik QR baru dibuat & dicetak oleh Supervisor/Manager melalui Dashboard Web dan otomatis sinkron di daftar ini.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp)
+                    )
+                }
             }
         }
     }
 
-    if (showAddSheet) {
+    if (showAddSheet && canManageCheckpoints) {
         AddCheckpointSheet(
             division = Division.CLEANING,
             suggestedOrder = tasks.size + 1,
@@ -298,45 +393,4 @@ fun CleaningQrScanScreen(
             onDismiss = { showAddSheet = false }
         )
     }
-}
-
-@Composable
-private fun CameraQrPreview(modifier: Modifier = Modifier) {
-    val context = LocalContext.current
-    val lifecycleOwner = LocalLifecycleOwner.current
-    val previewView = remember {
-        PreviewView(context).apply {
-            layoutParams = ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-            scaleType = PreviewView.ScaleType.FILL_CENTER
-        }
-    }
-
-    LaunchedEffect(lifecycleOwner) {
-        val providerFuture = ProcessCameraProvider.getInstance(context)
-        providerFuture.addListener(
-            {
-                runCatching {
-                    val cameraProvider = providerFuture.get()
-                    val preview = Preview.Builder().build().also {
-                        it.surfaceProvider = previewView.surfaceProvider
-                    }
-                    cameraProvider.unbindAll()
-                    cameraProvider.bindToLifecycle(
-                        lifecycleOwner,
-                        CameraSelector.DEFAULT_BACK_CAMERA,
-                        preview
-                    )
-                }
-            },
-            ContextCompat.getMainExecutor(context)
-        )
-    }
-
-    AndroidView(
-        factory = { previewView },
-        modifier = modifier
-    )
 }

@@ -65,8 +65,10 @@ import java.io.File
 @Composable
 fun SecurityGuestLogScreen(
     guests: List<GuestLogEntry>,
+    uploadProgress: Float?,
+    uploadStatusText: String?,
     onCaptureIdPhoto: suspend (visitorName: String, sourceFile: File) -> String?,
-    onAddGuest: (name: String, originAndPurpose: String, badgeNumber: String, idCardPhotoPath: String?) -> Unit,
+    onAddGuest: suspend (name: String, originAndPurpose: String, badgeNumber: String, idCardPhotoPath: String?) -> Result<Unit>,
     onCheckOutGuest: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -226,10 +228,15 @@ fun SecurityGuestLogScreen(
 
     if (showAddSheet) {
         AddGuestBottomSheet(
+            uploadProgress = uploadProgress,
+            uploadStatusText = uploadStatusText,
             onCaptureIdPhoto = onCaptureIdPhoto,
             onSubmit = { name, origin, badge, photoPath ->
-                onAddGuest(name, origin, badge, photoPath)
-                showAddSheet = false
+                val res = onAddGuest(name, origin, badge, photoPath)
+                if (res.isSuccess) {
+                    showAddSheet = false
+                }
+                res
             },
             onDismiss = { showAddSheet = false }
         )
@@ -246,8 +253,10 @@ fun SecurityGuestLogScreen(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun AddGuestBottomSheet(
+    uploadProgress: Float?,
+    uploadStatusText: String?,
     onCaptureIdPhoto: suspend (visitorName: String, sourceFile: File) -> String?,
-    onSubmit: (String, String, String, String?) -> Unit,
+    onSubmit: suspend (String, String, String, String?) -> Result<Unit>,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
@@ -261,6 +270,7 @@ private fun AddGuestBottomSheet(
     var pendingTempFile by remember { mutableStateOf<File?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
     var errorMsg by remember { mutableStateOf<String?>(null) }
+    var isSubmitting by remember { mutableStateOf(false) }
 
     val takePictureLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicture()
@@ -412,6 +422,21 @@ private fun AddGuestBottomSheet(
                 modifier = Modifier.testTag("guest_camera_ktp_button")
             )
 
+            if (isSubmitting || uploadStatusText != null) {
+                FlatCard {
+                    Text(
+                        text = uploadStatusText ?: "Mengunggah foto KTP tamu...",
+                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    com.example.ui.components.FlatProgressBar(
+                        progress = uploadProgress ?: 0.15f,
+                        indicatorColor = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+
             if (errorMsg != null) {
                 Text(
                     text = errorMsg!!,
@@ -421,14 +446,24 @@ private fun AddGuestBottomSheet(
             }
 
             PrimaryFlatButton(
-                text = "Simpan ke logbook",
+                text = if (isSubmitting) "Mengunggah & menyimpan..." else "Simpan ke logbook",
                 onClick = {
                     if (name.isBlank() || origin.isBlank()) {
                         errorMsg = "Nama tamu dan instansi/keperluan wajib diisi."
                     } else {
-                        onSubmit(name, origin, badge.ifBlank { "TAMU" }, idPhotoPath)
+                        scope.launch {
+                            isSubmitting = true
+                            errorMsg = null
+                            val res = onSubmit(name, origin, badge.ifBlank { "TAMU" }, idPhotoPath)
+                            isSubmitting = false
+                            if (res.isFailure) {
+                                errorMsg = res.exceptionOrNull()?.message
+                                    ?: "Gagal menyimpan tamu. Silakan coba lagi."
+                            }
+                        }
                     }
                 },
+                enabled = !isSubmitting,
                 leadingIcon = Icons.Rounded.CheckCircle,
                 modifier = Modifier.testTag("guest_submit_button")
             )

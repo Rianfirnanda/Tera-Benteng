@@ -66,8 +66,10 @@ import java.io.File
 @Composable
 fun SosIncidentScreen(
     tickets: List<IncidentTicket>,
+    uploadProgress: Float?,
+    uploadStatusText: String?,
     onCaptureIncidentPhoto: suspend (title: String, sourceFile: File) -> String?,
-    onSubmitIncident: (title: String, location: String, priority: IncidentPriority, description: String, photoPath: String?) -> Unit,
+    onSubmitIncident: suspend (title: String, location: String, priority: IncidentPriority, description: String, photoPath: String?) -> Result<Unit>,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -83,6 +85,8 @@ fun SosIncidentScreen(
     var photoPath by remember { mutableStateOf<String?>(null) }
     var pendingTempFile by remember { mutableStateOf<File?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
+    var isSubmitting by remember { mutableStateOf(false) }
+    var submitError by remember { mutableStateOf<String?>(null) }
 
     val takePictureLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicture()
@@ -299,19 +303,57 @@ fun SosIncidentScreen(
 
                 Spacer(modifier = Modifier.height(14.dp))
 
+                if (isSubmitting || uploadStatusText != null) {
+                    Text(
+                        text = uploadStatusText ?: "Mengunggah foto bukti insiden...",
+                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    com.example.ui.components.FlatProgressBar(
+                        progress = uploadProgress ?: 0.15f,
+                        indicatorColor = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                }
+
+                if (submitError != null) {
+                    Text(
+                        text = submitError!!,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = statusColors.dangerText
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                }
+
                 PrimaryFlatButton(
-                    text = if (selectedPriority == IncidentPriority.SOS) "Kirim peringatan SOS" else "Kirim tiket insiden",
-                    onClick = {
-                        onSubmitIncident(
-                            selectedCategory,
-                            location.ifBlank { "Area BPS Bengkulu Tengah" },
-                            selectedPriority,
-                            description.ifBlank { "Laporan insiden dikirim dari pos Security." },
-                            photoPath
-                        )
-                        description = ""
-                        photoPath = null
+                    text = when {
+                        isSubmitting -> "Mengunggah & mengirim..."
+                        selectedPriority == IncidentPriority.SOS -> "Kirim peringatan SOS"
+                        else -> "Kirim tiket insiden"
                     },
+                    onClick = {
+                        scope.launch {
+                            isSubmitting = true
+                            submitError = null
+                            val res = onSubmitIncident(
+                                selectedCategory,
+                                location.ifBlank { "Area BPS Bengkulu Tengah" },
+                                selectedPriority,
+                                description.ifBlank { "Laporan insiden dikirim dari pos Security." },
+                                photoPath
+                            )
+                            isSubmitting = false
+                            if (res.isSuccess) {
+                                description = ""
+                                photoPath = null
+                            } else {
+                                submitError = res.exceptionOrNull()?.message
+                                    ?: "Gagal mengirim laporan insiden. Coba lagi."
+                            }
+                        }
+                    },
+                    enabled = !isSubmitting,
                     leadingIcon = Icons.Rounded.ReportProblem,
                     containerColor = if (selectedPriority == IncidentPriority.SOS) statusColors.sosRed else MaterialTheme.colorScheme.primary,
                     contentColor = if (selectedPriority == IncidentPriority.SOS) statusColors.onSosRed else MaterialTheme.colorScheme.onPrimary,
@@ -354,14 +396,12 @@ fun SosIncidentScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
-                        when (ticket.priority) {
+                        if (ticket.isResolved) {
+                            StatusChip("Selesai", Icons.Rounded.CheckCircle, StatusTone.SUCCESS)
+                        } else when (ticket.priority) {
                             IncidentPriority.SOS -> StatusChip("SOS", Icons.Rounded.ReportProblem, StatusTone.DANGER)
                             IncidentPriority.HIGH -> StatusChip("Tinggi", Icons.Rounded.ReportProblem, StatusTone.WARNING)
-                            IncidentPriority.LOW -> StatusChip(
-                                if (ticket.isResolved) "Selesai" else "Rendah",
-                                if (ticket.isResolved) Icons.Rounded.CheckCircle else Icons.Rounded.Schedule,
-                                if (ticket.isResolved) StatusTone.SUCCESS else StatusTone.NEUTRAL
-                            )
+                            IncidentPriority.LOW -> StatusChip("Rendah", Icons.Rounded.Schedule, StatusTone.NEUTRAL)
                         }
                     }
                     Spacer(modifier = Modifier.height(6.dp))

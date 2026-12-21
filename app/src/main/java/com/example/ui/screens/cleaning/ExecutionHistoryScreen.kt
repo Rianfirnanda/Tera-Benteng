@@ -73,7 +73,7 @@ fun ExecutionHistoryScreen(
                     color = MaterialTheme.colorScheme.onSurface
                 )
                 Text(
-                    text = "Data tersimpan lokal di Room. Ketuk item untuk melihat detail dan foto bukti.",
+                    text = "Tersinkron real-time dengan Dashboard Web Tera Benteng. Ketuk item untuk melihat detail dan foto bukti.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

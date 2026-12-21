@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -28,10 +29,19 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.data.firebase.StorageUploadHelper
 import com.example.ui.theme.SipantauThemeTokens
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.net.URL
+
+private sealed interface PhotoLoadState {
+    data object Empty : PhotoLoadState
+    data object Loading : PhotoLoadState
+    data class Loaded(val bitmap: ImageBitmap) : PhotoLoadState
+    data object Failed : PhotoLoadState
+}
 
 @Composable
 fun LocalPhotoPreview(
@@ -41,16 +51,35 @@ fun LocalPhotoPreview(
     height: Dp = 180.dp,
     modifier: Modifier = Modifier
 ) {
-    val imageBitmap by produceState<ImageBitmap?>(initialValue = null, key1 = photoPath) {
-        value = if (photoPath.isNullOrBlank()) {
-            null
+    val loadState by produceState<PhotoLoadState>(initialValue = PhotoLoadState.Empty, key1 = photoPath) {
+        val clean = photoPath?.trim().orEmpty()
+        if (clean.isEmpty()) {
+            value = PhotoLoadState.Empty
+            return@produceState
+        }
+
+        if (StorageUploadHelper.isRemoteReference(clean)) {
+            value = PhotoLoadState.Loading
+            val remoteBitmap = withContext(Dispatchers.IO) {
+                runCatching {
+                    val downloadUrl = StorageUploadHelper.resolveDownloadUrl(clean) ?: return@runCatching null
+                    URL(downloadUrl).openStream().use { stream ->
+                        val bytes = stream.readBytes()
+                        val opts = BitmapFactory.Options().apply { inSampleSize = 1 }
+                        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)?.asImageBitmap()
+                    }
+                }.getOrNull()
+            }
+            value = if (remoteBitmap != null) PhotoLoadState.Loaded(remoteBitmap) else PhotoLoadState.Failed
         } else {
-            withContext(Dispatchers.IO) {
-                val file = File(photoPath)
+            value = PhotoLoadState.Loading
+            val localBitmap = withContext(Dispatchers.IO) {
+                val file = File(clean.removePrefix("file://"))
                 if (!file.exists()) return@withContext null
                 val opts = BitmapFactory.Options().apply { inSampleSize = 2 }
                 BitmapFactory.decodeFile(file.absolutePath, opts)?.asImageBitmap()
             }
+            value = if (localBitmap != null) PhotoLoadState.Loaded(localBitmap) else PhotoLoadState.Failed
         }
     }
 
@@ -63,30 +92,57 @@ fun LocalPhotoPreview(
             .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(10.dp)),
         contentAlignment = Alignment.Center
     ) {
-        val bmp = imageBitmap
-        if (bmp != null) {
-            Image(
-                bitmap = bmp,
-                contentDescription = contentDescription,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
-        } else {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.CameraAlt,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(28.dp)
+        when (val state = loadState) {
+            is PhotoLoadState.Loaded -> {
+                Image(
+                    bitmap = state.bitmap,
+                    contentDescription = contentDescription,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
                 )
-                Text(
-                    text = placeholderText,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+            }
+            PhotoLoadState.Loading -> {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(24.dp),
+                    strokeWidth = 2.dp,
+                    color = MaterialTheme.colorScheme.primary
                 )
+            }
+            PhotoLoadState.Failed -> {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.CameraAlt,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(28.dp)
+                    )
+                    Text(
+                        text = "Foto cloud tidak dapat dimuat",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+            PhotoLoadState.Empty -> {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.CameraAlt,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(28.dp)
+                    )
+                    Text(
+                        text = placeholderText,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
             }
         }
     }

@@ -185,7 +185,9 @@ fun CleaningTasksScreen(
                         }
                     )
 
-                    if (!task.note.isNullOrBlank() && task.status == TaskStatus.REJECTED) {
+                    if (task.status == TaskStatus.REJECTED) {
+                        val reason = task.rejectionReason?.takeIf { it.isNotBlank() }
+                            ?: "Perlu perbaikan sesuai catatan supervisor."
                         Spacer(modifier = Modifier.height(10.dp))
                         Row(
                             modifier = Modifier
@@ -204,7 +206,7 @@ fun CleaningTasksScreen(
                                 tint = SipantauThemeTokens.status.dangerText
                             )
                             Text(
-                                text = task.note,
+                                text = "Ditolak: $reason",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = SipantauThemeTokens.status.dangerText
                             )

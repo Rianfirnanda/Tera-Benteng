@@ -63,9 +63,11 @@ import java.io.File
 fun SmartCheckInScreen(
     attendance: AttendanceState,
     gpsReading: LiveGpsReading,
+    uploadProgress: Float?,
+    uploadStatusText: String?,
     onRefreshGps: suspend () -> Unit,
     onCaptureSelfie: suspend (sourceFile: File) -> String?,
-    onConfirmCheckIn: (selfiePhotoPath: String) -> Unit,
+    onConfirmCheckIn: suspend (selfiePhotoPath: String) -> Result<Unit>,
     onCheckOut: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
@@ -77,6 +79,8 @@ fun SmartCheckInScreen(
     var selfiePath by remember { mutableStateOf(attendance.selfiePhotoPath) }
     var pendingTempFile by remember { mutableStateOf<File?>(null) }
     var cameraWarning by remember { mutableStateOf<String?>(null) }
+    var submitError by remember { mutableStateOf<String?>(null) }
+    var isSubmitting by remember { mutableStateOf(false) }
     var isRefreshingGps by remember { mutableStateOf(false) }
 
     val takePictureLauncher = rememberLauncherForActivityResult(
@@ -364,20 +368,59 @@ fun SmartCheckInScreen(
 
         // Submit Check-in / Check-out
         item {
+            if (isSubmitting || uploadStatusText != null) {
+                FlatCard {
+                    Text(
+                        text = uploadStatusText ?: "Mengunggah swafoto...",
+                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    com.example.ui.components.FlatProgressBar(
+                        progress = uploadProgress ?: 0.15f,
+                        indicatorColor = MaterialTheme.colorScheme.primary
+                    )
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+            }
+
+            if (submitError != null) {
+                Text(
+                    text = submitError!!,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = statusColors.dangerText
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+            }
+
             PrimaryFlatButton(
-                text = "Konfirmasi Check-in",
+                text = when {
+                    isSubmitting -> "Mengunggah & menyimpan..."
+                    submitError != null -> "Coba lagi Konfirmasi Check-in"
+                    else -> "Konfirmasi Check-in"
+                },
                 onClick = {
                     val path = selfiePath ?: return@PrimaryFlatButton
-                    onConfirmCheckIn(path)
-                    onBack()
+                    scope.launch {
+                        isSubmitting = true
+                        submitError = null
+                        val res = onConfirmCheckIn(path)
+                        isSubmitting = false
+                        if (res.isSuccess) {
+                            onBack()
+                        } else {
+                            submitError = res.exceptionOrNull()?.message
+                                ?: "Gagal menyimpan check-in. Silakan coba lagi."
+                        }
+                    }
                 },
-                enabled = canCheckIn,
+                enabled = canCheckIn && !isSubmitting,
                 leadingIcon = Icons.Rounded.CheckCircle,
                 containerColor = statusColors.success,
                 modifier = Modifier.testTag("checkin_confirm_button")
             )
 
-            if (!canCheckIn) {
+            if (!canCheckIn && !isSubmitting) {
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = when {

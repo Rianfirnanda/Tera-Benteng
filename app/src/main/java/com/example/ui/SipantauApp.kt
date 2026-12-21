@@ -371,6 +371,8 @@ private fun AuthenticatedShell(
     val shiftSchedules by viewModel.shiftSchedules.collectAsStateWithLifecycle()
     val gpsReading by viewModel.liveGpsReading.collectAsStateWithLifecycle()
     val kpi by viewModel.kpiMetrics.collectAsStateWithLifecycle()
+    val uploadProgress by viewModel.uploadProgress.collectAsStateWithLifecycle()
+    val uploadStatusText by viewModel.uploadStatusText.collectAsStateWithLifecycle()
 
     val tabs = if (user.division == Division.CLEANING) cleaningTabs else securityTabs
     val showBottomChrome = tabs.any { it.route == currentRoute }
@@ -544,6 +546,8 @@ private fun AuthenticatedShell(
                             SmartCheckInScreen(
                                 attendance = attendance,
                                 gpsReading = gpsReading,
+                                uploadProgress = uploadProgress,
+                                uploadStatusText = uploadStatusText,
                                 onRefreshGps = viewModel::refreshLiveGps,
                                 onCaptureSelfie = viewModel::watermarkSelfie,
                                 onConfirmCheckIn = viewModel::completeSmartCheckIn,
@@ -555,6 +559,7 @@ private fun AuthenticatedShell(
                         composable(Routes.SCAN_QR) {
                             CleaningQrScanScreen(
                                 tasks = tasks,
+                                canManageCheckpoints = user.canManageCheckpoints,
                                 onSelectRoomQr = { task ->
                                     navController.navigate(Routes.checklistRoute(task.id))
                                 },
@@ -592,6 +597,8 @@ private fun AuthenticatedShell(
                             if (task != null) {
                                 CleaningChecklistScreen(
                                     task = task,
+                                    uploadProgress = uploadProgress,
+                                    uploadStatusText = uploadStatusText,
                                     onToggleItem = viewModel::toggleChecklistItem,
                                     onChangeProofMode = viewModel::setTaskProofMode,
                                     onSavePhoto = viewModel::saveWatermarkedTaskPhoto,
@@ -604,6 +611,9 @@ private fun AuthenticatedShell(
                         composable(Routes.PATROL) {
                             SecurityPatrolScreen(
                                 patrols = tasks,
+                                canManageCheckpoints = user.canManageCheckpoints,
+                                uploadProgress = uploadProgress,
+                                uploadStatusText = uploadStatusText,
                                 onCapturePatrolPhoto = { patrol, file ->
                                     viewModel.watermarkRealPhoto(
                                         badgeLabel = "PATROLI QR",
@@ -632,6 +642,8 @@ private fun AuthenticatedShell(
                         composable(Routes.GUESTS) {
                             SecurityGuestLogScreen(
                                 guests = guestLogs,
+                                uploadProgress = uploadProgress,
+                                uploadStatusText = uploadStatusText,
                                 onCaptureIdPhoto = { visitorName, file ->
                                     viewModel.watermarkRealPhoto(
                                         badgeLabel = "FOTO KTP TAMU",
@@ -648,6 +660,8 @@ private fun AuthenticatedShell(
                         composable(Routes.SOS_REPORT) {
                             SosIncidentScreen(
                                 tickets = incidentTickets,
+                                uploadProgress = uploadProgress,
+                                uploadStatusText = uploadStatusText,
                                 onCaptureIncidentPhoto = { title, file ->
                                     viewModel.watermarkRealPhoto(
                                         badgeLabel = "BUKTI INSIDEN",

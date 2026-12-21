@@ -2,9 +2,13 @@
   "firestore": [
     {
       "database": "ai-studio-android-bpsmonit-5a9c6683-4488-4114-9aa1-bdb39c5afbc5",
-      "rules": "firestore.rules"
+      "rules": "firestore.rules",
+      "indexes": "firestore.indexes.json"
     }
   ],
+  "storage": {
+    "rules": "storage.rules"
+  },
   "emulators": {
     "firestore": {
       "port": 8085

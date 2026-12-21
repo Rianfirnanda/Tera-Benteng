@@ -45,7 +45,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -72,19 +74,26 @@ import java.io.File
 @Composable
 fun CleaningChecklistScreen(
     task: CheckpointTask,
+    uploadProgress: Float?,
+    uploadStatusText: String?,
     onToggleItem: (taskId: String, itemId: String) -> Unit,
     onChangeProofMode: (taskId: String, mode: ProofMode) -> Unit,
     onSavePhoto: (task: CheckpointTask, isBefore: Boolean, sourceFile: File) -> Unit,
-    onSubmitComplete: (taskId: String, note: String) -> Unit,
+    onSubmitComplete: suspend (taskId: String, note: String) -> Result<Unit>,
     onBack: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val statusColors = SipantauThemeTokens.status
-    var noteText by remember(task.id) { mutableStateOf(task.note ?: "") }
+    var noteText by remember(task.id) {
+        mutableStateOf(if (task.status == TaskStatus.REJECTED) "" else (task.note ?: ""))
+    }
     var pendingCaptureIsBefore by remember { mutableStateOf(false) }
     var pendingTempFile by remember { mutableStateOf<File?>(null) }
     var cameraNotice by remember { mutableStateOf<String?>(null) }
+    var isSubmitting by remember { mutableStateOf(false) }
+    var submitError by remember { mutableStateOf<String?>(null) }
 
     val checkedCount = task.checklist.count { it.isChecked }
     val totalChecklist = task.checklist.size
@@ -225,8 +234,10 @@ fun CleaningChecklistScreen(
                 }
             }
 
-        if (task.status == TaskStatus.REJECTED && !task.note.isNullOrBlank()) {
+        if (task.status == TaskStatus.REJECTED) {
             item {
+                val reasonText = task.rejectionReason?.takeIf { it.isNotBlank() }
+                    ?: "Supervisor meminta perbaikan bukti foto atau checklist."
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -240,11 +251,23 @@ fun CleaningChecklistScreen(
                         contentDescription = null,
                         tint = statusColors.dangerText
                     )
-                    Text(
-                        text = "Catatan penolakan supervisor: ${task.note}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = statusColors.dangerText
-                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "Tugas ditolak — perlu perbaikan",
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold),
+                            color = statusColors.dangerText
+                        )
+                        Text(
+                            text = reasonText,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = statusColors.dangerText
+                        )
+                        Text(
+                            text = "Lengkapi checklist, ambil foto ulang bila perlu, lalu kirim ulang untuk audit.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = statusColors.dangerText.copy(alpha = 0.85f)
+                        )
+                    }
                 }
             }
         }
@@ -471,13 +494,51 @@ fun CleaningChecklistScreen(
                 modifier = Modifier.fillMaxWidth()
             )
             Spacer(modifier = Modifier.height(12.dp))
+            if (isSubmitting || uploadStatusText != null) {
+                FlatCard {
+                    Text(
+                        text = uploadStatusText ?: "Mengunggah foto bukti ke cloud...",
+                        style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    com.example.ui.components.FlatProgressBar(
+                        progress = uploadProgress ?: 0.15f,
+                        indicatorColor = MaterialTheme.colorScheme.primary
+                    )
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+            }
+            if (submitError != null) {
+                Text(
+                    text = submitError!!,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = statusColors.dangerText
+                )
+                Spacer(modifier = Modifier.height(6.dp))
+            }
             PrimaryFlatButton(
-                text = "Kirim laporan ke Firebase",
-                onClick = {
-                    onSubmitComplete(task.id, noteText)
-                    onBack()
+                text = when {
+                    isSubmitting -> "Mengunggah & mengirim..."
+                    submitError != null -> "Coba lagi kirim laporan"
+                    task.status == TaskStatus.REJECTED -> "Kirim ulang hasil perbaikan"
+                    else -> "Kirim laporan ke Firebase"
                 },
-                enabled = canSubmit,
+                onClick = {
+                    scope.launch {
+                        isSubmitting = true
+                        submitError = null
+                        val res = onSubmitComplete(task.id, noteText)
+                        isSubmitting = false
+                        if (res.isSuccess) {
+                            onBack()
+                        } else {
+                            submitError = res.exceptionOrNull()?.message
+                                ?: "Gagal mengirim laporan. Silakan coba lagi."
+                        }
+                    }
+                },
+                enabled = canSubmit && !isSubmitting,
                 leadingIcon = Icons.Rounded.CheckCircle,
                 containerColor = statusColors.success,
                 modifier = Modifier.testTag("cs_submit_checklist_button")

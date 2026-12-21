@@ -51,6 +51,7 @@ data class UserProfileDoc(
             nip = nip,
             name = nama,
             division = division,
+            role = role.ifBlank { "OFFICER" }.uppercase(),
             roleLabel = jabatan.ifBlank {
                 if (division == Division.SECURITY) "Petugas Security" else "Petugas Cleaning Service"
             },
@@ -124,6 +125,9 @@ data class CheckpointDoc(
             completedAt = completedTodayLog?.timeLabel,
             checklist = items,
             note = completedTodayLog?.summary,
+            rejectionReason = completedTodayLog?.rejectionReason?.takeIf { it.isNotBlank() },
+            verifiedBy = completedTodayLog?.verifiedBy?.takeIf { it.isNotBlank() },
+            verifiedAt = completedTodayLog?.verifiedAt?.takeIf { it.isNotBlank() },
             proofMode = effectiveProof,
             beforePhotoPath = draftBeforePath ?: completedTodayLog?.beforePhotoRef,
             afterPhotoPath = draftAfterPath ?: completedTodayLog?.afterPhotoRef,

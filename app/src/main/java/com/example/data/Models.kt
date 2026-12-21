@@ -46,6 +46,7 @@ data class UserProfile(
     val nip: String,
     val name: String,
     val division: Division,
+    val role: String = "OFFICER",
     val roleLabel: String,
     val siteName: String,
     val shiftCode: String,
@@ -53,7 +54,10 @@ data class UserProfile(
     val zoneName: String,
     val supervisorName: String,
     val statusLabel: String
-)
+) {
+    val canManageCheckpoints: Boolean
+        get() = role == "SUPERVISOR" || role == "MANAGER"
+}
 
 data class AttendanceState(
     val docId: String? = null,
@@ -88,6 +92,9 @@ data class CheckpointTask(
     val completedAt: String? = null,
     val checklist: List<ChecklistItem> = emptyList(),
     val note: String? = null,
+    val rejectionReason: String? = null,
+    val verifiedBy: String? = null,
+    val verifiedAt: String? = null,
     val proofMode: ProofMode = ProofMode.AFTER_ONLY,
     val beforePhotoPath: String? = null,
     val afterPhotoPath: String? = null,

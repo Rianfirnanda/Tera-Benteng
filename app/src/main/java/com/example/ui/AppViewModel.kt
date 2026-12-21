@@ -28,6 +28,7 @@ import com.example.data.firebase.GuestLogDoc
 import com.example.data.firebase.IncidentTicketDoc
 import com.example.data.firebase.ShiftScheduleDoc
 import com.example.data.firebase.SipantauFirestoreRepository
+import com.example.data.firebase.StorageUploadHelper
 import com.example.data.firebase.UserProfileDoc
 import com.example.utils.LocationHelper
 import com.example.utils.PhotoWatermarkHelper
@@ -87,6 +88,12 @@ class SipantauSessionViewModel(
 
     private val _profileFormError = MutableStateFlow<String?>(null)
     val profileFormError: StateFlow<String?> = _profileFormError.asStateFlow()
+
+    private val _uploadProgress = MutableStateFlow<Float?>(null)
+    val uploadProgress: StateFlow<Float?> = _uploadProgress.asStateFlow()
+
+    private val _uploadStatusText = MutableStateFlow<String?>(null)
+    val uploadStatusText: StateFlow<String?> = _uploadStatusText.asStateFlow()
 
     private val _liveGpsReading = MutableStateFlow(LocationHelper.readCachedGpsStatus(appContext))
     val liveGpsReading: StateFlow<LiveGpsReading> = _liveGpsReading.asStateFlow()
@@ -394,14 +401,31 @@ class SipantauSessionViewModel(
         }
     }
 
-    fun completeSmartCheckIn(selfiePhotoPath: String) {
-        val profile = currentProfileOrNull() ?: return
+    suspend fun completeSmartCheckIn(selfiePhotoPath: String): Result<Unit> {
+        val profile = currentProfileOrNull()
+            ?: return Result.failure(IllegalStateException("Profil petugas belum dimuat."))
         val gps = _liveGpsReading.value
         if (!gps.isPermissionGranted || !gps.hasFix || gps.isMockDetected || !gps.isInsideGeofence) {
-            _feedbackMessage.value = "Check-in ditolak: lokasi GPS belum valid, palsu, atau di luar radius ${OfficeConfig.activeRadiusMeters.toInt()} m."
-            return
+            val msg = "Check-in ditolak: lokasi GPS belum valid, palsu, atau di luar radius ${OfficeConfig.activeRadiusMeters.toInt()} m."
+            _feedbackMessage.value = msg
+            return Result.failure(IllegalStateException(msg))
         }
-        viewModelScope.launch {
+        return try {
+            _uploadStatusText.value = "Mengunggah swafoto check-in..."
+            _uploadProgress.value = 0f
+            val uploadResult = StorageUploadHelper.uploadEvidencePhoto(
+                folder = StorageUploadHelper.Folder.ATTENDANCE,
+                userId = currentUserId,
+                dateKey = repository.todayDateKey(),
+                localPath = selfiePhotoPath,
+                onProgress = { _uploadProgress.value = it }
+            )
+            val remoteSelfieRef = uploadResult.getOrElse { err ->
+                val msg = StorageUploadHelper.friendlyUploadError(err)
+                _feedbackMessage.value = msg
+                return Result.failure(IllegalStateException(msg, err))
+            }
+            _uploadStatusText.value = "Menyimpan absensi ke server..."
             val result = repository.checkInAttendance(
                 userId = currentUserId,
                 userName = profile.name,
@@ -410,12 +434,17 @@ class SipantauSessionViewModel(
                 distanceMeters = gps.distanceMeters,
                 latitude = gps.latitude,
                 longitude = gps.longitude,
-                selfiePhotoPath = selfiePhotoPath
+                selfiePhotoPath = remoteSelfieRef
             )
-            _feedbackMessage.value = result.fold(
-                onSuccess = { "Check-in tersimpan ke Firestore (${gps.distanceMeters} m)." },
-                onFailure = { FirestoreErrorHandler.friendlyMessage(it) }
-            )
+            result.onSuccess {
+                _feedbackMessage.value = "Check-in & swafoto tersimpan (${gps.distanceMeters} m)."
+            }.onFailure { err ->
+                _feedbackMessage.value = FirestoreErrorHandler.friendlyMessage(err)
+            }
+            result
+        } finally {
+            _uploadStatusText.value = null
+            _uploadProgress.value = null
         }
     }
 
@@ -506,16 +535,59 @@ class SipantauSessionViewModel(
         }
     }
 
-    fun completeCleaningTask(taskId: String, note: String) {
-        val profile = currentProfileOrNull() ?: return
-        val task = checkpointTasks.value.firstOrNull { it.id == taskId } ?: return
+    suspend fun completeCleaningTask(taskId: String, note: String): Result<Unit> {
+        val profile = currentProfileOrNull()
+            ?: return Result.failure(IllegalStateException("Profil petugas belum dimuat."))
+        val task = checkpointTasks.value.firstOrNull { it.id == taskId }
+            ?: return Result.failure(IllegalStateException("Data titik QR tidak ditemukan."))
         val gps = _liveGpsReading.value
         val gpsText = if (gps.hasFix) {
             "${OfficeConfig.formatCoordinates(gps.latitude, gps.longitude)} (${gps.distanceMeters} m)"
         } else {
             "GPS belum terkunci"
         }
-        viewModelScope.launch {
+        return try {
+            val dateKey = repository.todayDateKey()
+            var remoteBeforeRef: String? = null
+            if (task.proofMode == ProofMode.BEFORE_AFTER && !task.beforePhotoPath.isNullOrBlank()) {
+                _uploadStatusText.value = "Mengunggah foto Sebelum..."
+                _uploadProgress.value = 0f
+                val res = StorageUploadHelper.uploadEvidencePhoto(
+                    folder = StorageUploadHelper.Folder.EXECUTIONS,
+                    userId = currentUserId,
+                    dateKey = dateKey,
+                    localPath = task.beforePhotoPath,
+                    onProgress = { _uploadProgress.value = it * 0.5f }
+                )
+                remoteBeforeRef = res.getOrElse { err ->
+                    val msg = StorageUploadHelper.friendlyUploadError(err)
+                    _feedbackMessage.value = msg
+                    return Result.failure(IllegalStateException(msg, err))
+                }
+            } else if (!task.beforePhotoPath.isNullOrBlank()) {
+                remoteBeforeRef = task.beforePhotoPath.takeIf { StorageUploadHelper.isRemoteReference(it) }
+            }
+
+            var remoteAfterRef: String? = null
+            if (!task.afterPhotoPath.isNullOrBlank()) {
+                _uploadStatusText.value = "Mengunggah foto Sesudah..."
+                val offset = if (task.proofMode == ProofMode.BEFORE_AFTER) 0.5f else 0f
+                val span = if (task.proofMode == ProofMode.BEFORE_AFTER) 0.5f else 1f
+                val res = StorageUploadHelper.uploadEvidencePhoto(
+                    folder = StorageUploadHelper.Folder.EXECUTIONS,
+                    userId = currentUserId,
+                    dateKey = dateKey,
+                    localPath = task.afterPhotoPath,
+                    onProgress = { _uploadProgress.value = offset + it * span }
+                )
+                remoteAfterRef = res.getOrElse { err ->
+                    val msg = StorageUploadHelper.friendlyUploadError(err)
+                    _feedbackMessage.value = msg
+                    return Result.failure(IllegalStateException(msg, err))
+                }
+            }
+
+            _uploadStatusText.value = "Mengirim laporan ke Dashboard Web..."
             val result = repository.submitExecutionLog(
                 userId = currentUserId,
                 userName = profile.name,
@@ -528,32 +600,55 @@ class SipantauSessionViewModel(
                 checklistDone = task.checklist.count { it.isChecked },
                 checklistTotal = task.checklist.size,
                 proofMode = task.proofMode,
-                beforePhotoPath = task.beforePhotoPath,
-                afterPhotoPath = task.afterPhotoPath,
+                beforePhotoPath = remoteBeforeRef,
+                afterPhotoPath = remoteAfterRef,
                 gpsLabel = gpsText
             )
             result.onSuccess {
                 _drafts.update { it - taskId }
-                _feedbackMessage.value = "Laporan ${task.title} berhasil dikirim ke Firestore."
+                _feedbackMessage.value = "Laporan & foto ${task.title} tersinkron ke Dashboard Web."
             }.onFailure { e ->
                 _feedbackMessage.value = FirestoreErrorHandler.friendlyMessage(e)
             }
+            result
+        } finally {
+            _uploadStatusText.value = null
+            _uploadProgress.value = null
         }
     }
 
-    fun completePatrolPoint(
+    suspend fun completePatrolPoint(
         patrol: CheckpointTask,
         conditionNote: String,
         photoPath: String?
-    ) {
-        val profile = currentProfileOrNull() ?: return
+    ): Result<Unit> {
+        val profile = currentProfileOrNull()
+            ?: return Result.failure(IllegalStateException("Profil petugas belum dimuat."))
         val gps = _liveGpsReading.value
         val gpsText = if (gps.hasFix) {
             "${OfficeConfig.formatCoordinates(gps.latitude, gps.longitude)} (${gps.distanceMeters} m)"
         } else {
             "GPS belum terkunci"
         }
-        viewModelScope.launch {
+        return try {
+            var remotePhotoRef: String? = null
+            if (!photoPath.isNullOrBlank()) {
+                _uploadStatusText.value = "Mengunggah foto bukti patroli..."
+                _uploadProgress.value = 0f
+                val res = StorageUploadHelper.uploadEvidencePhoto(
+                    folder = StorageUploadHelper.Folder.EXECUTIONS,
+                    userId = currentUserId,
+                    dateKey = repository.todayDateKey(),
+                    localPath = photoPath,
+                    onProgress = { _uploadProgress.value = it }
+                )
+                remotePhotoRef = res.getOrElse { err ->
+                    val msg = StorageUploadHelper.friendlyUploadError(err)
+                    _feedbackMessage.value = msg
+                    return Result.failure(IllegalStateException(msg, err))
+                }
+            }
+            _uploadStatusText.value = "Menyimpan hasil patroli..."
             val result = repository.submitExecutionLog(
                 userId = currentUserId,
                 userName = profile.name,
@@ -567,36 +662,65 @@ class SipantauSessionViewModel(
                 checklistTotal = patrol.checklist.size,
                 proofMode = ProofMode.AFTER_ONLY,
                 beforePhotoPath = null,
-                afterPhotoPath = photoPath,
+                afterPhotoPath = remotePhotoRef,
                 gpsLabel = gpsText
             )
-            _feedbackMessage.value = result.fold(
-                onSuccess = { "Patroli ${patrol.title} tersimpan ke Firestore." },
-                onFailure = { FirestoreErrorHandler.friendlyMessage(it) }
-            )
+            result.onSuccess {
+                _feedbackMessage.value = "Patroli ${patrol.title} tersinkron ke Dashboard Web."
+            }.onFailure { err ->
+                _feedbackMessage.value = FirestoreErrorHandler.friendlyMessage(err)
+            }
+            result
+        } finally {
+            _uploadStatusText.value = null
+            _uploadProgress.value = null
         }
     }
 
-    fun addGuestEntry(
+    suspend fun addGuestEntry(
         name: String,
         originAndPurpose: String,
         badgeNumber: String,
         idCardPhotoPath: String?
-    ) {
-        val profile = currentProfileOrNull() ?: return
-        viewModelScope.launch {
+    ): Result<Unit> {
+        val profile = currentProfileOrNull()
+            ?: return Result.failure(IllegalStateException("Profil petugas belum dimuat."))
+        return try {
+            var remoteKtpRef: String? = null
+            if (!idCardPhotoPath.isNullOrBlank()) {
+                _uploadStatusText.value = "Mengunggah foto KTP tamu..."
+                _uploadProgress.value = 0f
+                val res = StorageUploadHelper.uploadEvidencePhoto(
+                    folder = StorageUploadHelper.Folder.GUESTS,
+                    userId = currentUserId,
+                    dateKey = null,
+                    localPath = idCardPhotoPath,
+                    onProgress = { _uploadProgress.value = it }
+                )
+                remoteKtpRef = res.getOrElse { err ->
+                    val msg = StorageUploadHelper.friendlyUploadError(err)
+                    _feedbackMessage.value = msg
+                    return Result.failure(IllegalStateException(msg, err))
+                }
+            }
+            _uploadStatusText.value = "Menyimpan logbook tamu..."
             val result = repository.addGuestEntry(
                 userId = currentUserId,
                 officerName = profile.name,
                 visitorName = name,
                 originAndPurpose = originAndPurpose,
                 badgeNumber = badgeNumber,
-                idCardPhotoPath = idCardPhotoPath
+                idCardPhotoPath = remoteKtpRef
             )
-            _feedbackMessage.value = result.fold(
-                onSuccess = { "Tamu $name tersimpan di Firestore." },
-                onFailure = { FirestoreErrorHandler.friendlyMessage(it) }
-            )
+            result.onSuccess {
+                _feedbackMessage.value = "Tamu $name tersimpan & tersinkron ke Dashboard Web."
+            }.onFailure { err ->
+                _feedbackMessage.value = FirestoreErrorHandler.friendlyMessage(err)
+            }
+            result
+        } finally {
+            _uploadStatusText.value = null
+            _uploadProgress.value = null
         }
     }
 
@@ -610,19 +734,38 @@ class SipantauSessionViewModel(
         }
     }
 
-    fun submitIncident(
+    suspend fun submitIncident(
         title: String,
         location: String,
         priority: IncidentPriority,
         description: String,
         photoPath: String?
-    ) {
-        val profile = currentProfileOrNull() ?: return
+    ): Result<Unit> {
+        val profile = currentProfileOrNull()
+            ?: return Result.failure(IllegalStateException("Profil petugas belum dimuat."))
         val gps = _liveGpsReading.value
         val gpsText = if (gps.hasFix) {
             "${OfficeConfig.formatCoordinates(gps.latitude, gps.longitude)} (${gps.distanceMeters} m)"
         } else null
-        viewModelScope.launch {
+        return try {
+            var remotePhotoRef: String? = null
+            if (!photoPath.isNullOrBlank()) {
+                _uploadStatusText.value = "Mengunggah foto bukti insiden..."
+                _uploadProgress.value = 0f
+                val res = StorageUploadHelper.uploadEvidencePhoto(
+                    folder = StorageUploadHelper.Folder.INCIDENTS,
+                    userId = currentUserId,
+                    dateKey = null,
+                    localPath = photoPath,
+                    onProgress = { _uploadProgress.value = it }
+                )
+                remotePhotoRef = res.getOrElse { err ->
+                    val msg = StorageUploadHelper.friendlyUploadError(err)
+                    _feedbackMessage.value = msg
+                    return Result.failure(IllegalStateException(msg, err))
+                }
+            }
+            _uploadStatusText.value = "Mengirim tiket insiden..."
             val result = repository.submitIncident(
                 userId = currentUserId,
                 officerName = profile.name,
@@ -630,19 +773,22 @@ class SipantauSessionViewModel(
                 location = location,
                 priority = priority,
                 description = description,
-                photoPath = photoPath,
+                photoPath = remotePhotoRef,
                 gpsLabel = gpsText
             )
-            _feedbackMessage.value = result.fold(
-                onSuccess = {
-                    if (priority == IncidentPriority.SOS) {
-                        "Peringatan SOS darurat terkirim ke Firestore tera-benteng."
-                    } else {
-                        "Tiket insiden terkirim ke Firestore tera-benteng."
-                    }
-                },
-                onFailure = { FirestoreErrorHandler.friendlyMessage(it) }
-            )
+            result.onSuccess {
+                _feedbackMessage.value = if (priority == IncidentPriority.SOS) {
+                    "Peringatan SOS darurat terkirim ke Dashboard Web."
+                } else {
+                    "Tiket insiden terkirim ke Dashboard Web."
+                }
+            }.onFailure { err ->
+                _feedbackMessage.value = FirestoreErrorHandler.friendlyMessage(err)
+            }
+            result
+        } finally {
+            _uploadStatusText.value = null
+            _uploadProgress.value = null
         }
     }
 

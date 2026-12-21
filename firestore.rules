@@ -318,15 +318,15 @@ service cloud.firestore {
 
     match /checkpoints/{cpId} {
       allow get, list: if isSignedIn();
-      allow create: if isSignedIn()
+      allow create: if isSupervisorOrManager()
         && isValidId(cpId)
         && incoming().createdByUid == request.auth.uid
         && isValidCheckpoint(incoming());
-      allow update: if (isOwner(existing().createdByUid) || isSupervisorOrManager())
+      allow update: if isSupervisorOrManager()
         && incoming().createdByUid == existing().createdByUid
         && incoming().createdAt == existing().createdAt
         && isValidCheckpoint(incoming());
-      allow delete: if isOwner(existing().createdByUid) || isSupervisorOrManager();
+      allow delete: if isSupervisorOrManager();
     }
 
     match /shift_schedules/{schedId} {
