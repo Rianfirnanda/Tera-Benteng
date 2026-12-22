@@ -18,6 +18,7 @@ rules_version = '2';
 //   6. guest_logs/{guestId}
 //   7. incident_tickets/{ticketId}
 //   8. app_config/{configId} (office_geofence: shared GPS & geofence config)
+//   9. broadcast_notifications/{notifId} (custom push broadcasts from staff to officers)
 // ===============================================================
 
 service cloud.firestore {
@@ -292,6 +293,25 @@ service cloud.firestore {
         && d.updatedAt is timestamp && d.updatedAt <= request.time;
     }
 
+    function isValidBroadcastNotification(d) {
+      return d.keys().hasAll([
+          'title', 'body', 'targetDivision', 'priority',
+          'senderUid', 'senderName', 'senderRole', 'createdAt'
+        ])
+        && d.keys().hasOnly([
+          'title', 'body', 'targetDivision', 'priority',
+          'senderUid', 'senderName', 'senderRole', 'createdAt'
+        ])
+        && d.title is string && d.title.size() >= 2 && d.title.size() <= 100
+        && d.body is string && d.body.size() >= 2 && d.body.size() <= 500
+        && d.targetDivision in ['ALL', 'CLEANING', 'SECURITY']
+        && d.priority in ['NORMAL', 'URGENT']
+        && d.senderUid is string && d.senderUid == request.auth.uid
+        && d.senderName is string && d.senderName.size() >= 2 && d.senderName.size() <= 100
+        && d.senderRole in ['SUPERVISOR', 'MANAGER']
+        && d.createdAt is timestamp && d.createdAt <= request.time;
+    }
+
     match /users/{userId} {
       allow get: if isOwner(userId) || isSupervisorOrManager();
       allow list: if isSupervisorOrManager();
@@ -435,6 +455,16 @@ service cloud.firestore {
         && configId == 'office_geofence'
         && isValidOfficeGeofenceConfig(incoming());
       allow delete: if false;
+    }
+
+    match /broadcast_notifications/{notifId} {
+      allow get, list: if isSignedIn();
+      allow create: if isSupervisorOrManager()
+        && isValidId(notifId)
+        && incoming().senderUid == request.auth.uid
+        && isValidBroadcastNotification(incoming());
+      allow update: if false;
+      allow delete: if isManager();
     }
   }
 }

@@ -5,6 +5,7 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.data.AttendanceState
+import com.example.data.BroadcastNotification
 import com.example.data.CheckpointTask
 import com.example.data.Division
 import com.example.data.ExecutionLogItem
@@ -21,6 +22,7 @@ import com.example.data.TaskStatus
 import com.example.data.UserProfile
 import com.example.data.VerificationStatus
 import com.example.data.firebase.AttendanceLogDoc
+import com.example.data.firebase.BroadcastNotificationDoc
 import com.example.data.firebase.CheckpointDoc
 import com.example.data.firebase.ExecutionLogDoc
 import com.example.data.firebase.FirestoreErrorHandler
@@ -30,6 +32,7 @@ import com.example.data.firebase.ShiftScheduleDoc
 import com.example.data.firebase.SipantauFirestoreRepository
 import com.example.data.firebase.StorageUploadHelper
 import com.example.data.firebase.UserProfileDoc
+import com.example.utils.BroadcastNotificationHelper
 import com.example.utils.LocationHelper
 import com.example.utils.PhotoWatermarkHelper
 import com.google.firebase.firestore.FirebaseFirestoreException
@@ -232,6 +235,71 @@ class SipantauSessionViewModel(
             initialValue = emptyList()
         )
 
+    private val _readBroadcastVersion = MutableStateFlow(0)
+
+    private val rawBroadcasts: StateFlow<List<BroadcastNotificationDoc>> =
+        activeDivisionFlow.flatMapLatest { div ->
+            if (div == null) flowOf(emptyList())
+            else repository.observeBroadcastNotifications()
+                .catchFirestore("broadcast_notifications") { emptyList() }
+        }.stateIn(
+            scope = viewModelScope,
+            started = SharingStarted.Eagerly,
+            initialValue = emptyList()
+        )
+
+    val broadcastNotifications: StateFlow<List<BroadcastNotification>> = combine(
+        rawBroadcasts,
+        activeDivisionFlow
+    ) { docs, div ->
+        if (div == null) emptyList()
+        else docs.map { it.toDomain() }.filter { it.matchesDivision(div) }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.Eagerly,
+        initialValue = emptyList()
+    )
+
+    val unreadBroadcastCount: StateFlow<Int> = combine(
+        broadcastNotifications,
+        _readBroadcastVersion
+    ) { items, _ ->
+        val readIds = BroadcastNotificationHelper.getReadIds(appContext)
+        items.count { it.id.isNotBlank() && it.id !in readIds }
+    }.stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.Eagerly,
+        initialValue = 0
+    )
+
+    init {
+        viewModelScope.launch {
+            broadcastNotifications.collect { list ->
+                val posted = BroadcastNotificationHelper.processIncoming(appContext, list)
+                if (posted.isNotEmpty()) {
+                    _feedbackMessage.value = "Pengumuman baru: ${posted.first().title}"
+                }
+            }
+        }
+    }
+
+    fun retryUndeliveredBroadcasts() {
+        val list = broadcastNotifications.value
+        val posted = BroadcastNotificationHelper.processIncoming(appContext, list)
+        _readBroadcastVersion.update { it + 1 }
+        if (posted.isNotEmpty()) {
+            _feedbackMessage.value = "Pengumuman baru: ${posted.first().title}"
+        }
+    }
+
+    fun markAllBroadcastsRead() {
+        BroadcastNotificationHelper.markAllRead(
+            appContext,
+            broadcastNotifications.value.map { it.id }
+        )
+        _readBroadcastVersion.update { it + 1 }
+    }
+
     val attendanceState: StateFlow<AttendanceState> = rawAttendanceLogs.map { logs ->
         val todayKey = repository.todayDateKey()
         val latestToday = logs.firstOrNull { it.dateKey == todayKey }
@@ -364,6 +432,16 @@ class SipantauSessionViewModel(
 
     suspend fun refreshLiveGps() {
         _liveGpsReading.value = LocationHelper.fetchLiveGpsStatus(appContext)
+    }
+
+    fun bindCurrentDevice() {
+        viewModelScope.launch {
+            val result = repository.bindDeviceId(currentUserId, deviceId)
+            result.onFailure { e ->
+                Log.w(TAG, "Gagal mengikat deviceId ke profil", e)
+                _feedbackMessage.value = FirestoreErrorHandler.friendlyMessage(e)
+            }
+        }
     }
 
     private fun currentProfileOrNull(): UserProfile? =

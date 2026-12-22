@@ -226,7 +226,7 @@ export default function AuditFotoPage() {
       {/* Layout 3-Panel responsif: Antrian | Detail Kegiatan | Status & Insiden */}
       <div className="grid gap-4 md:grid-cols-[16rem_1fr] xl:grid-cols-[17.5rem_1fr_19rem]">
         {/* Panel Kiri: Daftar Antrian */}
-        <div className="space-y-2">
+        <div className="min-w-0 space-y-2">
           <div className="rounded-t-md bg-bps px-3 py-2 text-xs font-semibold text-white">
             Antrian Verifikasi ({queue.length})
           </div>
@@ -425,7 +425,10 @@ export default function AuditFotoPage() {
                       <Cell key={s.name} fill={s.color} />
                     ))}
                   </Pie>
-                  <Tooltip />
+                  <Tooltip
+                    wrapperStyle={{ zIndex: 20, maxWidth: "200px" }}
+                    contentStyle={{ borderRadius: 8, borderColor: "#DDE3EC", fontSize: 12 }}
+                  />
                 </PieChart>
               </ResponsiveContainer>
               <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
@@ -437,12 +440,12 @@ export default function AuditFotoPage() {
             </div>
             <div className="mt-3 space-y-1.5 text-xs">
               {statusSlices.map((s) => (
-                <div key={s.name} className="flex items-center justify-between">
-                  <span className="flex items-center gap-2 text-muted">
-                    <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: s.color }} />
-                    {s.name}
+                <div key={s.name} className="flex items-center justify-between gap-3">
+                  <span className="flex min-w-0 items-center gap-2 text-muted">
+                    <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: s.color }} />
+                    <span className="truncate">{s.name}</span>
                   </span>
-                  <span className="font-semibold text-ink tabular-nums">
+                  <span className="shrink-0 whitespace-nowrap font-semibold text-ink tabular-nums">
                     {s.value} ({pct(s.value, counts.total)}%)
                   </span>
                 </div>

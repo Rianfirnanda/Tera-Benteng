@@ -33,6 +33,7 @@ import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Refresh
@@ -47,10 +48,12 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -65,6 +68,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.example.data.CheckpointTask
 import com.example.data.Division
+import com.example.data.LiveGpsReading
 import com.example.data.ProofMode
 import com.example.data.TaskFrequency
 import com.example.data.TaskStatus
@@ -81,6 +85,7 @@ import com.example.ui.theme.SipantauThemeTokens
 import com.example.ui.theme.tabular
 import com.example.utils.PhotoWatermarkHelper
 import com.example.utils.QrMatcher
+import com.example.utils.RoomGeofenceCheck
 import kotlinx.coroutines.launch
 import java.io.File
 import java.text.SimpleDateFormat
@@ -91,6 +96,8 @@ import java.util.Locale
 fun SecurityPatrolScreen(
     patrols: List<CheckpointTask>,
     canManageCheckpoints: Boolean,
+    gpsReading: LiveGpsReading,
+    onRefreshGps: suspend () -> LiveGpsReading,
     uploadProgress: Float?,
     uploadStatusText: String?,
     onCapturePatrolPhoto: suspend (patrol: CheckpointTask, sourceFile: File) -> String?,
@@ -103,11 +110,15 @@ fun SecurityPatrolScreen(
         scheduleWindow: String,
         proofMode: ProofMode,
         routeOrder: Int,
-        checklistItems: List<String>
+        checklistItems: List<String>,
+        latitude: Double?,
+        longitude: Double?,
+        radiusMeters: Int?
     ) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val statusColors = SipantauThemeTokens.status
+    val scope = rememberCoroutineScope()
     val doneCount = patrols.count { it.status == TaskStatus.DONE }
     val totalCount = patrols.size
     val progress = if (totalCount > 0) doneCount.toFloat() / totalCount else 0f
@@ -116,6 +127,12 @@ fun SecurityPatrolScreen(
     var activePatrol by remember { mutableStateOf<CheckpointTask?>(null) }
     var showAddSheet by remember { mutableStateOf(false) }
     var showQrScannerSheet by remember { mutableStateOf(false) }
+    var gpsBlockNotice by remember { mutableStateOf<String?>(null) }
+    var isRefreshingGps by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        onRefreshGps()
+    }
 
     LazyColumn(
         modifier = modifier
@@ -171,6 +188,53 @@ fun SecurityPatrolScreen(
                         modifier = Modifier.testTag("sec_open_qr_scanner_button")
                     )
                 }
+                gpsBlockNotice?.let { notice ->
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(MaterialTheme.colorScheme.errorContainer, RoundedCornerShape(8.dp))
+                            .padding(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.MyLocation,
+                            contentDescription = null,
+                            tint = statusColors.dangerText,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Validasi GPS pos patroli gagal",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = statusColors.dangerText
+                            )
+                            Text(
+                                text = notice,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = statusColors.dangerText
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    SecondaryFlatButton(
+                        text = if (isRefreshingGps) "Memuat GPS..." else "Segarkan GPS",
+                        leadingIcon = Icons.Rounded.MyLocation,
+                        enabled = !isRefreshingGps,
+                        onClick = {
+                            scope.launch {
+                                isRefreshingGps = true
+                                val fresh = onRefreshGps()
+                                isRefreshingGps = false
+                                if (fresh.hasFix && !fresh.isMockDetected) {
+                                    gpsBlockNotice = null
+                                }
+                            }
+                        },
+                        modifier = Modifier.testTag("sec_qr_refresh_gps_button")
+                    )
+                }
             }
         }
 
@@ -209,6 +273,9 @@ fun SecurityPatrolScreen(
                 val isRejected = point.status == TaskStatus.REJECTED
                 val isNextAllowed = point.id == nextPendingId || isRejected
                 val isLocked = !isDone && !isNextAllowed
+                val pointGeo = remember(point, gpsReading) {
+                    QrMatcher.evaluateRoomGeofence(point, gpsReading)
+                }
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -295,10 +362,22 @@ fun SecurityPatrolScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                                 if (point.hasCoordinates) {
+                                    val (geoText, geoColor) = when (pointGeo) {
+                                        is RoomGeofenceCheck.Allowed -> {
+                                            "GPS: ${pointGeo.distanceMeters} m ≤ ${pointGeo.radiusMeters} m" to statusColors.successText
+                                        }
+                                        is RoomGeofenceCheck.Blocked -> {
+                                            if (pointGeo.distanceMeters != null) {
+                                                "GPS: ${pointGeo.distanceMeters} m > ${pointGeo.radiusMeters} m" to statusColors.dangerText
+                                            } else {
+                                                "GPS wajib aktif ≤ ${pointGeo.radiusMeters ?: (point.radiusMeters ?: 25)} m" to statusColors.warningText
+                                            }
+                                        }
+                                    }
                                     Text(
-                                        text = "GPS titik pos ≤ ${point.radiusMeters ?: 25} m",
+                                        text = geoText,
                                         style = MaterialTheme.typography.labelSmall.tabular(),
-                                        color = statusColors.successText
+                                        color = geoColor
                                     )
                                 }
                             }
@@ -345,7 +424,14 @@ fun SecurityPatrolScreen(
                                 Spacer(modifier = Modifier.height(8.dp))
                                 PrimaryFlatButton(
                                     text = "Ulangi patroli titik ini",
-                                    onClick = { activePatrol = point },
+                                    onClick = {
+                                        if (pointGeo is RoomGeofenceCheck.Blocked) {
+                                            gpsBlockNotice = pointGeo.message
+                                        } else {
+                                            gpsBlockNotice = null
+                                            activePatrol = point
+                                        }
+                                    },
                                     leadingIcon = Icons.Rounded.Refresh,
                                     containerColor = MaterialTheme.colorScheme.error,
                                     modifier = Modifier.testTag("sec_retry_patrol_${point.qrCode}")
@@ -354,7 +440,14 @@ fun SecurityPatrolScreen(
                             isNextAllowed -> {
                                 PrimaryFlatButton(
                                     text = "Catat patroli titik ini",
-                                    onClick = { activePatrol = point },
+                                    onClick = {
+                                        if (pointGeo is RoomGeofenceCheck.Blocked) {
+                                            gpsBlockNotice = pointGeo.message
+                                        } else {
+                                            gpsBlockNotice = null
+                                            activePatrol = point
+                                        }
+                                    },
                                     leadingIcon = Icons.Rounded.QrCodeScanner,
                                     modifier = Modifier.testTag("sec_scan_patrol_${point.qrCode}")
                                 )
@@ -411,8 +504,11 @@ fun SecurityPatrolScreen(
         PatrolQrScannerSheet(
             patrols = patrols,
             nextPendingId = nextPendingId,
+            gpsReading = gpsReading,
+            onRefreshGps = onRefreshGps,
             onMatched = { matched ->
                 showQrScannerSheet = false
+                gpsBlockNotice = null
                 activePatrol = matched
             },
             onDismiss = { showQrScannerSheet = false }
@@ -440,8 +536,10 @@ fun SecurityPatrolScreen(
         AddCheckpointSheet(
             division = Division.SECURITY,
             suggestedOrder = patrols.size + 1,
-            onSubmit = { qr, title, area, freq, window, proof, order, items ->
-                onCreateCheckpoint(qr, title, area, freq, window, proof, order, items)
+            gpsReading = gpsReading,
+            onRefreshGps = { onRefreshGps() },
+            onSubmit = { qr, title, area, freq, window, proof, order, items, lat, lng, radius ->
+                onCreateCheckpoint(qr, title, area, freq, window, proof, order, items, lat, lng, radius)
                 showAddSheet = false
             },
             onDismiss = { showAddSheet = false }
@@ -454,12 +552,16 @@ fun SecurityPatrolScreen(
 private fun PatrolQrScannerSheet(
     patrols: List<CheckpointTask>,
     nextPendingId: String?,
+    gpsReading: LiveGpsReading,
+    onRefreshGps: suspend () -> LiveGpsReading,
     onMatched: (CheckpointTask) -> Unit,
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
     val statusColors = SipantauThemeTokens.status
+    val latestGps by rememberUpdatedState(gpsReading)
 
     var hasCameraPermission by remember {
         mutableStateOf(
@@ -469,6 +571,8 @@ private fun PatrolQrScannerSheet(
     }
     var isScanningActive by remember { mutableStateOf(true) }
     var scanNotice by remember { mutableStateOf<String?>(null) }
+    var scanNeedsGpsRefresh by remember { mutableStateOf(false) }
+    var isRefreshingGps by remember { mutableStateOf(false) }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -520,20 +624,34 @@ private fun PatrolQrScannerSheet(
                             when {
                                 match == null -> {
                                     isScanningActive = false
+                                    scanNeedsGpsRefresh = false
                                     scanNotice = "QR tidak dikenal ($rawCode). Pastikan stiker berasal dari Dashboard Web divisi Security."
                                 }
                                 match.status == TaskStatus.DONE -> {
                                     isScanningActive = false
+                                    scanNeedsGpsRefresh = false
                                     scanNotice = "Titik ${match.title} sudah selesai tercatat hari ini."
                                 }
                                 match.id != nextPendingId && match.status != TaskStatus.REJECTED -> {
                                     val nextTitle = patrols.firstOrNull { it.id == nextPendingId }?.title
                                     isScanningActive = false
+                                    scanNeedsGpsRefresh = false
                                     scanNotice = "Titik ${match.title} masih terkunci. Pindai ${nextTitle ?: "titik sebelumnya"} terlebih dahulu sesuai urutan rute."
                                 }
                                 else -> {
-                                    isScanningActive = false
-                                    onMatched(match)
+                                    val geoCheck = QrMatcher.evaluateRoomGeofence(match, latestGps)
+                                    when (geoCheck) {
+                                        is RoomGeofenceCheck.Allowed -> {
+                                            isScanningActive = false
+                                            scanNeedsGpsRefresh = false
+                                            onMatched(match)
+                                        }
+                                        is RoomGeofenceCheck.Blocked -> {
+                                            isScanningActive = false
+                                            scanNeedsGpsRefresh = true
+                                            scanNotice = geoCheck.message
+                                        }
+                                    }
                                 }
                             }
                         },
@@ -591,15 +709,55 @@ private fun PatrolQrScannerSheet(
                         color = statusColors.dangerText
                     )
                 }
-                SecondaryFlatButton(
-                    text = "Pindai ulang",
-                    leadingIcon = Icons.Rounded.Refresh,
-                    onClick = {
-                        scanNotice = null
-                        isScanningActive = true
-                    },
-                    modifier = Modifier.testTag("sec_qr_rescan_button")
-                )
+                if (scanNeedsGpsRefresh) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        SecondaryFlatButton(
+                            text = if (isRefreshingGps) "Memuat..." else "Segarkan GPS",
+                            leadingIcon = Icons.Rounded.MyLocation,
+                            enabled = !isRefreshingGps,
+                            onClick = {
+                                scope.launch {
+                                    isRefreshingGps = true
+                                    val fresh = onRefreshGps()
+                                    isRefreshingGps = false
+                                    if (fresh.hasFix && !fresh.isMockDetected) {
+                                        scanNotice = null
+                                        scanNeedsGpsRefresh = false
+                                        isScanningActive = true
+                                    }
+                                }
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("sec_qr_sheet_refresh_gps_button")
+                        )
+                        SecondaryFlatButton(
+                            text = "Pindai ulang",
+                            leadingIcon = Icons.Rounded.Refresh,
+                            onClick = {
+                                scanNotice = null
+                                scanNeedsGpsRefresh = false
+                                isScanningActive = true
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("sec_qr_rescan_button")
+                        )
+                    }
+                } else {
+                    SecondaryFlatButton(
+                        text = "Pindai ulang",
+                        leadingIcon = Icons.Rounded.Refresh,
+                        onClick = {
+                            scanNotice = null
+                            isScanningActive = true
+                        },
+                        modifier = Modifier.testTag("sec_qr_rescan_button")
+                    )
+                }
             }
         }
     }

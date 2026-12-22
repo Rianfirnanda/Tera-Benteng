@@ -54,6 +54,15 @@
   z-index: 1;
 }
 
+.leaflet-control-attribution {
+  max-width: 100% !important;
+  font-size: 9px !important;
+  line-height: 1.25 !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
 .overflow-x-auto {
   -webkit-overflow-scrolling: touch;
 }
@@ -61,7 +70,7 @@
 @layer components {
   /* FlatCard: hairline 1px, radius 12, tanpa bayangan/gradient */
   .card {
-    @apply rounded-md border border-outline bg-surface p-3.5 sm:p-4;
+    @apply min-w-0 rounded-md border border-outline bg-surface p-3.5 sm:p-4;
   }
   .card-pad-lg {
     @apply p-4 sm:p-5;
@@ -72,19 +81,19 @@
     @apply inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded px-4 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-[48px];
   }
   .btn-primary {
-    @apply btn bg-primary text-white hover:bg-launcher;
+    @apply inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded bg-primary px-4 text-sm font-semibold text-white transition-colors hover:bg-launcher disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-[48px];
   }
   .btn-success {
-    @apply btn bg-success text-white hover:bg-success-text;
+    @apply inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded bg-success px-4 text-sm font-semibold text-white transition-colors hover:bg-success-text disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-[48px];
   }
   .btn-danger {
-    @apply btn bg-danger text-white hover:bg-danger-text;
+    @apply inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded bg-danger px-4 text-sm font-semibold text-white transition-colors hover:bg-danger-text disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-[48px];
   }
   .btn-secondary {
-    @apply btn border border-outline bg-surface text-ink hover:bg-surface-2;
+    @apply inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded border border-outline bg-surface px-4 text-sm font-semibold text-ink transition-colors hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-[48px];
   }
   .btn-sm {
-    @apply min-h-[36px] w-auto px-3 text-xs;
+    @apply min-h-[36px] w-auto px-3 text-xs sm:min-h-[36px];
   }
 
   .input {
@@ -96,25 +105,25 @@
 
   /* StatusChip: kapsul, ikon + teks */
   .chip {
-    @apply inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold leading-[14px];
+    @apply inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold leading-[14px];
   }
   .chip-success {
-    @apply chip bg-success-container text-success-text;
+    @apply inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-success-container px-2.5 py-1 text-[11px] font-semibold leading-[14px] text-success-text;
   }
   .chip-warning {
-    @apply chip bg-warning-container text-warning-text;
+    @apply inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-warning-container px-2.5 py-1 text-[11px] font-semibold leading-[14px] text-warning-text;
   }
   .chip-danger {
-    @apply chip bg-danger-container text-danger-text;
+    @apply inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-danger-container px-2.5 py-1 text-[11px] font-semibold leading-[14px] text-danger-text;
   }
   .chip-primary {
-    @apply chip bg-primary-container text-primary;
+    @apply inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-primary-container px-2.5 py-1 text-[11px] font-semibold leading-[14px] text-primary;
   }
   .chip-secondary {
-    @apply chip bg-secondary-container text-secondary-onContainer;
+    @apply inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-secondary-container px-2.5 py-1 text-[11px] font-semibold leading-[14px] text-secondary-onContainer;
   }
   .chip-neutral {
-    @apply chip bg-surface-2 text-muted;
+    @apply inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-surface-2 px-2.5 py-1 text-[11px] font-semibold leading-[14px] text-muted;
   }
 
   /* MetricCell */

@@ -392,12 +392,12 @@ export default function BerandaPage() {
       </div>
 
       {/* Baris Tengah: Distribusi Tugas Donut, Kinerja per Unit, Peta Geofence (Hal. 3) */}
-      <div className="grid items-stretch gap-4 lg:grid-cols-12">
+      <div className="grid grid-cols-1 items-stretch gap-4 lg:grid-cols-2 2xl:grid-cols-12">
         {/* Donut Distribusi Tugas Hari Ini */}
-        <section className="card flex flex-col lg:col-span-4">
+        <section className="card flex min-w-0 flex-col overflow-hidden 2xl:col-span-4">
           <SectionHeader title="Distribusi Tugas Hari Ini" />
-          <div className="flex flex-1 flex-col items-center justify-center gap-3 sm:flex-row lg:flex-col xl:flex-row">
-            <div className="relative h-44 w-44 shrink-0">
+          <div className="flex flex-1 flex-col items-center justify-center gap-4">
+            <div className="relative h-40 w-40 shrink-0">
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie
@@ -407,8 +407,8 @@ export default function BerandaPage() {
                         : [{ name: "Kosong", value: 1, color: "#EEF2F7" }]
                     }
                     dataKey="value"
-                    innerRadius={48}
-                    outerRadius={70}
+                    innerRadius={46}
+                    outerRadius={68}
                     paddingAngle={taskDist.total > 0 ? 2 : 0}
                     stroke="none"
                   >
@@ -419,7 +419,15 @@ export default function BerandaPage() {
                       <Cell key={s.name} fill={s.color} />
                     ))}
                   </Pie>
-                  <Tooltip />
+                  <Tooltip
+                    wrapperStyle={{ zIndex: 20, maxWidth: "200px" }}
+                    contentStyle={{
+                      borderRadius: 8,
+                      borderColor: "#DDE3EC",
+                      fontSize: 12,
+                      padding: "6px 10px",
+                    }}
+                  />
                 </PieChart>
               </ResponsiveContainer>
               <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
@@ -431,12 +439,15 @@ export default function BerandaPage() {
             </div>
             <div className="w-full space-y-2 text-xs">
               {taskDist.slices.map((s) => (
-                <div key={s.name} className="flex items-center justify-between gap-2">
-                  <span className="flex items-center gap-2 text-muted">
-                    <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: s.color }} />
-                    {s.name}
+                <div key={s.name} className="flex items-center justify-between gap-3">
+                  <span className="flex min-w-0 items-center gap-2 text-muted">
+                    <span
+                      className="h-2.5 w-2.5 shrink-0 rounded-full"
+                      style={{ backgroundColor: s.color }}
+                    />
+                    <span className="truncate">{s.name}</span>
                   </span>
-                  <span className="font-semibold text-ink tabular-nums">
+                  <span className="shrink-0 whitespace-nowrap font-semibold text-ink tabular-nums">
                     {s.value} ({pct(s.value, taskDist.total)}%)
                   </span>
                 </div>
@@ -446,46 +457,76 @@ export default function BerandaPage() {
         </section>
 
         {/* Kinerja per Unit */}
-        <section className="card flex flex-col justify-between lg:col-span-4">
+        <section className="card flex min-w-0 flex-col justify-between overflow-hidden 2xl:col-span-4">
           <div>
             <SectionHeader title="Kinerja per Unit" />
             <div className="space-y-4 pt-1">
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                   <DivisionChip division="CLEANING" />
-                  <span className="font-semibold text-ink tabular-nums">
+                  <span className="whitespace-nowrap font-semibold text-ink tabular-nums">
                     {unitPerf.cleaning.pct}% ({unitPerf.cleaning.done}/{unitPerf.cleaning.total})
                   </span>
                 </div>
                 <FlatProgressBar value={unitPerf.cleaning.pct} tone="primary" />
+                <div className="text-[11px] text-muted tabular-nums">
+                  {unitPerf.cleaning.count} laporan masuk hari ini
+                </div>
               </div>
 
               <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                   <DivisionChip division="SECURITY" />
-                  <span className="font-semibold text-ink tabular-nums">
+                  <span className="whitespace-nowrap font-semibold text-ink tabular-nums">
                     {unitPerf.security.pct}% ({unitPerf.security.done}/{unitPerf.security.total})
                   </span>
                 </div>
                 <FlatProgressBar value={unitPerf.security.pct} tone="success" />
+                <div className="text-[11px] text-muted tabular-nums">
+                  {unitPerf.security.count} laporan masuk hari ini
+                </div>
               </div>
             </div>
           </div>
 
-          <div className="mt-4 rounded-md bg-surface-2 p-3 text-xs text-muted">
-            Persentase dihitung dari item checklist terselesaikan dibanding total item pada laporan hari ini.
+          <div className="mt-4 space-y-2.5">
+            <div className="grid grid-cols-3 gap-2">
+              <div className="metric">
+                <span className="text-base font-bold text-success-text tabular-nums">
+                  {taskDist.approved}
+                </span>
+                <span className="text-[10px] text-muted">Disetujui</span>
+              </div>
+              <div className="metric">
+                <span className="text-base font-bold text-warning-text tabular-nums">
+                  {taskDist.pending}
+                </span>
+                <span className="text-[10px] text-muted">Menunggu</span>
+              </div>
+              <div className="metric">
+                <span className="text-base font-bold text-danger-text tabular-nums">
+                  {taskDist.rejected}
+                </span>
+                <span className="text-[10px] text-muted">Revisi</span>
+              </div>
+            </div>
+            <div className="rounded-md bg-surface-2 p-2.5 text-xs text-muted">
+              Persentase dihitung dari item checklist terselesaikan dibanding total item laporan hari ini.
+            </div>
           </div>
         </section>
 
         {/* Peta Lokasi Petugas Realtime */}
-        <section className="card flex flex-col lg:col-span-4">
+        <section className="card flex min-w-0 flex-col overflow-hidden lg:col-span-2 2xl:col-span-4">
           <SectionHeader
             title="Peta Lokasi Petugas"
             right={
-              <span className="text-xs text-muted tabular-nums">{attToday.length} check-in</span>
+              <span className="whitespace-nowrap text-xs font-medium text-muted tabular-nums">
+                {attToday.length} check-in
+              </span>
             }
           />
-          <div className="flex-1">
+          <div className="min-w-0 flex-1">
             <GeofenceMap logs={attToday} office={office} />
           </div>
           <div className="mt-3 flex flex-wrap items-center gap-1.5">
@@ -497,7 +538,7 @@ export default function BerandaPage() {
       </div>
 
       {/* Grafik Kehadiran 7 Hari */}
-      <section className="card">
+      <section className="card overflow-hidden">
         <SectionHeader
           title="Tren Kehadiran 7 Hari Terakhir"
           right={
@@ -522,11 +563,11 @@ export default function BerandaPage() {
       </section>
 
       {/* Baris Bawah: Aktivitas Terbaru & Daftar Insiden Aktif (Hal. 3) */}
-      <div className="grid gap-4 lg:grid-cols-12">
-        <section className="card overflow-x-auto !p-0 lg:col-span-7">
-          <div className="flex items-center justify-between border-b border-outline px-4 py-3">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+        <section className="card min-w-0 overflow-x-auto !p-0 xl:col-span-7">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-outline px-4 py-3">
             <h2>Aktivitas Terbaru (Real Time)</h2>
-            <Link to="/audit-foto" className="text-xs font-semibold text-primary hover:underline">
+            <Link to="/audit-foto" className="whitespace-nowrap text-xs font-semibold text-primary hover:underline">
               Lihat Semua →
             </Link>
           </div>
@@ -582,10 +623,10 @@ export default function BerandaPage() {
           </table>
         </section>
 
-        <section className="card overflow-x-auto !p-0 lg:col-span-5">
-          <div className="flex items-center justify-between border-b border-outline px-4 py-3">
+        <section className="card min-w-0 overflow-x-auto !p-0 xl:col-span-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-outline px-4 py-3">
             <h2>Daftar Insiden Aktif</h2>
-            <Link to="/insiden" className="text-xs font-semibold text-primary hover:underline">
+            <Link to="/insiden" className="whitespace-nowrap text-xs font-semibold text-primary hover:underline">
               Lihat Semua →
             </Link>
           </div>

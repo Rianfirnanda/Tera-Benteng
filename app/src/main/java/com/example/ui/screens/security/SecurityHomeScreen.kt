@@ -78,6 +78,8 @@ fun SecurityHomeScreen(
     onNavigateToGuests: () -> Unit,
     onNavigateToSchedule: () -> Unit,
     onOpenSosReport: () -> Unit,
+    unreadBroadcastCount: Int = 0,
+    onOpenNotifications: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val statusColors = SipantauThemeTokens.status
@@ -99,7 +101,10 @@ fun SecurityHomeScreen(
             .background(MaterialTheme.colorScheme.background)
     ) {
         // 1. Header Biru Institusional BPS (Hal. 2)
-        BpsInstitutionalHeader(badgeCount = remainingPatrols)
+        BpsInstitutionalHeader(
+            badgeCount = unreadBroadcastCount,
+            onNotificationsClick = onOpenNotifications
+        )
 
         LazyColumn(
             modifier = Modifier

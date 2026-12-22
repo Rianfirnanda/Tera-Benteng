@@ -24,5 +24,6 @@ export const NAV_ITEMS: NavItem[] = [
   { path: "/buku-tamu", label: "Buku Tamu", icon: "book", module: "4.7", roles: BOTH, ready: true },
   { path: "/insiden", label: "Insiden & SOS", icon: "siren", module: "4.8", roles: BOTH, ready: true },
   { path: "/laporan", label: "Laporan KPI/SLA", icon: "chart", module: "4.9", roles: BOTH, ready: true },
+  { path: "/broadcast", label: "Broadcast Notif", icon: "bell", module: "4.11", roles: BOTH, ready: true },
   { path: "/pengaturan", label: "Pengaturan GPS", icon: "settings", module: "4.10", roles: ["MANAGER"], ready: true },
 ];

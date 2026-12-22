@@ -71,6 +71,8 @@ fun CleaningHomeScreen(
     onNavigateToTasks: () -> Unit,
     onNavigateToHistory: () -> Unit,
     onOpenTaskChecklist: (CheckpointTask) -> Unit,
+    unreadBroadcastCount: Int = 0,
+    onOpenNotifications: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val statusColors = SipantauThemeTokens.status
@@ -92,7 +94,10 @@ fun CleaningHomeScreen(
             .background(MaterialTheme.colorScheme.background)
     ) {
         // 1. Header Biru Institusional BPS (Hal. 1)
-        BpsInstitutionalHeader(badgeCount = pendingCount)
+        BpsInstitutionalHeader(
+            badgeCount = unreadBroadcastCount,
+            onNotificationsClick = onOpenNotifications
+        )
 
         LazyColumn(
             modifier = Modifier

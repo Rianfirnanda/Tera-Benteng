@@ -3,12 +3,24 @@ import Icon, { type IconName } from "./Icon";
 
 export type Tone = "success" | "warning" | "danger" | "primary" | "secondary" | "neutral";
 
+const CHIP_BASE =
+  "inline-flex max-w-full shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold leading-[14px]";
+
+const CHIP_CLASSES: Record<Tone, string> = {
+  success: `${CHIP_BASE} bg-success-container text-success-text`,
+  warning: `${CHIP_BASE} bg-warning-container text-warning-text`,
+  danger: `${CHIP_BASE} bg-danger-container text-danger-text`,
+  primary: `${CHIP_BASE} bg-primary-container text-primary`,
+  secondary: `${CHIP_BASE} bg-secondary-container text-secondary-onContainer`,
+  neutral: `${CHIP_BASE} bg-surface-2 text-muted`,
+};
+
 /** Padanan StatusChip Android: selalu ikon + teks, tidak hanya warna. */
 export function StatusChip({ label, icon, tone }: { label: string; icon: IconName; tone: Tone }) {
   return (
-    <span className={`chip-${tone}`}>
-      <Icon name={icon} size={14} />
-      {label}
+    <span className={CHIP_CLASSES[tone]}>
+      <Icon name={icon} size={13} className="shrink-0" />
+      <span className="truncate">{label}</span>
     </span>
   );
 }
@@ -31,9 +43,9 @@ export function VerificationChip({ status }: { status: VerificationStatus }) {
 /** Padanan SectionHeader Android. */
 export function SectionHeader({ title, right }: { title: string; right?: React.ReactNode }) {
   return (
-    <div className="mb-3 flex items-center justify-between gap-2">
-      <h2>{title}</h2>
-      {right}
+    <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+      <h2 className="min-w-0 break-words">{title}</h2>
+      {right && <div className="shrink-0">{right}</div>}
     </div>
   );
 }

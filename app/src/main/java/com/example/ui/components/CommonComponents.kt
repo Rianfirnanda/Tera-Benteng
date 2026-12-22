@@ -44,6 +44,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -460,6 +461,7 @@ val BpsNavyHeader = Color(0xFF0D3B7A)
 fun BpsInstitutionalHeader(
     badgeCount: Int = 0,
     onBack: (() -> Unit)? = null,
+    onNotificationsClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val status = SipantauThemeTokens.status
@@ -499,32 +501,46 @@ fun BpsInstitutionalHeader(
             )
         }
         if (onBack == null) {
-            Box(
-                modifier = Modifier.size(36.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Notifications,
-                    contentDescription = "Notifikasi",
-                    tint = Color.White,
-                    modifier = Modifier.size(22.dp)
-                )
-                if (badgeCount > 0) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.TopEnd)
-                            .clip(CircleShape)
-                            .background(status.sosRed)
-                            .padding(horizontal = 5.dp, vertical = 1.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = if (badgeCount > 99) "99+" else badgeCount.toString(),
-                            style = MaterialTheme.typography.labelSmall.tabular().copy(fontWeight = FontWeight.Bold),
-                            color = Color.White
-                        )
+            val bellContent: @Composable () -> Unit = {
+                Box(
+                    modifier = Modifier.size(36.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Notifications,
+                        contentDescription = if (badgeCount > 0) "Notifikasi, $badgeCount belum dibaca" else "Notifikasi",
+                        tint = Color.White,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    if (badgeCount > 0) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .clip(CircleShape)
+                                .background(status.sosRed)
+                                .padding(horizontal = 5.dp, vertical = 1.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = if (badgeCount > 99) "99+" else badgeCount.toString(),
+                                style = MaterialTheme.typography.labelSmall.tabular().copy(fontWeight = FontWeight.Bold),
+                                color = Color.White
+                            )
+                        }
                     }
                 }
+            }
+            if (onNotificationsClick != null) {
+                IconButton(
+                    onClick = onNotificationsClick,
+                    modifier = Modifier
+                        .size(48.dp)
+                        .testTag("header_notifications_button")
+                ) {
+                    bellContent()
+                }
+            } else {
+                bellContent()
             }
         }
     }

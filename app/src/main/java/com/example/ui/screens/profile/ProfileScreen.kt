@@ -44,7 +44,9 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.example.BuildConfig
 import com.example.data.KpiMetrics
 import com.example.data.UserProfile
 import com.example.ui.components.FlatCard
@@ -326,6 +328,16 @@ fun ProfileScreen(
                 borderColor = MaterialTheme.colorScheme.error.copy(alpha = 0.5f),
                 contentColor = statusColors.dangerText,
                 modifier = Modifier.testTag("profile_logout_button")
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(
+                text = "Tera Benteng · Versi ${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})",
+                style = MaterialTheme.typography.labelSmall.tabular(),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("profile_app_version")
             )
             Spacer(modifier = Modifier.height(12.dp))
         }

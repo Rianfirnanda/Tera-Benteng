@@ -179,7 +179,7 @@ export function SingleRoomQrPrintView({
         {/* Badge divisi & jadwal */}
         <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
           <DivisionChip division={checkpoint.division} />
-          <span className="chip-neutral">
+          <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-surface-2 px-2.5 py-1 text-[11px] font-semibold leading-[14px] text-muted">
             {FREQ_LABEL[checkpoint.frequency]} · {checkpoint.scheduleWindow}
           </span>
         </div>

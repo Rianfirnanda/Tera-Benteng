@@ -167,6 +167,21 @@ export interface OfficeGeofenceConfigDoc {
   updatedAt: Timestamp;
 }
 
+export type BroadcastTarget = "ALL" | Division;
+export type BroadcastPriority = "NORMAL" | "URGENT";
+
+/** /broadcast_notifications/{notifId} */
+export interface BroadcastNotificationDoc {
+  title: string;
+  body: string;
+  targetDivision: BroadcastTarget;
+  priority: BroadcastPriority;
+  senderUid: string;
+  senderName: string;
+  senderRole: DashboardRole;
+  createdAt: Timestamp;
+}
+
 /** Dokumen + id Firestore. */
 export type WithId<T> = T & { id: string };
 
@@ -179,4 +194,5 @@ export const COLLECTIONS = {
   guestLogs: "guest_logs",
   incidentTickets: "incident_tickets",
   appConfig: "app_config",
+  broadcastNotifications: "broadcast_notifications",
 } as const;

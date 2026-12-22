@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Refresh
@@ -35,9 +36,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,9 +56,11 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.example.data.CheckpointTask
 import com.example.data.Division
+import com.example.data.LiveGpsReading
 import com.example.data.OfficeConfig
 import com.example.data.ProofMode
 import com.example.data.TaskFrequency
+import com.example.data.TaskStatus
 import com.example.ui.components.AddCheckpointSheet
 import com.example.ui.components.FlatCard
 import com.example.ui.components.LiveQrScannerView
@@ -67,11 +73,15 @@ import com.example.ui.components.TaskStatusChip
 import com.example.ui.theme.SipantauThemeTokens
 import com.example.ui.theme.tabular
 import com.example.utils.QrMatcher
+import com.example.utils.RoomGeofenceCheck
+import kotlinx.coroutines.launch
 
 @Composable
 fun CleaningQrScanScreen(
     tasks: List<CheckpointTask>,
     canManageCheckpoints: Boolean,
+    gpsReading: LiveGpsReading,
+    onRefreshGps: suspend () -> LiveGpsReading,
     onSelectRoomQr: (CheckpointTask) -> Unit,
     onCreateCheckpoint: (
         qrCode: String,
@@ -81,17 +91,28 @@ fun CleaningQrScanScreen(
         scheduleWindow: String,
         proofMode: ProofMode,
         routeOrder: Int,
-        checklistItems: List<String>
+        checklistItems: List<String>,
+        latitude: Double?,
+        longitude: Double?,
+        radiusMeters: Int?
     ) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
+    val scope = rememberCoroutineScope()
     val statusColors = SipantauThemeTokens.status
+    val latestGps by rememberUpdatedState(gpsReading)
 
     var showAddSheet by remember { mutableStateOf(false) }
     var isScanningActive by remember { mutableStateOf(true) }
     var unknownQrValue by remember { mutableStateOf<String?>(null) }
+    var gpsBlockNotice by remember { mutableStateOf<String?>(null) }
+    var isRefreshingGps by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        onRefreshGps()
+    }
 
     var hasCameraPermission by remember {
         mutableStateOf(
@@ -151,12 +172,28 @@ fun CleaningQrScanScreen(
                                 val match = QrMatcher.findMatchingCheckpoint(rawCode, tasks)
                                 if (match != null) {
                                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    isScanningActive = false
-                                    unknownQrValue = null
-                                    onSelectRoomQr(match)
+                                    val geoCheck = if (match.status == TaskStatus.DONE) {
+                                        RoomGeofenceCheck.Allowed(null, null)
+                                    } else {
+                                        QrMatcher.evaluateRoomGeofence(match, latestGps)
+                                    }
+                                    when (geoCheck) {
+                                        is RoomGeofenceCheck.Allowed -> {
+                                            isScanningActive = false
+                                            unknownQrValue = null
+                                            gpsBlockNotice = null
+                                            onSelectRoomQr(match)
+                                        }
+                                        is RoomGeofenceCheck.Blocked -> {
+                                            isScanningActive = false
+                                            unknownQrValue = null
+                                            gpsBlockNotice = geoCheck.message
+                                        }
+                                    }
                                 } else {
                                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                     isScanningActive = false
+                                    gpsBlockNotice = null
                                     unknownQrValue = rawCode
                                 }
                             },
@@ -227,6 +264,73 @@ fun CleaningQrScanScreen(
                     Spacer(modifier = Modifier.height(8.dp))
                 }
 
+                gpsBlockNotice?.let { notice ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(MaterialTheme.colorScheme.errorContainer, RoundedCornerShape(8.dp))
+                            .padding(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.MyLocation,
+                            contentDescription = null,
+                            tint = statusColors.dangerText,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Di luar radius GPS ruangan",
+                                style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
+                                color = statusColors.dangerText
+                            )
+                            Text(
+                                text = notice,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = statusColors.dangerText
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        SecondaryFlatButton(
+                            text = if (isRefreshingGps) "Memuat..." else "Segarkan GPS",
+                            leadingIcon = Icons.Rounded.MyLocation,
+                            enabled = !isRefreshingGps,
+                            onClick = {
+                                scope.launch {
+                                    isRefreshingGps = true
+                                    val fresh = onRefreshGps()
+                                    isRefreshingGps = false
+                                    if (fresh.hasFix && !fresh.isMockDetected) {
+                                        gpsBlockNotice = null
+                                        isScanningActive = true
+                                    }
+                                }
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("cs_qr_refresh_gps_button")
+                        )
+                        SecondaryFlatButton(
+                            text = "Pindai ulang",
+                            leadingIcon = Icons.Rounded.Refresh,
+                            onClick = {
+                                gpsBlockNotice = null
+                                isScanningActive = true
+                            },
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("cs_qr_gps_rescan_button")
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
+
                 if (!hasCameraPermission) {
                     PrimaryFlatButton(
                         text = "Izinkan kamera pemindai",
@@ -242,10 +346,21 @@ fun CleaningQrScanScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    val gpsTone = when {
+                        gpsReading.isMockDetected || !gpsReading.isPermissionGranted -> StatusTone.DANGER
+                        !gpsReading.hasFix -> StatusTone.WARNING
+                        else -> StatusTone.SUCCESS
+                    }
+                    val gpsChipLabel = when {
+                        gpsReading.isMockDetected -> "Fake GPS terdeteksi"
+                        !gpsReading.isPermissionGranted -> "Izin GPS nonaktif"
+                        !gpsReading.hasFix -> "Mencari sinyal GPS"
+                        else -> "GPS aktif ≤ ${OfficeConfig.activeRadiusMeters.toInt()} m"
+                    }
                     StatusChip(
-                        label = "GPS tervalidasi ≤ ${OfficeConfig.activeRadiusMeters.toInt()} m",
-                        icon = Icons.Rounded.CheckCircle,
-                        tone = StatusTone.SUCCESS
+                        label = gpsChipLabel,
+                        icon = if (gpsTone == StatusTone.SUCCESS) Icons.Rounded.CheckCircle else Icons.Rounded.MyLocation,
+                        tone = gpsTone
                     )
                     Text(
                         text = "Anti-galeri aktif",
@@ -291,8 +406,19 @@ fun CleaningQrScanScreen(
             }
         } else {
             items(tasks, key = { it.id }) { task ->
+                val roomGeo = remember(task, gpsReading) {
+                    QrMatcher.evaluateRoomGeofence(task, gpsReading)
+                }
                 Surface(
-                    onClick = { onSelectRoomQr(task) },
+                    onClick = {
+                        if (task.status != TaskStatus.DONE && roomGeo is RoomGeofenceCheck.Blocked) {
+                            gpsBlockNotice = roomGeo.message
+                            unknownQrValue = null
+                        } else {
+                            gpsBlockNotice = null
+                            onSelectRoomQr(task)
+                        }
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 68.dp)
@@ -343,10 +469,22 @@ fun CleaningQrScanScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                             if (task.hasCoordinates) {
+                                val (geoText, geoColor) = when (roomGeo) {
+                                    is RoomGeofenceCheck.Allowed -> {
+                                        "GPS: ${roomGeo.distanceMeters} m ≤ ${roomGeo.radiusMeters} m" to statusColors.successText
+                                    }
+                                    is RoomGeofenceCheck.Blocked -> {
+                                        if (roomGeo.distanceMeters != null) {
+                                            "GPS: ${roomGeo.distanceMeters} m > ${roomGeo.radiusMeters} m" to statusColors.dangerText
+                                        } else {
+                                            "GPS wajib aktif ≤ ${roomGeo.radiusMeters ?: (task.radiusMeters ?: 25)} m" to statusColors.warningText
+                                        }
+                                    }
+                                }
                                 Text(
-                                    text = "GPS titik ruangan ≤ ${task.radiusMeters ?: 25} m",
+                                    text = geoText,
                                     style = MaterialTheme.typography.labelSmall.tabular(),
-                                    color = statusColors.successText
+                                    color = geoColor
                                 )
                             }
                             if (!task.rejectionReason.isNullOrBlank() &&
@@ -393,8 +531,10 @@ fun CleaningQrScanScreen(
         AddCheckpointSheet(
             division = Division.CLEANING,
             suggestedOrder = tasks.size + 1,
-            onSubmit = { qr, title, area, freq, window, proof, order, items ->
-                onCreateCheckpoint(qr, title, area, freq, window, proof, order, items)
+            gpsReading = gpsReading,
+            onRefreshGps = { onRefreshGps() },
+            onSubmit = { qr, title, area, freq, window, proof, order, items, lat, lng, radius ->
+                onCreateCheckpoint(qr, title, area, freq, window, proof, order, items, lat, lng, radius)
                 showAddSheet = false
             },
             onDismiss = { showAddSheet = false }

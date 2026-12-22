@@ -154,25 +154,25 @@ export function MapOverlayControls({
   return (
     <div
       ref={wrapperRef}
-      className="pointer-events-auto flex flex-col items-end gap-1.5"
+      className="pointer-events-auto flex max-w-[calc(100%-56px)] flex-col items-end gap-1.5"
       style={{
         position: "absolute",
-        top: 10,
-        right: 10,
+        top: 8,
+        right: 8,
         zIndex: 500,
       }}
     >
       <div
         role="group"
         aria-label="Mode peta"
-        className="flex overflow-hidden rounded-md border border-outline bg-surface/95 shadow-sm backdrop-blur-sm"
+        className="flex flex-wrap justify-end overflow-hidden rounded-md border border-outline bg-surface/95 shadow-sm backdrop-blur-sm"
       >
         {options.map((opt) => (
           <button
             key={opt.id}
             type="button"
             onClick={() => onChangeMode(opt.id)}
-            className={`min-h-[30px] px-2.5 text-[11px] font-semibold transition-colors ${
+            className={`min-h-[28px] whitespace-nowrap px-2 text-[10px] font-semibold transition-colors sm:min-h-[30px] sm:px-2.5 sm:text-[11px] ${
               mode === opt.id
                 ? "bg-bps text-white"
                 : "text-ink hover:bg-surface-2"
@@ -189,7 +189,7 @@ export function MapOverlayControls({
             <button
               type="button"
               onClick={onRecenter}
-              className="min-h-[28px] rounded border border-outline bg-surface/95 px-2 text-[10px] font-semibold text-ink shadow-sm backdrop-blur-sm hover:bg-surface-2"
+              className="min-h-[26px] whitespace-nowrap rounded border border-outline bg-surface/95 px-2 text-[10px] font-semibold text-ink shadow-sm backdrop-blur-sm hover:bg-surface-2"
             >
               Pusat kantor
             </button>
@@ -198,7 +198,7 @@ export function MapOverlayControls({
             <button
               type="button"
               onClick={onFitAll}
-              className="min-h-[28px] rounded border border-outline bg-surface/95 px-2 text-[10px] font-semibold text-ink shadow-sm backdrop-blur-sm hover:bg-surface-2"
+              className="min-h-[26px] whitespace-nowrap rounded border border-outline bg-surface/95 px-2 text-[10px] font-semibold text-ink shadow-sm backdrop-blur-sm hover:bg-surface-2"
             >
               {fitAllLabel}
             </button>

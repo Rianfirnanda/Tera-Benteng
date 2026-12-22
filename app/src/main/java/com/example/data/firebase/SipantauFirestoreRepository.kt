@@ -145,6 +145,16 @@ class SipantauFirestoreRepository(
                 ).sortedBy { it.createdAt?.seconds ?: 0L }
             }
 
+    fun observeBroadcastNotifications(): Flow<List<BroadcastNotificationDoc>> =
+        db.collection("broadcast_notifications")
+            .snapshots()
+            .map { snap ->
+                snap.toObjects(
+                    BroadcastNotificationDoc::class.java,
+                    DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                ).sortedByDescending { it.createdAt?.seconds ?: Long.MAX_VALUE }
+            }
+
     // -------------------------------------------------------------------------
     // Write mutations returning Result<Unit>
     // -------------------------------------------------------------------------
@@ -219,6 +229,20 @@ class SipantauFirestoreRepository(
             "updatedAt" to FieldValue.serverTimestamp()
         )
         db.collection("users").document(userId).update(updates).await()
+    }
+
+    suspend fun bindDeviceId(
+        userId: String,
+        deviceId: String
+    ): Result<Unit> = runFirestoreWrite(OperationType.UPDATE, "users/$userId") {
+        requireUid(userId)
+        val clean = deviceId.trim().ifBlank { "ANDROID" }
+        db.collection("users").document(userId).update(
+            mapOf(
+                "deviceId" to clean,
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+        ).await()
     }
 
     suspend fun createCheckpoint(

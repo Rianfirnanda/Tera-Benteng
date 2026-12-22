@@ -429,10 +429,10 @@ export default function LaporanPage() {
       </div>
 
       {/* Baris Visualisasi 3 Kolom: Bobot KPI | Capaian Bar | Skor Kinerja Total (Hal. 6) */}
-      <div className="grid gap-4 lg:grid-cols-12">
-        <section className="card lg:col-span-4">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 2xl:grid-cols-12">
+        <section className="card min-w-0 overflow-hidden 2xl:col-span-4">
           <SectionHeader title="Komposisi Bobot KPI" />
-          <div className="flex flex-col items-center gap-4 sm:flex-row">
+          <div className="flex flex-col items-center gap-4">
             <div className="relative h-40 w-40 shrink-0">
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
@@ -441,7 +441,10 @@ export default function LaporanPage() {
                       <Cell key={s.name} fill={s.color} />
                     ))}
                   </Pie>
-                  <Tooltip />
+                  <Tooltip
+                    wrapperStyle={{ zIndex: 20, maxWidth: "200px" }}
+                    contentStyle={{ borderRadius: 8, borderColor: "#DDE3EC", fontSize: 12 }}
+                  />
                 </PieChart>
               </ResponsiveContainer>
               <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
@@ -449,23 +452,23 @@ export default function LaporanPage() {
                 <span className="text-[10px] text-muted">Total</span>
               </div>
             </div>
-            <div className="w-full flex-1 space-y-2 text-xs">
+            <div className="w-full space-y-2 text-xs">
               {WEIGHT_SLICES.map((s) => (
-                <div key={s.name} className="flex items-center justify-between gap-2">
-                  <span className="flex items-center gap-1.5 text-muted">
-                    <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: s.color }} />
-                    {s.name}
+                <div key={s.name} className="flex items-center justify-between gap-3">
+                  <span className="flex min-w-0 items-center gap-2 text-muted">
+                    <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: s.color }} />
+                    <span className="truncate">{s.name}</span>
                   </span>
-                  <span className="font-semibold text-ink tabular-nums">{s.value}%</span>
+                  <span className="shrink-0 whitespace-nowrap font-semibold text-ink tabular-nums">{s.value}%</span>
                 </div>
               ))}
             </div>
           </div>
         </section>
 
-        <section className="card lg:col-span-5">
+        <section className="card min-w-0 overflow-hidden 2xl:col-span-5">
           <SectionHeader title="Capaian KPI Periode Ini (%)" />
-          <div className="h-44 w-full min-w-0">
+          <div className="h-52 w-full min-w-0">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={breakdownChart} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#DDE3EC" vertical={false} />
@@ -482,7 +485,7 @@ export default function LaporanPage() {
           </div>
         </section>
 
-        <section className="card flex flex-col items-center justify-center bg-bps text-center text-white lg:col-span-3">
+        <section className="card flex min-w-0 flex-col items-center justify-center bg-bps text-center text-white lg:col-span-2 2xl:col-span-3">
           <div className="text-xs font-semibold uppercase tracking-wide text-white/80">
             Skor Kinerja (KPI)
           </div>
@@ -509,8 +512,8 @@ export default function LaporanPage() {
       </div>
 
       {/* Tren 6 Bulan & Rekap Kategori (Hal. 6) */}
-      <div className="grid gap-4 lg:grid-cols-12">
-        <section className="card lg:col-span-7">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+        <section className="card min-w-0 overflow-hidden xl:col-span-7">
           <SectionHeader title="Tren Kinerja 6 Bulan Terakhir" />
           <div className="h-60 w-full min-w-0">
             <ResponsiveContainer width="100%" height="100%">
@@ -529,14 +532,14 @@ export default function LaporanPage() {
           </div>
         </section>
 
-        <section className="card lg:col-span-5">
+        <section className="card min-w-0 overflow-hidden xl:col-span-5">
           <SectionHeader title="Rekap Tugas per Kategori" />
           <div className="space-y-4">
             {categoryRecap.map((c) => (
               <div key={c.div} className="rounded-md border border-outline bg-canvas p-3">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <DivisionChip division={c.div} />
-                  <span className="text-sm font-bold text-ink tabular-nums">{c.pct}%</span>
+                  <span className="whitespace-nowrap text-sm font-bold text-ink tabular-nums">{c.pct}%</span>
                 </div>
                 <div className="mt-2">
                   <FlatProgressBar value={c.pct} tone={c.div === "CLEANING" ? "primary" : "success"} />

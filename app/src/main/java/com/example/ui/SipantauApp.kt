@@ -1,9 +1,16 @@
 package com.example.ui
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.provider.Settings
 import android.util.Log
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -16,15 +23,19 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.Assignment
 import androidx.compose.material.icons.automirrored.rounded.Assignment
@@ -34,10 +45,12 @@ import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PhonelinkLock
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material3.CircularProgressIndicator
@@ -60,6 +73,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -67,10 +81,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
@@ -86,15 +104,23 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.example.R
+import com.example.data.DeviceBindingGuard
+import com.example.data.DeviceBindingStatus
 import com.example.data.Division
 import com.example.data.ThemePreferences
 import com.example.data.UserProfile
 import com.example.data.firebase.AuthHelper
 import com.example.data.firebase.AuthHelper.authStateFlow
 import com.example.data.firebase.SipantauFirestoreRepository
+import com.example.ui.components.BroadcastInboxSheet
+import com.example.ui.components.FlatCard
+import com.example.utils.BroadcastNotificationHelper
 import com.example.ui.components.LogoLoadingIndicator
 import com.example.ui.components.PrimaryFlatButton
+import com.example.ui.components.SecondaryFlatButton
 import com.example.ui.components.SplashLaunchScreen
+import com.example.ui.theme.SipantauThemeTokens
+import com.example.ui.theme.tabular
 import com.example.ui.screens.cleaning.CleaningChecklistScreen
 import com.example.ui.screens.cleaning.CleaningHomeScreen
 import com.example.ui.screens.cleaning.CleaningQrScanScreen
@@ -167,7 +193,7 @@ private fun resolveAndroidId(context: Context): String {
 }
 
 @Composable
-fun SipantauApp() {
+fun SipantauApp(openBroadcastInboxSignal: Int = 0) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val themePrefs = remember { ThemePreferences(context.applicationContext) }
@@ -232,6 +258,7 @@ fun SipantauApp() {
                         AuthenticatedSessionRoot(
                             firebaseUser = user,
                             themeMode = themeMode,
+                            openBroadcastInboxSignal = openBroadcastInboxSignal,
                             onToggleTheme = { mode ->
                                 scope.launch { themePrefs.setThemeMode(mode) }
                             },
@@ -252,6 +279,7 @@ fun SipantauApp() {
 private fun AuthenticatedSessionRoot(
     firebaseUser: FirebaseUser,
     themeMode: ThemeMode,
+    openBroadcastInboxSignal: Int,
     onToggleTheme: (ThemeMode) -> Unit,
     onSignOut: () -> Unit
 ) {
@@ -336,13 +364,125 @@ private fun AuthenticatedSessionRoot(
             }
         }
         is ProfileSessionState.Ready -> {
-            AuthenticatedShell(
-                user = state.profile,
-                viewModel = viewModel,
-                themeMode = themeMode,
-                feedbackMessage = feedbackMessage,
-                onToggleTheme = onToggleTheme,
-                onLogout = onSignOut
+            val bindingStatus = DeviceBindingGuard.evaluate(state.profile, deviceId)
+            if (bindingStatus == DeviceBindingStatus.UNBOUND_NEEDS_PAIRING) {
+                LaunchedEffect(state.profile.userId, deviceId) {
+                    viewModel.bindCurrentDevice()
+                }
+            }
+            if (bindingStatus == DeviceBindingStatus.MISMATCH_BLOCKED) {
+                DeviceMismatchBlockedScreen(
+                    user = state.profile,
+                    currentDeviceId = deviceId,
+                    onSignOut = onSignOut
+                )
+            } else {
+                AuthenticatedShell(
+                    user = state.profile,
+                    viewModel = viewModel,
+                    themeMode = themeMode,
+                    feedbackMessage = feedbackMessage,
+                    openBroadcastInboxSignal = openBroadcastInboxSignal,
+                    onToggleTheme = onToggleTheme,
+                    onLogout = onSignOut
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DeviceMismatchBlockedScreen(
+    user: UserProfile,
+    currentDeviceId: String,
+    onSignOut: () -> Unit
+) {
+    val clipboard = LocalClipboardManager.current
+    val statusColors = SipantauThemeTokens.status
+    var copied by remember { mutableStateOf(false) }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .padding(24.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            modifier = Modifier.widthIn(max = 420.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(64.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(MaterialTheme.colorScheme.errorContainer),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.PhonelinkLock,
+                    contentDescription = "Perangkat tidak terdaftar",
+                    tint = statusColors.dangerText,
+                    modifier = Modifier.size(34.dp)
+                )
+            }
+            Text(
+                text = "Perangkat tidak sesuai",
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.Center
+            )
+            Text(
+                text = "Akun ${user.name} (${user.roleLabel}) sudah terikat ke perangkat lain. Minta Manager menekan tombol Reset Device di Dashboard Web agar Anda dapat masuk dari perangkat ini.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center
+            )
+            FlatCard {
+                Text(
+                    text = "Android ID perangkat ini",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = currentDeviceId,
+                    style = MaterialTheme.typography.titleMedium.tabular().copy(fontWeight = FontWeight.SemiBold),
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                if (user.deviceId.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        text = "Android ID terdaftar di akun",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = user.deviceId,
+                        style = MaterialTheme.typography.bodySmall.tabular(),
+                        color = statusColors.dangerText
+                    )
+                }
+            }
+            SecondaryFlatButton(
+                text = if (copied) "Android ID disalin" else "Salin Android ID perangkat",
+                leadingIcon = Icons.Rounded.ContentCopy,
+                onClick = {
+                    clipboard.setText(AnnotatedString(currentDeviceId))
+                    copied = true
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("device_blocked_copy_id")
+            )
+            PrimaryFlatButton(
+                text = "Keluar & ganti akun",
+                onClick = onSignOut,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .testTag("device_blocked_sign_out")
             )
         }
     }
@@ -354,6 +494,7 @@ private fun AuthenticatedShell(
     viewModel: SipantauSessionViewModel,
     themeMode: ThemeMode,
     feedbackMessage: String?,
+    openBroadcastInboxSignal: Int,
     onToggleTheme: (ThemeMode) -> Unit,
     onLogout: () -> Unit
 ) {
@@ -373,6 +514,75 @@ private fun AuthenticatedShell(
     val kpi by viewModel.kpiMetrics.collectAsStateWithLifecycle()
     val uploadProgress by viewModel.uploadProgress.collectAsStateWithLifecycle()
     val uploadStatusText by viewModel.uploadStatusText.collectAsStateWithLifecycle()
+    val broadcasts by viewModel.broadcastNotifications.collectAsStateWithLifecycle()
+    val unreadBroadcastCount by viewModel.unreadBroadcastCount.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+
+    var showBroadcastSheet by remember { mutableStateOf(false) }
+    var notificationsEnabled by remember {
+        mutableStateOf(BroadcastNotificationHelper.canPostNotifications(context))
+    }
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        notificationsEnabled = granted && BroadcastNotificationHelper.canPostNotifications(context)
+        if (notificationsEnabled) {
+            viewModel.retryUndeliveredBroadcasts()
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        BroadcastNotificationHelper.ensureChannels(context)
+        val allowed = BroadcastNotificationHelper.canPostNotifications(context)
+        notificationsEnabled = allowed
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val runtimeGranted = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!runtimeGranted) {
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else if (allowed) {
+                viewModel.retryUndeliveredBroadcasts()
+            }
+        } else if (allowed) {
+            viewModel.retryUndeliveredBroadcasts()
+        }
+    }
+
+    LaunchedEffect(openBroadcastInboxSignal) {
+        if (openBroadcastInboxSignal > 0) {
+            viewModel.markAllBroadcastsRead()
+            notificationsEnabled = BroadcastNotificationHelper.canPostNotifications(context)
+            showBroadcastSheet = true
+        }
+    }
+
+    val openBroadcastInbox: () -> Unit = {
+        viewModel.markAllBroadcastsRead()
+        notificationsEnabled = BroadcastNotificationHelper.canPostNotifications(context)
+        showBroadcastSheet = true
+    }
+
+    val openNotificationSettings: () -> Unit = {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            runCatching {
+                val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                    putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(intent)
+            }
+        }
+    }
 
     val tabs = if (user.division == Division.CLEANING) cleaningTabs else securityTabs
     val showBottomChrome = tabs.any { it.route == currentRoute }
@@ -528,7 +738,9 @@ private fun AuthenticatedShell(
                                     onNavigateToHistory = { navigateToTab(Routes.HISTORY) },
                                     onOpenTaskChecklist = { task ->
                                         navController.navigate(Routes.checklistRoute(task.id))
-                                    }
+                                    },
+                                    unreadBroadcastCount = unreadBroadcastCount,
+                                    onOpenNotifications = openBroadcastInbox
                                 )
                             } else {
                                 SecurityHomeScreen(
@@ -537,7 +749,9 @@ private fun AuthenticatedShell(
                                     onNavigateToPatrol = { navigateToTab(Routes.PATROL) },
                                     onNavigateToGuests = { navigateToTab(Routes.GUESTS) },
                                     onNavigateToSchedule = { navController.navigate(Routes.SCHEDULE) },
-                                    onOpenSosReport = { navController.navigate(Routes.SOS_REPORT) }
+                                    onOpenSosReport = { navController.navigate(Routes.SOS_REPORT) },
+                                    unreadBroadcastCount = unreadBroadcastCount,
+                                    onOpenNotifications = openBroadcastInbox
                                 )
                             }
                         }
@@ -560,10 +774,15 @@ private fun AuthenticatedShell(
                             CleaningQrScanScreen(
                                 tasks = tasks,
                                 canManageCheckpoints = user.canManageCheckpoints,
+                                gpsReading = gpsReading,
+                                onRefreshGps = {
+                                    viewModel.refreshLiveGps()
+                                    viewModel.liveGpsReading.value
+                                },
                                 onSelectRoomQr = { task ->
                                     navController.navigate(Routes.checklistRoute(task.id))
                                 },
-                                onCreateCheckpoint = { qr, title, area, freq, window, proof, order, items ->
+                                onCreateCheckpoint = { qr, title, area, freq, window, proof, order, items, lat, lng, radius ->
                                     viewModel.createCheckpoint(
                                         qrCode = qr,
                                         title = title,
@@ -573,7 +792,10 @@ private fun AuthenticatedShell(
                                         scheduleWindow = window,
                                         proofMode = proof,
                                         routeOrder = order,
-                                        checklistItems = items
+                                        checklistItems = items,
+                                        latitude = lat,
+                                        longitude = lng,
+                                        radiusMeters = radius
                                     )
                                 }
                             )
@@ -612,6 +834,11 @@ private fun AuthenticatedShell(
                             SecurityPatrolScreen(
                                 patrols = tasks,
                                 canManageCheckpoints = user.canManageCheckpoints,
+                                gpsReading = gpsReading,
+                                onRefreshGps = {
+                                    viewModel.refreshLiveGps()
+                                    viewModel.liveGpsReading.value
+                                },
                                 uploadProgress = uploadProgress,
                                 uploadStatusText = uploadStatusText,
                                 onCapturePatrolPhoto = { patrol, file ->
@@ -623,7 +850,7 @@ private fun AuthenticatedShell(
                                     )
                                 },
                                 onCompletePatrol = viewModel::completePatrolPoint,
-                                onCreateCheckpoint = { qr, title, area, freq, window, proof, order, items ->
+                                onCreateCheckpoint = { qr, title, area, freq, window, proof, order, items, lat, lng, radius ->
                                     viewModel.createCheckpoint(
                                         qrCode = qr,
                                         title = title,
@@ -633,7 +860,10 @@ private fun AuthenticatedShell(
                                         scheduleWindow = window,
                                         proofMode = proof,
                                         routeOrder = order,
-                                        checklistItems = items
+                                        checklistItems = items,
+                                        latitude = lat,
+                                        longitude = lng,
+                                        radiusMeters = radius
                                     )
                                 }
                             )
@@ -721,6 +951,15 @@ private fun AuthenticatedShell(
                     }
                 }
             }
+        }
+
+        if (showBroadcastSheet) {
+            BroadcastInboxSheet(
+                notifications = broadcasts,
+                notificationsEnabled = notificationsEnabled,
+                onOpenNotificationSettings = openNotificationSettings,
+                onDismiss = { showBroadcastSheet = false }
+            )
         }
     }
 }

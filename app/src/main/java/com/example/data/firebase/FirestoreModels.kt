@@ -2,6 +2,7 @@ package com.example.data.firebase
 
 import androidx.annotation.Keep
 import com.example.data.AttendanceState
+import com.example.data.BroadcastNotification
 import com.example.data.ChecklistItem
 import com.example.data.CheckpointTask
 import com.example.data.Division
@@ -21,6 +22,8 @@ import com.google.firebase.Timestamp
 import com.google.firebase.firestore.DocumentId
 import com.google.firebase.firestore.IgnoreExtraProperties
 import com.google.firebase.firestore.ServerTimestamp
+import java.text.SimpleDateFormat
+import java.util.Locale
 
 @Keep
 @IgnoreExtraProperties
@@ -60,7 +63,9 @@ data class UserProfileDoc(
             shiftTimeRange = shiftTimeRange,
             zoneName = zoneName.ifBlank { "Area Kantor BPS" },
             supervisorName = supervisorName.ifBlank { "Supervisor BPS" },
-            statusLabel = if (status == "ACTIVE") "Aktif" else "Nonaktif"
+            statusLabel = if (status == "ACTIVE") "Aktif" else "Nonaktif",
+            deviceId = deviceId.trim(),
+            status = status.ifBlank { "ACTIVE" }.uppercase()
         )
     }
 }
@@ -327,3 +332,37 @@ data class OfficeGeofenceConfigDoc(
     val updatedBy: String = "",
     @ServerTimestamp val updatedAt: Timestamp? = null
 )
+
+@Keep
+@IgnoreExtraProperties
+data class BroadcastNotificationDoc(
+    @DocumentId val id: String = "",
+    val title: String = "",
+    val body: String = "",
+    val targetDivision: String = "ALL",
+    val priority: String = "NORMAL",
+    val senderUid: String = "",
+    val senderName: String = "Admin",
+    val senderRole: String = "SUPERVISOR",
+    @ServerTimestamp val createdAt: Timestamp? = null
+) {
+    fun toDomain(): BroadcastNotification {
+        val date = createdAt?.toDate()
+        val label = if (date != null) {
+            SimpleDateFormat("dd MMM yyyy · HH.mm WIB", Locale.forLanguageTag("id-ID")).format(date)
+        } else {
+            "Baru saja"
+        }
+        return BroadcastNotification(
+            id = id,
+            title = title,
+            body = body,
+            targetDivision = targetDivision.ifBlank { "ALL" }.uppercase(),
+            priority = priority.ifBlank { "NORMAL" }.uppercase(),
+            senderName = senderName.ifBlank { "Admin" },
+            senderRole = senderRole.ifBlank { "SUPERVISOR" }.uppercase(),
+            createdAtMillis = date?.time ?: 0L,
+            sentAtLabel = label
+        )
+    }
+}

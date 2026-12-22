@@ -53,10 +53,37 @@ data class UserProfile(
     val shiftTimeRange: String,
     val zoneName: String,
     val supervisorName: String,
-    val statusLabel: String
+    val statusLabel: String,
+    val deviceId: String = "",
+    val status: String = "ACTIVE"
 ) {
     val canManageCheckpoints: Boolean
         get() = role == "SUPERVISOR" || role == "MANAGER"
+}
+
+enum class DeviceBindingStatus {
+    MATCHED,
+    UNBOUND_NEEDS_PAIRING,
+    MISMATCH_BLOCKED
+}
+
+object DeviceBindingGuard {
+    fun evaluate(profile: UserProfile, currentDeviceId: String): DeviceBindingStatus {
+        val registered = profile.deviceId.trim()
+        val current = currentDeviceId.trim()
+        if (registered.isEmpty() || registered.equals("ANDROID", ignoreCase = true)) {
+            return DeviceBindingStatus.UNBOUND_NEEDS_PAIRING
+        }
+        if (registered.equals(current, ignoreCase = true)) {
+            return DeviceBindingStatus.MATCHED
+        }
+        // Device binding ketat diterapkan untuk akun Officer agar mencegah titip absen.
+        return if (profile.role == "OFFICER") {
+            DeviceBindingStatus.MISMATCH_BLOCKED
+        } else {
+            DeviceBindingStatus.MATCHED
+        }
+    }
 }
 
 data class AttendanceState(
@@ -182,3 +209,22 @@ data class LiveGpsReading(
     val isPermissionGranted: Boolean,
     val accuracyMeters: Float? = null
 )
+
+data class BroadcastNotification(
+    val id: String,
+    val title: String,
+    val body: String,
+    val targetDivision: String,
+    val priority: String,
+    val senderName: String,
+    val senderRole: String,
+    val createdAtMillis: Long,
+    val sentAtLabel: String
+) {
+    val isUrgent: Boolean
+        get() = priority.equals("URGENT", ignoreCase = true)
+
+    fun matchesDivision(division: Division): Boolean =
+        targetDivision.equals("ALL", ignoreCase = true) ||
+            targetDivision.equals(division.name, ignoreCase = true)
+}
