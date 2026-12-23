@@ -142,13 +142,16 @@ object BroadcastNotificationHelper {
             ensureChannels(context)
             val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             val readIds = prefs.getStringSet(KEY_READ_IDS, emptySet())?.toSet() ?: emptySet()
-            val unreadItems = items.filter { it.id.isNotBlank() && it.id !in readIds }
+            val cleanItems = items
+                .filter { it.id.isNotBlank() }
+                .distinctBy { it.id }
+            val unreadItems = cleanItems.filter { it.id !in readIds }
             val unreadCount = unreadItems.size
 
             // Selalu sinkronkan badge launcher sesuai jumlah belum dibaca
             LauncherBadgeHelper.updateBadgeCount(context, unreadCount)
 
-            if (items.isEmpty()) {
+            if (cleanItems.isEmpty()) {
                 cancelAllBroadcastNotifications(context)
                 return emptyList()
             }
@@ -163,7 +166,7 @@ object BroadcastNotificationHelper {
                 ?.toMutableSet() ?: mutableSetOf()
 
             if (!hasBaselined) {
-                items.forEach { item ->
+                cleanItems.forEach { item ->
                     val isOld = item.createdAtMillis > 0L && (nowMillis - item.createdAtMillis) > RECENT_WINDOW_MILLIS
                     if (isOld) {
                         storedDelivered.add(item.id)
@@ -194,15 +197,23 @@ object BroadcastNotificationHelper {
                     .apply()
             }
 
-            if (unreadCount > 0) {
+            if (unreadCount >= 2) {
                 postSummaryNotification(context, unreadItems, unreadCount)
             } else {
-                cancelAllBroadcastNotifications(context)
+                // Jangan tampilkan summary ganda untuk 0 atau 1 pesan
+                runCatching {
+                    val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+                    manager?.cancel(SUMMARY_NOTIFICATION_ID)
+                }
+                if (unreadCount == 0) {
+                    cancelAllBroadcastNotifications(context)
+                }
             }
 
             posted
         } catch (t: Throwable) {
             Log.e(TAG, "Error memproses broadcast masuk (dicegah agar tidak force close)", t)
+            CrashReportStore.saveNonFatal(context, "BroadcastNotificationHelper.processIncoming", t)
             emptyList()
         }
     }
@@ -237,12 +248,10 @@ object BroadcastNotificationHelper {
         try {
             val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
                 ?: return
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                runCatching {
-                    manager.activeNotifications.forEach { sbn ->
-                        if (sbn.id == SUMMARY_NOTIFICATION_ID || sbn.notification.group == GROUP_KEY) {
-                            manager.cancel(sbn.id)
-                        }
+            runCatching {
+                manager.activeNotifications.forEach { sbn ->
+                    if (sbn.id == SUMMARY_NOTIFICATION_ID || sbn.notification.group == GROUP_KEY) {
+                        manager.cancel(sbn.id)
                     }
                 }
             }
@@ -289,14 +298,16 @@ object BroadcastNotificationHelper {
                 .setSummaryText("Tera Benteng · Pengumuman")
             unreadItems.take(5).forEach { item ->
                 val prefix = if (item.isUrgent) "[PENTING] " else ""
-                inboxStyle.addLine("$prefix${item.title}: ${item.body}")
+                val safeTitle = item.title.take(100)
+                val safeBody = item.body.take(160)
+                inboxStyle.addLine("$prefix$safeTitle: $safeBody")
             }
 
             val builder = NotificationCompat.Builder(context, channelId)
                 .setSmallIcon(R.drawable.ic_notification_bell)
                 .setColor(BADGE_ACCENT_COLOR)
                 .setContentTitle("$unreadCount pengumuman belum dibaca")
-                .setContentText(unreadItems.firstOrNull()?.title ?: "Ketuk untuk melihat pengumuman")
+                .setContentText(unreadItems.firstOrNull()?.title?.take(100) ?: "Ketuk untuk melihat pengumuman")
                 .setStyle(inboxStyle)
                 .setGroup(GROUP_KEY)
                 .setGroupSummary(true)
@@ -310,10 +321,20 @@ object BroadcastNotificationHelper {
             }
 
             val summary = builder.build()
-            LauncherBadgeHelper.applyXiaomiNotificationBadge(summary, unreadCount)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.POST_NOTIFICATIONS
+                ) != PackageManager.PERMISSION_GRANTED
+            ) {
+                return
+            }
             NotificationManagerCompat.from(context).notify(SUMMARY_NOTIFICATION_ID, summary)
+        } catch (se: SecurityException) {
+            Log.w(TAG, "Izin notifikasi dicabut saat menampilkan summary", se)
         } catch (t: Throwable) {
             Log.w(TAG, "Gagal menampilkan summary notifikasi", t)
+            CrashReportStore.saveNonFatal(context, "BroadcastNotificationHelper.postSummary", t)
         }
     }
 
@@ -331,7 +352,10 @@ object BroadcastNotificationHelper {
                 NotificationCompat.PRIORITY_DEFAULT
             }
             val notifId = stableNotificationId(notif.id)
-            val safeDefaults = if (notif.isUrgent) {
+            val safeTitle = notif.title.take(100)
+            val safeBody = notif.body.take(500)
+            val safeSender = notif.senderName.take(60).ifBlank { "Admin" }
+            val safeDefaults = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O && notif.isUrgent) {
                 if (hasVibratePermission(context)) {
                     NotificationCompat.DEFAULT_SOUND or
                         NotificationCompat.DEFAULT_LIGHTS or
@@ -346,10 +370,10 @@ object BroadcastNotificationHelper {
             val builder = NotificationCompat.Builder(context, channelId)
                 .setSmallIcon(R.drawable.ic_notification_bell)
                 .setColor(BADGE_ACCENT_COLOR)
-                .setContentTitle(if (notif.isUrgent) "PENTING: ${notif.title}" else notif.title)
-                .setContentText(notif.body)
-                .setStyle(NotificationCompat.BigTextStyle().bigText(notif.body))
-                .setSubText("Dari ${notif.senderName}")
+                .setContentTitle(if (notif.isUrgent) "PENTING: $safeTitle" else safeTitle)
+                .setContentText(safeBody)
+                .setStyle(NotificationCompat.BigTextStyle().bigText(safeBody))
+                .setSubText("Dari $safeSender")
                 .setPriority(priority)
                 .setGroup(GROUP_KEY)
                 .setNumber(badgeCount.coerceAtLeast(1))
@@ -365,11 +389,22 @@ object BroadcastNotificationHelper {
             }
 
             val notification = builder.build()
-            LauncherBadgeHelper.applyXiaomiNotificationBadge(notification, badgeCount.coerceAtLeast(1))
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.POST_NOTIFICATIONS
+                ) != PackageManager.PERMISSION_GRANTED
+            ) {
+                return false
+            }
             NotificationManagerCompat.from(context).notify(notifId, notification)
             true
+        } catch (se: SecurityException) {
+            Log.w(TAG, "Izin notifikasi dicabut saat menampilkan ${notif.id}", se)
+            false
         } catch (t: Throwable) {
             Log.w(TAG, "Gagal menampilkan notifikasi broadcast ${notif.id}", t)
+            CrashReportStore.saveNonFatal(context, "BroadcastNotificationHelper.showNotification", t)
             false
         }
     }

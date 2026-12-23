@@ -51,6 +51,7 @@ import com.example.data.KpiMetrics
 import com.example.data.UserProfile
 import com.example.ui.components.FlatCard
 import com.example.ui.components.FlatProgressBar
+import com.example.ui.components.LastCrashDiagnosticCard
 import com.example.ui.components.SecondaryFlatButton
 import com.example.ui.components.StatusChip
 import com.example.ui.components.StatusTone
@@ -317,6 +318,11 @@ fun ProfileScreen(
                     progress = (1f - (kpi.responseMinutes / 30f)).coerceIn(0f, 1f)
                 )
             }
+        }
+
+        // Optional diagnostic card (hidden unless a previous crash was recorded)
+        item {
+            LastCrashDiagnosticCard()
         }
 
         // Logout button

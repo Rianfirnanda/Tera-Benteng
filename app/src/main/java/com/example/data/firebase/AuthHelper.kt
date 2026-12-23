@@ -62,16 +62,16 @@ object AuthHelper {
     ) {
         val activity = context.findActivity() ?: return
         val webClientId = resolveWebClientId(context) ?: return
-        val credentialManager = CredentialManager.create(activity)
-        val googleIdOption = GetGoogleIdOption.Builder()
-            .setServerClientId(webClientId)
-            .setFilterByAuthorizedAccounts(true)
-            .setAutoSelectEnabled(true)
-            .build()
-        val request = GetCredentialRequest.Builder()
-            .addCredentialOption(googleIdOption)
-            .build()
         try {
+            val credentialManager = CredentialManager.create(activity)
+            val googleIdOption = GetGoogleIdOption.Builder()
+                .setServerClientId(webClientId)
+                .setFilterByAuthorizedAccounts(true)
+                .setAutoSelectEnabled(true)
+                .build()
+            val request = GetCredentialRequest.Builder()
+                .addCredentialOption(googleIdOption)
+                .build()
             val result = credentialManager.getCredential(activity, request)
             val credential = result.credential
             if (credential is CustomCredential &&
@@ -108,14 +108,14 @@ object AuthHelper {
             onError("Konfigurasi Firebase (google-services.json) belum terpasang pada build ini.")
             return
         }
-        val credentialManager = CredentialManager.create(activity)
-        val signInOption = GetSignInWithGoogleOption.Builder(webClientId)
-            .build()
-        val request = GetCredentialRequest.Builder()
-            .addCredentialOption(signInOption)
-            .build()
         val startedAt = System.currentTimeMillis()
         try {
+            val credentialManager = CredentialManager.create(activity)
+            val signInOption = GetSignInWithGoogleOption.Builder(webClientId)
+                .build()
+            val request = GetCredentialRequest.Builder()
+                .addCredentialOption(signInOption)
+                .build()
             val result = credentialManager.getCredential(activity, request)
             val credential = result.credential
             if (credential is CustomCredential &&

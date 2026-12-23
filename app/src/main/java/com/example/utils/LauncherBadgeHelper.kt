@@ -1,6 +1,5 @@
 package com.example.utils
 
-import android.app.Notification
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -9,58 +8,58 @@ import android.os.Bundle
 import android.util.Log
 
 /**
- * Helper lintas launcher untuk menampilkan badge merah jumlah notifikasi belum dibaca
- * pada ikon aplikasi di layar utama (launcher).
+ * Helper lintas launcher untuk menyimpan & menyinkronkan badge merah jumlah notifikasi
+ * belum dibaca pada ikon aplikasi di layar utama (launcher).
  *
- * - Android 8+ (Pixel, OneUI, MIUI, ColorOS, dll.): otomatis membaca `setShowBadge(true)`
- *   dan `setNumber(count)` dari notifikasi aktif (ditangani oleh BroadcastNotificationHelper).
- * - Launcher OEM tambahan (Samsung lama, LG, Sony, Huawei, Apex/Nova): dikirim via
- *   intent/ContentResolver best-effort tanpa memerlukan izin berbahaya.
+ * - Android 8+ (Pixel, OneUI, ColorOS/Realme, OxygenOS, MIUI/HyperOS): menggunakan API resmi
+ *   `NotificationChannel.setShowBadge(true)` dan `NotificationCompat.Builder.setNumber(count)`
+ *   (ditangani oleh BroadcastNotificationHelper) tanpa broadcast implisit atau refleksi hidden API.
+ * - Android < 8 & Huawei/Honor lama: fallback best-effort.
  */
 object LauncherBadgeHelper {
     private const val TAG = "LauncherBadgeHelper"
     private const val PREFS_NAME = "tb_broadcast_prefs"
     private const val KEY_BADGE_COUNT = "last_badge_count"
 
-    fun getLastCount(context: Context): Int =
+    fun getLastCount(context: Context): Int = runCatching {
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             .getInt(KEY_BADGE_COUNT, 0)
+    }.getOrDefault(0)
 
-    fun updateBadgeCount(context: Context, rawCount: Int) {
+    fun updateBadgeCount(context: Context, rawCount: Int, force: Boolean = false) {
         try {
             val count = rawCount.coerceIn(0, 999)
-            val appContext = context.applicationContext
-            appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                .edit()
+            val appContext = context.applicationContext ?: context
+            val prefs = appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val previousCount = prefs.getInt(KEY_BADGE_COUNT, -1)
+            if (!force && previousCount == count) {
+                return
+            }
+            prefs.edit()
                 .putInt(KEY_BADGE_COUNT, count)
                 .apply()
+
+            // Pada Android 8+ launcher resmi membaca badge langsung dari NotificationChannel & setNumber().
+            // Hindari broadcast implisit legacy yang dapat memicu restriksi/error pada ROM modern (ColorOS/Android 14-16).
+            val isHuaweiOrHonor = Build.MANUFACTURER.equals("HUAWEI", ignoreCase = true) ||
+                Build.MANUFACTURER.equals("HONOR", ignoreCase = true)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !isHuaweiOrHonor) {
+                return
+            }
 
             val pkg = appContext.packageName
             val launcherClass = resolveLauncherClassName(appContext) ?: return
 
-            applySamsungLgBadge(appContext, pkg, launcherClass, count)
-            applySonyBadge(appContext, pkg, launcherClass, count)
-            applyHuaweiBadge(appContext, pkg, launcherClass, count)
-            applyApexNovaBadge(appContext, pkg, launcherClass, count)
+            if (isHuaweiOrHonor) {
+                applyHuaweiBadge(appContext, pkg, launcherClass, count)
+            }
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
+                applySamsungLgBadge(appContext, pkg, launcherClass, count)
+                applySonyBadge(appContext, pkg, launcherClass, count)
+                applyApexNovaBadge(appContext, pkg, launcherClass, count)
+            }
         } catch (t: Throwable) {
             Log.w(TAG, "Badge launcher dilewati", t)
-        }
-    }
-
-    /**
-     * Terapkan badge jumlah pada notifikasi Xiaomi (MIUI / HyperOS) bila didukung.
-     */
-    fun applyXiaomiNotificationBadge(notification: Notification, count: Int) {
-        try {
-            val extraField = notification.javaClass.getDeclaredField("extraNotification")
-            val extraNotification = extraField.get(notification) ?: return
-            val method = extraNotification.javaClass.getDeclaredMethod(
-                "setMessageCount",
-                Int::class.javaPrimitiveType
-            )
-            method.invoke(extraNotification, count.coerceIn(0, 99))
-        } catch (_: Throwable) {
-            // Non-Xiaomi ROM / field tidak tersedia
         }
     }
 
@@ -110,12 +109,6 @@ object LauncherBadgeHelper {
         className: String,
         count: Int
     ) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-            !Build.MANUFACTURER.equals("HUAWEI", ignoreCase = true) &&
-            !Build.MANUFACTURER.equals("HONOR", ignoreCase = true)
-        ) {
-            return
-        }
         runCatching {
             val extra = Bundle().apply {
                 putString("package", pkg)

@@ -47,8 +47,8 @@ object PhotoWatermarkHelper {
         latitude: Double,
         longitude: Double,
         distanceMeters: Int
-    ): String? {
-        val decoded = decodeSampledBitmap(sourceFile, maxSide = 1280) ?: return null
+    ): String? = runCatching {
+        val decoded = decodeSampledBitmap(sourceFile, maxSide = 1280) ?: return@runCatching null
 
         val watermarked = drawWatermarkOnBitmap(
             source = decoded,
@@ -64,8 +64,8 @@ object PhotoWatermarkHelper {
         if (decoded !== watermarked) decoded.recycle()
         watermarked.recycle()
         runCatching { sourceFile.delete() }
-        return savedPath
-    }
+        savedPath
+    }.getOrNull()
 
     private fun drawWatermarkOnBitmap(
         source: Bitmap,
@@ -76,7 +76,7 @@ object PhotoWatermarkHelper {
         longitude: Double,
         distanceMeters: Int
     ): Bitmap {
-        val result = source.copy(Bitmap.Config.ARGB_8888, true)
+        val result = source.copy(Bitmap.Config.ARGB_8888, true) ?: source
         val canvas = Canvas(result)
         val w = result.width.toFloat()
         val h = result.height.toFloat()

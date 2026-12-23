@@ -65,6 +65,7 @@ import com.example.data.firebase.AuthHelper
 import com.example.ui.components.BpsLogo
 import com.example.ui.components.BrandMark
 import com.example.ui.components.FlatCard
+import com.example.ui.components.LastCrashDiagnosticCard
 import com.example.ui.components.PrimaryFlatButton
 import com.example.ui.components.SecondaryFlatButton
 import com.example.ui.theme.SipantauThemeTokens
@@ -240,6 +241,9 @@ fun LoginScreen(
                         )
                     }
                 }
+
+                Spacer(modifier = Modifier.height(16.dp))
+                LastCrashDiagnosticCard()
             }
 
             // Footer

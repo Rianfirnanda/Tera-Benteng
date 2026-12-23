@@ -98,11 +98,14 @@ fun LiveQrScannerView(
     DisposableEffect(lifecycleOwner) {
         val providerFuture = ProcessCameraProvider.getInstance(context)
         var activeProvider: ProcessCameraProvider? = null
+        var isDisposed = false
 
         providerFuture.addListener(
             {
+                if (isDisposed) return@addListener
                 runCatching {
                     val cameraProvider = providerFuture.get()
+                    if (isDisposed) return@runCatching
                     activeProvider = cameraProvider
 
                     val preview = Preview.Builder().build().also {
@@ -114,40 +117,49 @@ fun LiveQrScannerView(
                         .build()
 
                     analysis.setAnalyzer(analyzerExecutor) { imageProxy ->
-                        val mediaImage = imageProxy.image
-                        if (!currentIsActive || mediaImage == null) {
-                            imageProxy.close()
+                        if (isDisposed) {
+                            runCatching { imageProxy.close() }
                             return@setAnalyzer
                         }
-                        val inputImage = InputImage.fromMediaImage(
-                            mediaImage,
-                            imageProxy.imageInfo.rotationDegrees
-                        )
-                        barcodeScanner.process(inputImage)
-                            .addOnSuccessListener { barcodes ->
-                                val rawValue = barcodes
-                                    .firstOrNull { !it.rawValue.isNullOrBlank() }
-                                    ?.rawValue
-                                    ?.trim()
-                                if (!rawValue.isNullOrBlank() && currentIsActive) {
-                                    val now = System.currentTimeMillis()
-                                    val isDuplicateWithinWindow =
-                                        rawValue == lastScannedRaw && (now - lastScanTimeMs) < 1_800L
-                                    if (!isDuplicateWithinWindow) {
-                                        lastScannedRaw = rawValue
-                                        lastScanTimeMs = now
-                                        ContextCompat.getMainExecutor(context).execute {
-                                            currentOnCodeScanned(rawValue)
+                        try {
+                            val mediaImage = imageProxy.image
+                            if (!currentIsActive || mediaImage == null) {
+                                imageProxy.close()
+                                return@setAnalyzer
+                            }
+                            val inputImage = InputImage.fromMediaImage(
+                                mediaImage,
+                                imageProxy.imageInfo.rotationDegrees
+                            )
+                            barcodeScanner.process(inputImage)
+                                .addOnSuccessListener { barcodes ->
+                                    val rawValue = barcodes
+                                        .firstOrNull { !it.rawValue.isNullOrBlank() }
+                                        ?.rawValue
+                                        ?.trim()
+                                    if (!rawValue.isNullOrBlank() && currentIsActive && !isDisposed) {
+                                        val now = System.currentTimeMillis()
+                                        val isDuplicateWithinWindow =
+                                            rawValue == lastScannedRaw && (now - lastScanTimeMs) < 1_800L
+                                        if (!isDuplicateWithinWindow) {
+                                            lastScannedRaw = rawValue
+                                            lastScanTimeMs = now
+                                            ContextCompat.getMainExecutor(context).execute {
+                                                currentOnCodeScanned(rawValue)
+                                            }
                                         }
                                     }
                                 }
-                            }
-                            .addOnFailureListener { e ->
-                                Log.w("LiveQrScanner", "Barcode decode failed", e)
-                            }
-                            .addOnCompleteListener {
-                                imageProxy.close()
-                            }
+                                .addOnFailureListener { e ->
+                                    Log.w("LiveQrScanner", "Barcode decode failed", e)
+                                }
+                                .addOnCompleteListener {
+                                    runCatching { imageProxy.close() }
+                                }
+                        } catch (t: Throwable) {
+                            Log.w("LiveQrScanner", "Analyzer error", t)
+                            runCatching { imageProxy.close() }
+                        }
                     }
 
                     cameraProvider.unbindAll()
@@ -167,6 +179,7 @@ fun LiveQrScannerView(
         )
 
         onDispose {
+            isDisposed = true
             runCatching {
                 boundCamera?.cameraControl?.enableTorch(false)
                 activeProvider?.unbindAll()

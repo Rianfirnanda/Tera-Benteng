@@ -33,6 +33,7 @@ import com.example.data.firebase.SipantauFirestoreRepository
 import com.example.data.firebase.StorageUploadHelper
 import com.example.data.firebase.UserProfileDoc
 import com.example.utils.BroadcastNotificationHelper
+import com.example.utils.CrashReportStore
 import com.example.utils.LocationHelper
 import com.example.utils.PhotoWatermarkHelper
 import com.google.firebase.firestore.FirebaseFirestoreException
@@ -253,7 +254,14 @@ class SipantauSessionViewModel(
         activeDivisionFlow
     ) { docs, div ->
         if (div == null) emptyList()
-        else docs.map { it.toDomain() }.filter { it.matchesDivision(div) }
+        else docs
+            .mapNotNull { doc -> runCatching { doc.toDomain() }.getOrNull() }
+            .filter { item -> runCatching { item.matchesDivision(div) }.getOrDefault(false) }
+    }.catch { err ->
+        if (err is CancellationException) throw err
+        Log.e(TAG, "Gagal memetakan daftar broadcast", err)
+        CrashReportStore.saveNonFatal(appContext, "AppViewModel.broadcastNotifications", err)
+        emit(emptyList())
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.Eagerly,
@@ -266,6 +274,11 @@ class SipantauSessionViewModel(
     ) { items, _ ->
         val readIds = BroadcastNotificationHelper.getReadIds(appContext)
         items.count { it.id.isNotBlank() && it.id !in readIds }
+    }.catch { err ->
+        if (err is CancellationException) throw err
+        Log.e(TAG, "Gagal menghitung broadcast belum dibaca", err)
+        CrashReportStore.saveNonFatal(appContext, "AppViewModel.unreadBroadcastCount", err)
+        emit(0)
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.Eagerly,
@@ -326,12 +339,13 @@ class SipantauSessionViewModel(
                     }
                     _readBroadcastVersion.update { it + 1 }
                     if (posted.isNotEmpty()) {
-                        _feedbackMessage.value = "Pengumuman baru: ${posted.first().title}"
+                        _feedbackMessage.value = "Pengumuman baru: ${posted.first().title.take(80)}"
                     }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (t: Throwable) {
                     Log.e(TAG, "Gagal memproses broadcast masuk", t)
+                    CrashReportStore.saveNonFatal(appContext, "AppViewModel.collectBroadcasts", t)
                 }
             }
         }
@@ -424,12 +438,13 @@ class SipantauSessionViewModel(
                 }
                 _readBroadcastVersion.update { it + 1 }
                 if (posted.isNotEmpty()) {
-                    _feedbackMessage.value = "Pengumuman baru: ${posted.first().title}"
+                    _feedbackMessage.value = "Pengumuman baru: ${posted.first().title.take(80)}"
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (t: Throwable) {
                 Log.e(TAG, "Gagal mengirim ulang broadcast", t)
+                CrashReportStore.saveNonFatal(appContext, "AppViewModel.retryUndeliveredBroadcasts", t)
             }
         }
     }

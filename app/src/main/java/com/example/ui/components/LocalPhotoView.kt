@@ -63,10 +63,23 @@ fun LocalPhotoPreview(
             val remoteBitmap = withContext(Dispatchers.IO) {
                 runCatching {
                     val downloadUrl = StorageUploadHelper.resolveDownloadUrl(clean) ?: return@runCatching null
-                    URL(downloadUrl).openStream().use { stream ->
-                        val bytes = stream.readBytes()
-                        val opts = BitmapFactory.Options().apply { inSampleSize = 1 }
+                    val conn = (URL(downloadUrl).openConnection() as java.net.HttpURLConnection).apply {
+                        connectTimeout = 10_000
+                        readTimeout = 15_000
+                        doInput = true
+                    }
+                    try {
+                        val bytes = conn.inputStream.use { it.readBytes() }
+                        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+                        var sample = 1
+                        while (bounds.outWidth / sample > 1280 || bounds.outHeight / sample > 1280) {
+                            sample *= 2
+                        }
+                        val opts = BitmapFactory.Options().apply { inSampleSize = sample }
                         BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)?.asImageBitmap()
+                    } finally {
+                        conn.disconnect()
                     }
                 }.getOrNull()
             }
@@ -74,10 +87,12 @@ fun LocalPhotoPreview(
         } else {
             value = PhotoLoadState.Loading
             val localBitmap = withContext(Dispatchers.IO) {
-                val file = File(clean.removePrefix("file://"))
-                if (!file.exists()) return@withContext null
-                val opts = BitmapFactory.Options().apply { inSampleSize = 2 }
-                BitmapFactory.decodeFile(file.absolutePath, opts)?.asImageBitmap()
+                runCatching {
+                    val file = File(clean.removePrefix("file://"))
+                    if (!file.exists()) return@runCatching null
+                    val opts = BitmapFactory.Options().apply { inSampleSize = 2 }
+                    BitmapFactory.decodeFile(file.absolutePath, opts)?.asImageBitmap()
+                }.getOrNull()
             }
             value = if (localBitmap != null) PhotoLoadState.Loaded(localBitmap) else PhotoLoadState.Failed
         }

@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -146,7 +146,10 @@ fun SecurityGuestLogScreen(
                 }
             }
         } else {
-            items(guests, key = { it.id }) { guest ->
+            itemsIndexed(
+                items = guests,
+                key = { index, item -> "${item.id.ifBlank { "guest" }}_$index" }
+            ) { _, guest ->
                 FlatCard(onClick = { selectedGuest = guest }) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),

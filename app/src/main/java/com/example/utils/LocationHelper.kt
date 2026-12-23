@@ -38,14 +38,17 @@ object LocationHelper {
         val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
             ?: return noFixReading("Layanan lokasi tidak tersedia di perangkat.")
 
-        val bestLocation: Location? = lm.getProviders(true)
-            .mapNotNull { provider ->
-                runCatching { lm.getLastKnownLocation(provider) }.getOrNull()
-            }
-            .minByOrNull { it.accuracy }
+        val bestLocation: Location? = runCatching {
+            lm.getProviders(true)
+                .mapNotNull { provider ->
+                    runCatching { lm.getLastKnownLocation(provider) }.getOrNull()
+                }
+                .minByOrNull { it.accuracy }
+        }.getOrNull()
 
         return if (bestLocation != null) {
-            mapLocationToReading(bestLocation)
+            runCatching { mapLocationToReading(bestLocation) }
+                .getOrElse { noFixReading("Tidak dapat membaca lokasi GPS perangkat.") }
         } else {
             noFixReading("Menunggu sinyal GPS perangkat. Pastikan GPS aktif.")
         }
@@ -68,14 +71,17 @@ object LocationHelper {
             null
         }
 
-        val resolved = fresh ?: lm.getProviders(true)
-            .mapNotNull { provider ->
-                runCatching { lm.getLastKnownLocation(provider) }.getOrNull()
-            }
-            .minByOrNull { it.accuracy }
+        val resolved = fresh ?: runCatching {
+            lm.getProviders(true)
+                .mapNotNull { provider ->
+                    runCatching { lm.getLastKnownLocation(provider) }.getOrNull()
+                }
+                .minByOrNull { it.accuracy }
+        }.getOrNull()
 
         return if (resolved != null) {
-            mapLocationToReading(resolved)
+            runCatching { mapLocationToReading(resolved) }
+                .getOrElse { noFixReading("Tidak dapat membaca lokasi GPS perangkat.") }
         } else {
             noFixReading("Sinyal GPS belum ditemukan. Pindah ke area terbuka lalu tekan muat ulang.")
         }

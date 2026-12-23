@@ -56,10 +56,12 @@ class SipantauFirestoreRepository(
             .snapshots()
             .map { snapshot ->
                 if (snapshot.exists()) {
-                    snapshot.toObject(
-                        OfficeGeofenceConfigDoc::class.java,
-                        DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
-                    )
+                    runCatching {
+                        snapshot.toObject(
+                            OfficeGeofenceConfigDoc::class.java,
+                            DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                        )
+                    }.getOrNull()
                 } else {
                     null
                 }
@@ -70,10 +72,12 @@ class SipantauFirestoreRepository(
             .snapshots()
             .map { snapshot ->
                 if (snapshot.exists()) {
-                    snapshot.toObject(
-                        UserProfileDoc::class.java,
-                        DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
-                    )
+                    runCatching {
+                        snapshot.toObject(
+                            UserProfileDoc::class.java,
+                            DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                        )
+                    }.getOrNull()
                 } else {
                     null
                 }
@@ -84,10 +88,14 @@ class SipantauFirestoreRepository(
             .whereEqualTo("division", division.name)
             .snapshots()
             .map { snap ->
-                snap.toObjects(
-                    CheckpointDoc::class.java,
-                    DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
-                ).sortedBy { it.routeOrder }
+                snap.documents.mapNotNull { doc ->
+                    runCatching {
+                        doc.toObject(
+                            CheckpointDoc::class.java,
+                            DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                        )
+                    }.getOrNull()
+                }.sortedBy { it.routeOrder }
             }
 
     fun observeAttendanceLogs(userId: String): Flow<List<AttendanceLogDoc>> =
@@ -95,10 +103,14 @@ class SipantauFirestoreRepository(
             .whereEqualTo("userId", userId)
             .snapshots()
             .map { snap ->
-                snap.toObjects(
-                    AttendanceLogDoc::class.java,
-                    DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
-                ).sortedByDescending { it.createdAt?.seconds ?: 0L }
+                snap.documents.mapNotNull { doc ->
+                    runCatching {
+                        doc.toObject(
+                            AttendanceLogDoc::class.java,
+                            DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                        )
+                    }.getOrNull()
+                }.sortedByDescending { it.createdAt?.seconds ?: 0L }
             }
 
     fun observeExecutionLogs(userId: String): Flow<List<ExecutionLogDoc>> =
@@ -106,10 +118,14 @@ class SipantauFirestoreRepository(
             .whereEqualTo("userId", userId)
             .snapshots()
             .map { snap ->
-                snap.toObjects(
-                    ExecutionLogDoc::class.java,
-                    DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
-                ).sortedByDescending { it.createdAt?.seconds ?: 0L }
+                snap.documents.mapNotNull { doc ->
+                    runCatching {
+                        doc.toObject(
+                            ExecutionLogDoc::class.java,
+                            DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                        )
+                    }.getOrNull()
+                }.sortedByDescending { it.createdAt?.seconds ?: 0L }
             }
 
     fun observeGuestLogs(userId: String): Flow<List<GuestLogDoc>> =
@@ -117,10 +133,14 @@ class SipantauFirestoreRepository(
             .whereEqualTo("createdByUid", userId)
             .snapshots()
             .map { snap ->
-                snap.toObjects(
-                    GuestLogDoc::class.java,
-                    DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
-                ).sortedByDescending { it.createdAt?.seconds ?: 0L }
+                snap.documents.mapNotNull { doc ->
+                    runCatching {
+                        doc.toObject(
+                            GuestLogDoc::class.java,
+                            DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                        )
+                    }.getOrNull()
+                }.sortedByDescending { it.createdAt?.seconds ?: 0L }
             }
 
     fun observeIncidentTickets(userId: String): Flow<List<IncidentTicketDoc>> =
@@ -128,10 +148,14 @@ class SipantauFirestoreRepository(
             .whereEqualTo("pelaporUid", userId)
             .snapshots()
             .map { snap ->
-                snap.toObjects(
-                    IncidentTicketDoc::class.java,
-                    DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
-                ).sortedByDescending { it.createdAt?.seconds ?: 0L }
+                snap.documents.mapNotNull { doc ->
+                    runCatching {
+                        doc.toObject(
+                            IncidentTicketDoc::class.java,
+                            DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                        )
+                    }.getOrNull()
+                }.sortedByDescending { it.createdAt?.seconds ?: 0L }
             }
 
     fun observeShiftSchedules(userId: String): Flow<List<ShiftScheduleDoc>> =
@@ -139,10 +163,14 @@ class SipantauFirestoreRepository(
             .whereEqualTo("userId", userId)
             .snapshots()
             .map { snap ->
-                snap.toObjects(
-                    ShiftScheduleDoc::class.java,
-                    DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
-                ).sortedBy { it.createdAt?.seconds ?: 0L }
+                snap.documents.mapNotNull { doc ->
+                    runCatching {
+                        doc.toObject(
+                            ShiftScheduleDoc::class.java,
+                            DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                        )
+                    }.getOrNull()
+                }.sortedBy { it.createdAt?.seconds ?: 0L }
             }
 
     fun observeBroadcastNotifications(): Flow<List<BroadcastNotificationDoc>> =
@@ -156,7 +184,9 @@ class SipantauFirestoreRepository(
                             DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
                         )
                     }.getOrNull()
-                }.sortedByDescending { it.createdAt?.seconds ?: Long.MAX_VALUE }
+                }.sortedByDescending {
+                    runCatching { it.createdAt?.seconds }.getOrNull() ?: Long.MAX_VALUE
+                }
             }
 
     // -------------------------------------------------------------------------

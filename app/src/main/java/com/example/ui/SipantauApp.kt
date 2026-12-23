@@ -2,9 +2,11 @@ package com.example.ui
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.app.Application
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.util.Log
@@ -89,6 +91,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -192,7 +195,9 @@ private val securityTabs = listOf(
 
 @SuppressLint("HardwareIds")
 private fun resolveAndroidId(context: Context): String {
-    val raw = Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID)
+    val raw = runCatching {
+        Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID)
+    }.getOrNull()
     return if (!raw.isNullOrBlank()) raw.uppercase() else "ANDROID-DEVICE"
 }
 
@@ -290,18 +295,57 @@ private fun AuthenticatedSessionRoot(
     val context = LocalContext.current
     val deviceId = remember { resolveAndroidId(context.applicationContext) }
 
+    val databaseId = stringResource(R.string.firestore_database_id)
+    val dbInitResult = remember(firebaseUser.uid, databaseId) {
+        runCatching {
+            FirebaseFirestore.getInstance(databaseId)
+        }.onFailure { err ->
+            Log.e("SipantauApp", "Gagal menginisialisasi Firestore", err)
+        }
+    }
+    val firestoreDb = dbInitResult.getOrNull()
+    if (firestoreDb == null) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .padding(24.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                modifier = Modifier.widthIn(max = 420.dp)
+            ) {
+                Text(
+                    text = "Database belum siap",
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Text(
+                    text = dbInitResult.exceptionOrNull()?.localizedMessage
+                        ?: "Koneksi Firebase Firestore gagal dibuka. Coba tutup dan buka ulang aplikasi.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    textAlign = TextAlign.Center
+                )
+                PrimaryFlatButton(
+                    text = "Keluar & masuk ulang",
+                    onClick = onSignOut
+                )
+            }
+        }
+        return
+    }
+
     val viewModel: SipantauSessionViewModel = viewModel(
         key = firebaseUser.uid,
         factory = viewModelFactory {
             initializer {
-                val app = checkNotNull(this[APPLICATION_KEY]) {
-                    "APPLICATION_KEY missing from CreationExtras"
-                }
-                val databaseId = app.getString(R.string.firestore_database_id)
-                val db = FirebaseFirestore.getInstance(databaseId)
+                val app = this[APPLICATION_KEY] ?: (context.applicationContext as? Application)
                 SipantauSessionViewModel(
-                    repository = SipantauFirestoreRepository(db),
-                    appContext = app.applicationContext,
+                    repository = SipantauFirestoreRepository(firestoreDb),
+                    appContext = (app ?: context).applicationContext,
                     currentUserId = firebaseUser.uid,
                     userEmail = firebaseUser.email.orEmpty(),
                     deviceId = deviceId
@@ -546,7 +590,11 @@ private fun AuthenticatedShell(
                 Manifest.permission.POST_NOTIFICATIONS
             ) == PackageManager.PERMISSION_GRANTED
             if (!runtimeGranted) {
-                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                runCatching {
+                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }.onFailure {
+                    Log.w("SipantauApp", "Gagal meminta izin notifikasi", it)
+                }
             } else if (allowed) {
                 viewModel.retryUndeliveredBroadcasts()
             }
@@ -576,12 +624,23 @@ private fun AuthenticatedShell(
                 Manifest.permission.POST_NOTIFICATIONS
             ) != PackageManager.PERMISSION_GRANTED
         ) {
-            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            runCatching {
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }.onFailure {
+                Log.w("SipantauApp", "Gagal meminta izin notifikasi dari pengaturan", it)
+            }
         } else {
             runCatching {
-                val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
-                    putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                        putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                } else {
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                        data = Uri.fromParts("package", context.packageName, null)
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
                 }
                 context.startActivity(intent)
             }
@@ -592,9 +651,17 @@ private fun AuthenticatedShell(
     val showBottomChrome = tabs.any { it.route == currentRoute }
 
     LaunchedEffect(feedbackMessage) {
-        if (!feedbackMessage.isNullOrBlank()) {
-            snackbarHostState.showSnackbar(feedbackMessage)
-            viewModel.clearFeedback()
+        val message = feedbackMessage
+        if (!message.isNullOrBlank()) {
+            try {
+                snackbarHostState.showSnackbar(message.take(160))
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (t: Throwable) {
+                Log.w("SipantauApp", "Gagal menampilkan snackbar", t)
+            } finally {
+                viewModel.clearFeedback()
+            }
         }
     }
 
@@ -631,7 +698,7 @@ private fun AuthenticatedShell(
             },
             bottomBar = {
                 if (!useRail && showBottomChrome) {
-                    Box {
+                    Column(modifier = Modifier.fillMaxWidth()) {
                         HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outline)
                         NavigationBar(
                             containerColor = MaterialTheme.colorScheme.surface,
@@ -646,13 +713,13 @@ private fun AuthenticatedShell(
                                         color = MaterialTheme.colorScheme.surface,
                                         modifier = Modifier
                                             .weight(1f)
-                                            .fillMaxHeight()
+                                            .align(Alignment.CenterVertically)
                                             .testTag(tab.testTag)
                                     ) {
                                         Column(
                                             modifier = Modifier
-                                                .fillMaxSize()
-                                                .padding(vertical = 4.dp),
+                                                .fillMaxWidth()
+                                                .padding(vertical = 8.dp),
                                             horizontalAlignment = Alignment.CenterHorizontally,
                                             verticalArrangement = Arrangement.Center
                                         ) {

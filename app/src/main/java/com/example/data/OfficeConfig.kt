@@ -2,6 +2,7 @@ package com.example.data
 
 import android.location.Location
 import android.os.Build
+import java.util.Locale
 import kotlin.math.asin
 import kotlin.math.cos
 import kotlin.math.pow
@@ -81,6 +82,6 @@ object OfficeConfig {
     }
 
     fun formatCoordinates(lat: Double, lng: Double): String {
-        return String.format("%.6f, %.6f", lat, lng)
+        return String.format(Locale.US, "%.6f, %.6f", lat, lng)
     }
 }

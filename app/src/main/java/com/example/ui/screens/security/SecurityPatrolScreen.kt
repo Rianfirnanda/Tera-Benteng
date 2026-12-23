@@ -268,7 +268,10 @@ fun SecurityPatrolScreen(
                 }
             }
         } else {
-            itemsIndexed(patrols, key = { _, item -> item.id }) { index, point ->
+            itemsIndexed(
+                items = patrols,
+                key = { index, item -> "${item.id.ifBlank { "patrol" }}_$index" }
+            ) { index, point ->
                 val isDone = point.status == TaskStatus.DONE
                 val isRejected = point.status == TaskStatus.REJECTED
                 val isNextAllowed = point.id == nextPendingId || isRejected

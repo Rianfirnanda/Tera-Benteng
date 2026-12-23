@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -117,7 +117,10 @@ fun ExecutionHistoryScreen(
                 }
             }
         } else {
-            items(filtered, key = { it.id }) { log ->
+            itemsIndexed(
+                items = filtered,
+                key = { index, item -> "${item.id.ifBlank { "log" }}_$index" }
+            ) { _, log ->
                 val hasPhoto = !log.beforePhotoPath.isNullOrBlank() || !log.afterPhotoPath.isNullOrBlank()
                 FlatCard(onClick = { selectedLog = log }) {
                     Row(

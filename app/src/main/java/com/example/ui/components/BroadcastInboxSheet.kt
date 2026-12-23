@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -152,12 +152,15 @@ fun BroadcastInboxSheet(
                         .heightIn(max = 420.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    items(notifications, key = { it.id }) { item ->
+                    itemsIndexed(
+                        items = notifications,
+                        key = { index, item -> "${item.id.ifBlank { "notif" }}_$index" }
+                    ) { index, item ->
                         val isUrgent = item.isUrgent
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .testTag("broadcast_item_${item.id}"),
+                                .testTag("broadcast_item_${item.id.ifBlank { index.toString() }}"),
                             shape = RoundedCornerShape(12.dp),
                             color = if (isUrgent) {
                                 MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f)
