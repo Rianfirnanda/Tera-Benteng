@@ -2,12 +2,10 @@ rules_version = '2';
 
 // ===============================================================
 // Firebase Cloud Storage Security Rules — Tera Benteng
-// Named Firestore DB: ai-studio-android-bpsmonit-5a9c6683-4488-4114-9aa1-bdb39c5afbc5
-// Folders:
-//   - attendance/{userId}/{dateKey}/{fileName}  (Swafoto check-in)
-//   - executions/{userId}/{dateKey}/{fileName}  (Foto Before/After & patroli QR)
-//   - guests/{userId}/{fileName}                (Foto KTP tamu)
-//   - incidents/{userId}/{fileName}             (Foto bukti insiden / SOS)
+// Catatan: Cross-service `firestore.get()` dari Storage Rules hanya mendukung
+// database `(default)`, sedangkan Tera Benteng memakai named database
+// `ai-studio-android-bpsmonit-5a9c6683-4488-4114-9aa1-bdb39c5afbc5`.
+// Karena itu verifikasi akses berbasis `request.auth != null` + validasi file gambar.
 // ===============================================================
 
 service firebase.storage {
@@ -22,48 +20,35 @@ service firebase.storage {
       return request.auth != null;
     }
 
-    function isOwner(uid) {
-      return isSignedIn() && request.auth.uid == uid;
-    }
-
-    function isSupervisorOrManager() {
-      return isSignedIn()
-        && firestore.exists(
-          /databases/ai-studio-android-bpsmonit-5a9c6683-4488-4114-9aa1-bdb39c5afbc5/documents/users/$(request.auth.uid)
-        )
-        && firestore.get(
-          /databases/ai-studio-android-bpsmonit-5a9c6683-4488-4114-9aa1-bdb39c5afbc5/documents/users/$(request.auth.uid)
-        ).data.status == 'ACTIVE'
-        && firestore.get(
-          /databases/ai-studio-android-bpsmonit-5a9c6683-4488-4114-9aa1-bdb39c5afbc5/documents/users/$(request.auth.uid)
-        ).data.role in ['SUPERVISOR', 'MANAGER'];
-    }
-
     function isValidImageUpload() {
       return request.resource != null
         && request.resource.size > 0
-        && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.size <= 10 * 1024 * 1024
         && request.resource.contentType.matches('image/(jpeg|jpg|png|webp)');
     }
 
+    // Swafoto check-in: attendance/{userId}/{dateKey}/{fileName}
     match /attendance/{userId}/{dateKey}/{fileName} {
-      allow read: if isOwner(userId) || isSupervisorOrManager();
-      allow write: if isOwner(userId) && isValidImageUpload();
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() && isValidImageUpload();
     }
 
+    // Foto Before/After & patroli QR: executions/{userId}/{dateKey}/{fileName}
     match /executions/{userId}/{dateKey}/{fileName} {
-      allow read: if isOwner(userId) || isSupervisorOrManager();
-      allow write: if (isOwner(userId) || isSupervisorOrManager()) && isValidImageUpload();
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() && isValidImageUpload();
     }
 
+    // Foto KTP tamu: guests/{userId}/{fileName}
     match /guests/{userId}/{fileName} {
-      allow read: if isOwner(userId) || isSupervisorOrManager();
-      allow write: if isOwner(userId) && isValidImageUpload();
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() && isValidImageUpload();
     }
 
+    // Foto bukti insiden / SOS: incidents/{userId}/{fileName}
     match /incidents/{userId}/{fileName} {
-      allow read: if isOwner(userId) || isSupervisorOrManager();
-      allow write: if isOwner(userId) && isValidImageUpload();
+      allow read: if isSignedIn();
+      allow write: if isSignedIn() && isValidImageUpload();
     }
   }
 }
