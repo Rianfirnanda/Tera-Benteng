@@ -488,6 +488,65 @@ class SipantauFirestoreRepository(
         db.collection("shift_schedules").document(scheduleId).delete().await()
     }
 
+    suspend fun updateExecutionPhotoRefs(
+        userId: String,
+        execDocId: String,
+        beforePhotoRef: String? = null,
+        afterPhotoRef: String? = null
+    ): Result<Unit> = runFirestoreWrite(OperationType.UPDATE, "execution_logs/$execDocId") {
+        requireUid(userId)
+        val updates = mutableMapOf<String, Any>(
+            "updatedAt" to FieldValue.serverTimestamp()
+        )
+        if (!beforePhotoRef.isNullOrBlank()) updates["beforePhotoRef"] = beforePhotoRef.take(500)
+        if (!afterPhotoRef.isNullOrBlank()) updates["afterPhotoRef"] = afterPhotoRef.take(500)
+        if (updates.size > 1) {
+            db.collection("execution_logs").document(execDocId).update(updates).await()
+        }
+    }
+
+    suspend fun updateAttendanceSelfieRef(
+        userId: String,
+        attDocId: String,
+        selfieRef: String
+    ): Result<Unit> = runFirestoreWrite(OperationType.UPDATE, "attendance_logs/$attDocId") {
+        requireUid(userId)
+        db.collection("attendance_logs").document(attDocId).update(
+            mapOf(
+                "selfieRef" to selfieRef.take(500),
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+        ).await()
+    }
+
+    suspend fun updateGuestPhotoRef(
+        userId: String,
+        guestDocId: String,
+        idCardPhotoRef: String
+    ): Result<Unit> = runFirestoreWrite(OperationType.UPDATE, "guest_logs/$guestDocId") {
+        requireUid(userId)
+        db.collection("guest_logs").document(guestDocId).update(
+            mapOf(
+                "idCardPhotoRef" to idCardPhotoRef.take(500),
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+        ).await()
+    }
+
+    suspend fun updateIncidentPhotoRef(
+        userId: String,
+        ticketDocId: String,
+        photoRef: String
+    ): Result<Unit> = runFirestoreWrite(OperationType.UPDATE, "incident_tickets/$ticketDocId") {
+        requireUid(userId)
+        db.collection("incident_tickets").document(ticketDocId).update(
+            mapOf(
+                "photoRef" to photoRef.take(500),
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+        ).await()
+    }
+
     private suspend inline fun runFirestoreWrite(
         operationType: OperationType,
         path: String,

@@ -383,9 +383,14 @@ service cloud.firestore {
       allow update: if isOwner(existing().userId)
         && incoming().userId == existing().userId
         && incoming().createdAt == existing().createdAt
-        && incoming().diff(existing()).affectedKeys().hasOnly(['checkOutTimeLabel', 'status', 'updatedAt'])
-        && incoming().status == 'CHECKED_OUT'
-        && isValidAttendanceLog(incoming());
+        && isValidAttendanceLog(incoming())
+        && (
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['checkOutTimeLabel', 'status', 'updatedAt'])
+            && incoming().status == 'CHECKED_OUT'
+          )
+          || incoming().diff(existing()).affectedKeys().hasOnly(['selfieRef', 'updatedAt'])
+        );
       allow delete: if false;
     }
 
@@ -396,15 +401,25 @@ service cloud.firestore {
         && incoming().userId == request.auth.uid
         && incoming().verificationStatus == 'PENDING'
         && isValidExecutionLog(incoming());
-      allow update: if isSupervisorOrManager()
-        && incoming().userId == existing().userId
+      allow update: if incoming().userId == existing().userId
         && incoming().createdAt == existing().createdAt
-        && incoming().diff(existing()).affectedKeys().hasOnly([
-          'verificationStatus', 'verifiedBy', 'verifiedAt', 'rejectionReason', 'updatedAt'
-        ])
-        && incoming().verificationStatus in ['APPROVED', 'REJECTED']
-        && incoming().verifiedBy == request.auth.uid
-        && isValidExecutionLog(incoming());
+        && isValidExecutionLog(incoming())
+        && (
+          (
+            isSupervisorOrManager()
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'verificationStatus', 'verifiedBy', 'verifiedAt', 'rejectionReason', 'updatedAt'
+            ])
+            && incoming().verificationStatus in ['APPROVED', 'REJECTED']
+            && incoming().verifiedBy == request.auth.uid
+          )
+          || (
+            (isOwner(existing().userId) || isSupervisorOrManager())
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'beforePhotoRef', 'afterPhotoRef', 'updatedAt'
+            ])
+          )
+        );
       allow delete: if false;
     }
 
@@ -418,9 +433,14 @@ service cloud.firestore {
       allow update: if isOwner(existing().createdByUid)
         && incoming().createdByUid == existing().createdByUid
         && incoming().createdAt == existing().createdAt
-        && incoming().diff(existing()).affectedKeys().hasOnly(['checkOutTime', 'status', 'updatedAt'])
-        && incoming().status == 'OUT'
-        && isValidGuestLog(incoming());
+        && isValidGuestLog(incoming())
+        && (
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['checkOutTime', 'status', 'updatedAt'])
+            && incoming().status == 'OUT'
+          )
+          || incoming().diff(existing()).affectedKeys().hasOnly(['idCardPhotoRef', 'updatedAt'])
+        );
       allow delete: if false;
     }
 
@@ -437,7 +457,7 @@ service cloud.firestore {
         && (
           (
             isOwner(existing().pelaporUid)
-            && incoming().diff(existing()).affectedKeys().hasOnly(['description', 'resolved', 'updatedAt'])
+            && incoming().diff(existing()).affectedKeys().hasOnly(['description', 'resolved', 'photoRef', 'updatedAt'])
           )
           || (
             isSupervisorOrManager()

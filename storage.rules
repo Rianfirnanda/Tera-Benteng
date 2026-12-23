@@ -53,7 +53,7 @@ service firebase.storage {
 
     match /executions/{userId}/{dateKey}/{fileName} {
       allow read: if isOwner(userId) || isSupervisorOrManager();
-      allow write: if isOwner(userId) && isValidImageUpload();
+      allow write: if (isOwner(userId) || isSupervisorOrManager()) && isValidImageUpload();
     }
 
     match /guests/{userId}/{fileName} {

@@ -272,12 +272,125 @@ class SipantauSessionViewModel(
         initialValue = 0
     )
 
+    private val syncedLegacyKeys = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+
     init {
         viewModelScope.launch {
             broadcastNotifications.collect { list ->
                 val posted = BroadcastNotificationHelper.processIncoming(appContext, list)
                 if (posted.isNotEmpty()) {
                     _feedbackMessage.value = "Pengumuman baru: ${posted.first().title}"
+                }
+            }
+        }
+        // Sinkronisasi otomatis foto bukti lama yang masih berupa path lokal HP ke Firebase Storage
+        viewModelScope.launch {
+            rawExecutionLogs.collect { logs ->
+                logs.forEach { doc ->
+                    if (doc.id.isBlank() || doc.userId != currentUserId) return@forEach
+                    val needBefore = StorageUploadHelper.isLocalFilePath(doc.beforePhotoRef)
+                    val needAfter = StorageUploadHelper.isLocalFilePath(doc.afterPhotoRef)
+                    if (!needBefore && !needAfter) return@forEach
+                    val key = "exec:${doc.id}"
+                    if (!syncedLegacyKeys.add(key)) return@forEach
+
+                    var newBefore: String? = null
+                    var newAfter: String? = null
+                    val dateKey = doc.dateKey.ifBlank { repository.todayDateKey() }
+
+                    if (needBefore && !doc.beforePhotoRef.isNullOrBlank()) {
+                        val file = File(doc.beforePhotoRef.removePrefix("file://"))
+                        if (file.exists() && file.length() > 0L) {
+                            StorageUploadHelper.uploadEvidencePhoto(
+                                folder = StorageUploadHelper.Folder.EXECUTIONS,
+                                userId = currentUserId,
+                                dateKey = dateKey,
+                                localPath = doc.beforePhotoRef
+                            ).onSuccess { newBefore = it }
+                        }
+                    }
+                    if (needAfter && !doc.afterPhotoRef.isNullOrBlank()) {
+                        val file = File(doc.afterPhotoRef.removePrefix("file://"))
+                        if (file.exists() && file.length() > 0L) {
+                            StorageUploadHelper.uploadEvidencePhoto(
+                                folder = StorageUploadHelper.Folder.EXECUTIONS,
+                                userId = currentUserId,
+                                dateKey = dateKey,
+                                localPath = doc.afterPhotoRef
+                            ).onSuccess { newAfter = it }
+                        }
+                    }
+                    if (newBefore != null || newAfter != null) {
+                        repository.updateExecutionPhotoRefs(
+                            userId = currentUserId,
+                            execDocId = doc.id,
+                            beforePhotoRef = newBefore,
+                            afterPhotoRef = newAfter
+                        )
+                    }
+                }
+            }
+        }
+        viewModelScope.launch {
+            rawAttendanceLogs.collect { logs ->
+                logs.forEach { doc ->
+                    if (doc.id.isBlank() || doc.userId != currentUserId) return@forEach
+                    if (!StorageUploadHelper.isLocalFilePath(doc.selfieRef)) return@forEach
+                    val key = "att:${doc.id}"
+                    if (!syncedLegacyKeys.add(key)) return@forEach
+                    val raw = doc.selfieRef ?: return@forEach
+                    val file = File(raw.removePrefix("file://"))
+                    if (!file.exists() || file.length() <= 0L) return@forEach
+                    StorageUploadHelper.uploadEvidencePhoto(
+                        folder = StorageUploadHelper.Folder.ATTENDANCE,
+                        userId = currentUserId,
+                        dateKey = doc.dateKey.ifBlank { repository.todayDateKey() },
+                        localPath = raw
+                    ).onSuccess { remotePath ->
+                        repository.updateAttendanceSelfieRef(currentUserId, doc.id, remotePath)
+                    }
+                }
+            }
+        }
+        viewModelScope.launch {
+            rawGuestLogs.collect { logs ->
+                logs.forEach { doc ->
+                    if (doc.id.isBlank() || doc.createdByUid != currentUserId) return@forEach
+                    if (!StorageUploadHelper.isLocalFilePath(doc.idCardPhotoRef)) return@forEach
+                    val key = "guest:${doc.id}"
+                    if (!syncedLegacyKeys.add(key)) return@forEach
+                    val raw = doc.idCardPhotoRef ?: return@forEach
+                    val file = File(raw.removePrefix("file://"))
+                    if (!file.exists() || file.length() <= 0L) return@forEach
+                    StorageUploadHelper.uploadEvidencePhoto(
+                        folder = StorageUploadHelper.Folder.GUESTS,
+                        userId = currentUserId,
+                        dateKey = null,
+                        localPath = raw
+                    ).onSuccess { remotePath ->
+                        repository.updateGuestPhotoRef(currentUserId, doc.id, remotePath)
+                    }
+                }
+            }
+        }
+        viewModelScope.launch {
+            rawIncidentTickets.collect { tickets ->
+                tickets.forEach { doc ->
+                    if (doc.id.isBlank() || doc.pelaporUid != currentUserId) return@forEach
+                    if (!StorageUploadHelper.isLocalFilePath(doc.photoRef)) return@forEach
+                    val key = "inc:${doc.id}"
+                    if (!syncedLegacyKeys.add(key)) return@forEach
+                    val raw = doc.photoRef ?: return@forEach
+                    val file = File(raw.removePrefix("file://"))
+                    if (!file.exists() || file.length() <= 0L) return@forEach
+                    StorageUploadHelper.uploadEvidencePhoto(
+                        folder = StorageUploadHelper.Folder.INCIDENTS,
+                        userId = currentUserId,
+                        dateKey = null,
+                        localPath = raw
+                    ).onSuccess { remotePath ->
+                        repository.updateIncidentPhotoRef(currentUserId, doc.id, remotePath)
+                    }
                 }
             }
         }

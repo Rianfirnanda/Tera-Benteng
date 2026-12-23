@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { collection, deleteField, doc, query, serverTimestamp, updateDoc } from "firebase/firestore";
+import { ref as storageRef, uploadBytes } from "firebase/storage";
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from "recharts";
-import { db } from "../lib/firebase";
+import { db, storage } from "../lib/firebase";
 import { useAuth } from "../lib/AuthContext";
 import { useCollection } from "../lib/hooks/useCollection";
 import { useStorageUrl } from "../lib/hooks/useStorageUrl";
@@ -19,27 +20,100 @@ import { DivisionChip, FlatProgressBar, SectionHeader, StatusChip, VerificationC
 
 const pct = (n: number, d: number) => (d > 0 ? Math.round((n / d) * 100) : 0);
 
-function Photo({ label, path, tone }: { label: string; path?: string; tone: "before" | "after" }) {
+function Photo({
+  label,
+  path,
+  tone,
+  onUpload,
+  uploading,
+  onZoom,
+}: {
+  label: string;
+  path?: string;
+  tone: "before" | "after";
+  onUpload?: (file: File) => void;
+  uploading?: boolean;
+  onZoom?: (url: string, label: string) => void;
+}) {
   const { url, error, isLocalDevicePath } = useStorageUrl(path);
+  const inputRef = useRef<HTMLInputElement>(null);
+
   return (
     <figure className="space-y-1.5">
-      <figcaption className="flex items-center justify-between text-xs font-semibold">
+      <figcaption className="flex items-center justify-between gap-2 text-xs font-semibold">
         <span className={tone === "after" ? "text-success-text" : "text-muted"}>{label}</span>
-        {tone === "after" && path && <StatusChip label="Bukti akhir" icon="check" tone="success" />}
+        <div className="flex items-center gap-1.5">
+          {tone === "after" && url && <StatusChip label="Bukti akhir" icon="check" tone="success" />}
+          {onUpload && (
+            <>
+              <input
+                ref={inputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className="hidden"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) onUpload(file);
+                  e.target.value = "";
+                }}
+              />
+              <button
+                type="button"
+                disabled={uploading}
+                onClick={() => inputRef.current?.click()}
+                className="rounded border border-outline bg-surface px-2 py-0.5 text-[11px] font-semibold text-primary hover:bg-primary-container disabled:opacity-50"
+              >
+                {uploading ? "Mengunggah..." : url ? "Ganti" : "Unggah Foto"}
+              </button>
+            </>
+          )}
+        </div>
       </figcaption>
       <div className="grid aspect-video place-items-center overflow-hidden rounded-md border border-outline bg-surface-2 p-2 text-center text-xs text-muted">
-        {!path ? (
-          "Tidak ada foto"
+        {uploading ? (
+          <span className="text-primary">Mengunggah foto ke Firebase Storage...</span>
+        ) : !path ? (
+          <div className="space-y-1">
+            <div>Belum ada foto bukti.</div>
+            {onUpload && (
+              <button
+                type="button"
+                onClick={() => inputRef.current?.click()}
+                className="text-[11px] font-semibold text-primary underline"
+              >
+                Pilih foto untuk diunggah
+              </button>
+            )}
+          </div>
         ) : isLocalDevicePath ? (
-          <span className="text-warning-text">{error}</span>
+          <div className="max-w-[230px] space-y-1.5">
+            <div className="font-semibold text-warning-text">Arsip lama (belum tersinkron ke cloud)</div>
+            <div className="text-[11px] leading-snug text-muted">
+              Foto akan otomatis muncul saat petugas membuka APK terbaru, atau unggah langsung dari sini.
+            </div>
+            {onUpload && (
+              <button
+                type="button"
+                onClick={() => inputRef.current?.click()}
+                className="mt-1 inline-flex items-center gap-1 rounded bg-primary px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-launcher"
+              >
+                Unggah Foto Sekarang
+              </button>
+            )}
+          </div>
         ) : error ? (
-          <span className="text-danger-text">Gagal memuat foto</span>
+          <span className="text-danger-text">Gagal memuat foto: {error}</span>
         ) : url ? (
-          <a href={url} target="_blank" rel="noreferrer" className="block h-full w-full">
+          <button
+            type="button"
+            onClick={() => onZoom?.(url, label)}
+            className="block h-full w-full cursor-zoom-in"
+            title="Klik untuk perbesar foto"
+          >
             <img src={url} alt={label} className="h-full w-full object-contain" />
-          </a>
+          </button>
         ) : (
-          "Memuat..."
+          "Memuat foto..."
         )}
       </div>
     </figure>
@@ -53,6 +127,8 @@ export default function AuditFotoPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const [saving, setSaving] = useState(false);
+  const [uploadingSlot, setUploadingSlot] = useState<"before" | "after" | null>(null);
+  const [zoomPhoto, setZoomPhoto] = useState<{ url: string; label: string } | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const reasonRef = useRef<HTMLTextAreaElement>(null);
 
@@ -147,6 +223,34 @@ export default function AuditFotoPage() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [submit]);
+
+  const handleUploadPhoto = useCallback(
+    async (slot: "before" | "after", file: File) => {
+      if (!current || uploadingSlot) return;
+      if (file.size > 5 * 1024 * 1024) {
+        setActionError("Ukuran foto maksimal 5 MB.");
+        return;
+      }
+      setUploadingSlot(slot);
+      setActionError(null);
+      try {
+        const ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
+        const path = `executions/${current.userId}/${current.dateKey}/web_${slot}_${Date.now()}.${ext}`;
+        await uploadBytes(storageRef(storage, path), file, {
+          contentType: file.type || "image/jpeg",
+        });
+        await updateDoc(doc(db, COLLECTIONS.executionLogs, current.id), {
+          [slot === "before" ? "beforePhotoRef" : "afterPhotoRef"]: path,
+          updatedAt: serverTimestamp(),
+        });
+      } catch (e) {
+        setActionError(e instanceof Error ? `Gagal mengunggah foto: ${e.message}` : "Gagal mengunggah foto.");
+      } finally {
+        setUploadingSlot(null);
+      }
+    },
+    [current, uploadingSlot],
+  );
 
   const checklistPct = current
     ? current.checklistTotal > 0
@@ -284,11 +388,17 @@ export default function AuditFotoPage() {
                 label="Sebelum Pembersihan"
                 path={current.beforePhotoRef}
                 tone="before"
+                uploading={uploadingSlot === "before"}
+                onUpload={(file) => void handleUploadPhoto("before", file)}
+                onZoom={(url, label) => setZoomPhoto({ url, label })}
               />
               <Photo
                 label="Sesudah Pembersihan"
                 path={current.afterPhotoRef}
                 tone="after"
+                uploading={uploadingSlot === "after"}
+                onUpload={(file) => void handleUploadPhoto("after", file)}
+                onZoom={(url, label) => setZoomPhoto({ url, label })}
               />
             </div>
 
@@ -490,6 +600,48 @@ export default function AuditFotoPage() {
           </section>
         </div>
       </div>
+
+      {/* Modal Lightbox Perbesar Foto */}
+      {zoomPhoto && (
+        <div
+          className="fixed inset-0 z-50 grid place-items-center bg-ink/80 p-4"
+          onClick={() => setZoomPhoto(null)}
+        >
+          <div
+            className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-lg border border-outline bg-surface"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-outline px-4 py-3">
+              <div className="font-semibold text-ink">{zoomPhoto.label}</div>
+              <div className="flex items-center gap-2">
+                <a
+                  href={zoomPhoto.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="btn-secondary btn-sm !min-h-[32px]"
+                >
+                  Buka tab baru ↗
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setZoomPhoto(null)}
+                  aria-label="Tutup"
+                  className="grid h-8 w-8 place-items-center rounded hover:bg-surface-2"
+                >
+                  <Icon name="close" size={18} />
+                </button>
+              </div>
+            </div>
+            <div className="grid flex-1 place-items-center overflow-auto bg-surface-2 p-4">
+              <img
+                src={zoomPhoto.url}
+                alt={zoomPhoto.label}
+                className="max-h-[75vh] w-auto object-contain"
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
