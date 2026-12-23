@@ -149,10 +149,14 @@ class SipantauFirestoreRepository(
         db.collection("broadcast_notifications")
             .snapshots()
             .map { snap ->
-                snap.toObjects(
-                    BroadcastNotificationDoc::class.java,
-                    DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
-                ).sortedByDescending { it.createdAt?.seconds ?: Long.MAX_VALUE }
+                snap.documents.mapNotNull { doc ->
+                    runCatching {
+                        doc.toObject(
+                            BroadcastNotificationDoc::class.java,
+                            DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+                        )
+                    }.getOrNull()
+                }.sortedByDescending { it.createdAt?.seconds ?: Long.MAX_VALUE }
             }
 
     // -------------------------------------------------------------------------
@@ -495,6 +499,7 @@ class SipantauFirestoreRepository(
         afterPhotoRef: String? = null
     ): Result<Unit> = runFirestoreWrite(OperationType.UPDATE, "execution_logs/$execDocId") {
         requireUid(userId)
+        require(execDocId.isNotBlank()) { "ID laporan tidak valid." }
         val updates = mutableMapOf<String, Any>(
             "updatedAt" to FieldValue.serverTimestamp()
         )
@@ -511,6 +516,7 @@ class SipantauFirestoreRepository(
         selfieRef: String
     ): Result<Unit> = runFirestoreWrite(OperationType.UPDATE, "attendance_logs/$attDocId") {
         requireUid(userId)
+        require(attDocId.isNotBlank()) { "ID absensi tidak valid." }
         db.collection("attendance_logs").document(attDocId).update(
             mapOf(
                 "selfieRef" to selfieRef.take(500),
@@ -525,6 +531,7 @@ class SipantauFirestoreRepository(
         idCardPhotoRef: String
     ): Result<Unit> = runFirestoreWrite(OperationType.UPDATE, "guest_logs/$guestDocId") {
         requireUid(userId)
+        require(guestDocId.isNotBlank()) { "ID tamu tidak valid." }
         db.collection("guest_logs").document(guestDocId).update(
             mapOf(
                 "idCardPhotoRef" to idCardPhotoRef.take(500),
@@ -539,6 +546,7 @@ class SipantauFirestoreRepository(
         photoRef: String
     ): Result<Unit> = runFirestoreWrite(OperationType.UPDATE, "incident_tickets/$ticketDocId") {
         requireUid(userId)
+        require(ticketDocId.isNotBlank()) { "ID tiket insiden tidak valid." }
         db.collection("incident_tickets").document(ticketDocId).update(
             mapOf(
                 "photoRef" to photoRef.take(500),

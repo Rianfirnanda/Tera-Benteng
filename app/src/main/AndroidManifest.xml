@@ -18,6 +18,8 @@
 
     <!-- Push / broadcast notifications displayed in Android notification shade (runtime prompt on API 33+) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Install-time vibration permission for urgent heads-up notifications -->
+    <uses-permission android:name="android.permission.VIBRATE" />
 
     <application
         android:allowBackup="true"

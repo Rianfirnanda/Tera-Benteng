@@ -27,34 +27,40 @@ object LauncherBadgeHelper {
             .getInt(KEY_BADGE_COUNT, 0)
 
     fun updateBadgeCount(context: Context, rawCount: Int) {
-        val count = rawCount.coerceIn(0, 999)
-        context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .edit()
-            .putInt(KEY_BADGE_COUNT, count)
-            .apply()
+        try {
+            val count = rawCount.coerceIn(0, 999)
+            val appContext = context.applicationContext
+            appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putInt(KEY_BADGE_COUNT, count)
+                .apply()
 
-        val appContext = context.applicationContext
-        val pkg = appContext.packageName
-        val launcherClass = resolveLauncherClassName(appContext) ?: return
+            val pkg = appContext.packageName
+            val launcherClass = resolveLauncherClassName(appContext) ?: return
 
-        applySamsungLgBadge(appContext, pkg, launcherClass, count)
-        applySonyBadge(appContext, pkg, launcherClass, count)
-        applyHuaweiBadge(appContext, pkg, launcherClass, count)
-        applyApexNovaBadge(appContext, pkg, launcherClass, count)
+            applySamsungLgBadge(appContext, pkg, launcherClass, count)
+            applySonyBadge(appContext, pkg, launcherClass, count)
+            applyHuaweiBadge(appContext, pkg, launcherClass, count)
+            applyApexNovaBadge(appContext, pkg, launcherClass, count)
+        } catch (t: Throwable) {
+            Log.w(TAG, "Badge launcher dilewati", t)
+        }
     }
 
     /**
      * Terapkan badge jumlah pada notifikasi Xiaomi (MIUI / HyperOS) bila didukung.
      */
     fun applyXiaomiNotificationBadge(notification: Notification, count: Int) {
-        runCatching {
+        try {
             val extraField = notification.javaClass.getDeclaredField("extraNotification")
-            val extraNotification = extraField.get(notification) ?: return@runCatching
+            val extraNotification = extraField.get(notification) ?: return
             val method = extraNotification.javaClass.getDeclaredMethod(
                 "setMessageCount",
                 Int::class.javaPrimitiveType
             )
             method.invoke(extraNotification, count.coerceIn(0, 99))
+        } catch (_: Throwable) {
+            // Non-Xiaomi ROM / field tidak tersedia
         }
     }
 

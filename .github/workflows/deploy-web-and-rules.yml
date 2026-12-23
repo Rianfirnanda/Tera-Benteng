@@ -60,7 +60,11 @@ jobs:
           VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
           VITE_FIREBASE_FIRESTORE_DATABASE_ID: ${{ secrets.VITE_FIREBASE_FIRESTORE_DATABASE_ID || 'ai-studio-android-bpsmonit-5a9c6683-4488-4114-9aa1-bdb39c5afbc5' }}
         run: |
-          npm install
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
+          fi
           npm run build
 
       - name: Deploy Firestore Rules, Indexes, Storage Rules & Hosting
@@ -75,13 +79,16 @@ jobs:
           fi
 
           SA_FILE="$RUNNER_TEMP/firebase-sa.json"
+          trap 'rm -f "$SA_FILE"' EXIT
           printf '%s' "$FIREBASE_SA" > "$SA_FILE"
           export GOOGLE_APPLICATION_CREDENTIALS="$SA_FILE"
 
           npm install -g firebase-tools
 
+          FIRESTORE_FAILED=0
           if ! firebase deploy --project tera-benteng --only firestore:rules,firestore:indexes --non-interactive; then
-            echo "::warning::Deploy firestore rules/indexes dilewati (periksa role IAM Service Account di Google Cloud)."
+            echo "::error::Deploy firestore rules/indexes gagal. Periksa sintaks rules atau role IAM Service Account di Google Cloud."
+            FIRESTORE_FAILED=1
           fi
 
           if ! firebase deploy --project tera-benteng --only storage --non-interactive; then
@@ -92,4 +99,6 @@ jobs:
             firebase deploy --project tera-benteng --only hosting --config web/firebase.hosting.json --non-interactive
           fi
 
-          rm -f "$SA_FILE"
+          if [ "$FIRESTORE_FAILED" -ne 0 ]; then
+            exit 1
+          fi

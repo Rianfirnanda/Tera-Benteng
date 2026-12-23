@@ -76,6 +76,14 @@ service cloud.firestore {
       return !(field in d) || (d[field] is number && d[field] >= minVal && d[field] <= maxVal);
     }
 
+    function isLegacyLocalOrMissing(d, field) {
+      return !(field in d)
+        || (d[field] is string && (
+          d[field] == ''
+          || d[field].matches('^(/data/|/storage/|/sdcard/|file://|content://).*')
+        ));
+    }
+
     function isValidUserProfile(d, userId) {
       return d.keys().hasAll([
           'userId', 'nip', 'nama', 'email', 'divisi', 'role', 'jabatan',
@@ -389,7 +397,10 @@ service cloud.firestore {
             incoming().diff(existing()).affectedKeys().hasOnly(['checkOutTimeLabel', 'status', 'updatedAt'])
             && incoming().status == 'CHECKED_OUT'
           )
-          || incoming().diff(existing()).affectedKeys().hasOnly(['selfieRef', 'updatedAt'])
+          || (
+            incoming().diff(existing()).affectedKeys().hasOnly(['selfieRef', 'updatedAt'])
+            && isLegacyLocalOrMissing(existing(), 'selfieRef')
+          )
         );
       allow delete: if false;
     }
@@ -414,10 +425,23 @@ service cloud.firestore {
             && incoming().verifiedBy == request.auth.uid
           )
           || (
-            (isOwner(existing().userId) || isSupervisorOrManager())
+            isSupervisorOrManager()
             && incoming().diff(existing()).affectedKeys().hasOnly([
               'beforePhotoRef', 'afterPhotoRef', 'updatedAt'
             ])
+          )
+          || (
+            isOwner(existing().userId)
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'beforePhotoRef', 'afterPhotoRef', 'updatedAt'
+            ])
+            && (
+              existing().verificationStatus == 'PENDING'
+              || (
+                (!('beforePhotoRef' in incoming().diff(existing()).affectedKeys()) || isLegacyLocalOrMissing(existing(), 'beforePhotoRef'))
+                && (!('afterPhotoRef' in incoming().diff(existing()).affectedKeys()) || isLegacyLocalOrMissing(existing(), 'afterPhotoRef'))
+              )
+            )
           )
         );
       allow delete: if false;
@@ -439,7 +463,10 @@ service cloud.firestore {
             incoming().diff(existing()).affectedKeys().hasOnly(['checkOutTime', 'status', 'updatedAt'])
             && incoming().status == 'OUT'
           )
-          || incoming().diff(existing()).affectedKeys().hasOnly(['idCardPhotoRef', 'updatedAt'])
+          || (
+            incoming().diff(existing()).affectedKeys().hasOnly(['idCardPhotoRef', 'updatedAt'])
+            && isLegacyLocalOrMissing(existing(), 'idCardPhotoRef')
+          )
         );
       allow delete: if false;
     }

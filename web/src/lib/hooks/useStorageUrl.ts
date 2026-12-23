@@ -52,7 +52,8 @@ export function useStorageUrl(path?: string | null): StorageUrlState {
       setState({
         url: null,
         loading: false,
-        error: "Foto tersimpan lokal di perangkat petugas (belum diunggah ke Firebase Storage).",
+        error:
+          "Foto berasal dari versi aplikasi lama (hanya tersimpan lokal di HP petugas, belum diunggah ke cloud). Laporan dari APK terbaru otomatis tampil di sini.",
         isLocalDevicePath: true,
       });
       return;

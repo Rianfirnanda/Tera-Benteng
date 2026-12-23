@@ -23,32 +23,42 @@ service firebase.storage {
     function isValidImageUpload() {
       return request.resource != null
         && request.resource.size > 0
-        && request.resource.size <= 10 * 1024 * 1024
+        && request.resource.size <= 5 * 1024 * 1024
+        && request.resource.contentType is string
         && request.resource.contentType.matches('image/(jpeg|jpg|png|webp)');
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
     }
 
     // Swafoto check-in: attendance/{userId}/{dateKey}/{fileName}
     match /attendance/{userId}/{dateKey}/{fileName} {
       allow read: if isSignedIn();
-      allow write: if isSignedIn() && isValidImageUpload();
+      allow create, update: if isOwner(userId) && isValidImageUpload();
+      allow delete: if false;
     }
 
     // Foto Before/After & patroli QR: executions/{userId}/{dateKey}/{fileName}
+    // Unggahan perbaikan dari supervisor di Dashboard Web disimpan di folder UID supervisor sendiri.
     match /executions/{userId}/{dateKey}/{fileName} {
       allow read: if isSignedIn();
-      allow write: if isSignedIn() && isValidImageUpload();
+      allow create, update: if isOwner(userId) && isValidImageUpload();
+      allow delete: if false;
     }
 
     // Foto KTP tamu: guests/{userId}/{fileName}
     match /guests/{userId}/{fileName} {
       allow read: if isSignedIn();
-      allow write: if isSignedIn() && isValidImageUpload();
+      allow create, update: if isOwner(userId) && isValidImageUpload();
+      allow delete: if false;
     }
 
     // Foto bukti insiden / SOS: incidents/{userId}/{fileName}
     match /incidents/{userId}/{fileName} {
       allow read: if isSignedIn();
-      allow write: if isSignedIn() && isValidImageUpload();
+      allow create, update: if isOwner(userId) && isValidImageUpload();
+      allow delete: if false;
     }
   }
 }

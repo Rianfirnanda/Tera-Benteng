@@ -20,6 +20,13 @@ import { DivisionChip, FlatProgressBar, SectionHeader, StatusChip, VerificationC
 
 const pct = (n: number, d: number) => (d > 0 ? Math.round((n / d) * 100) : 0);
 
+const ALLOWED_IMAGE_EXT: Record<string, string> = {
+  "image/jpeg": "jpg",
+  "image/jpg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+};
+
 function Photo({
   label,
   path,
@@ -127,7 +134,7 @@ export default function AuditFotoPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [reason, setReason] = useState("");
   const [saving, setSaving] = useState(false);
-  const [uploadingSlot, setUploadingSlot] = useState<"before" | "after" | null>(null);
+  const [uploadingTarget, setUploadingTarget] = useState<{ id: string; slot: "before" | "after" } | null>(null);
   const [zoomPhoto, setZoomPhoto] = useState<{ url: string; label: string } | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const reasonRef = useRef<HTMLTextAreaElement>(null);
@@ -211,9 +218,13 @@ export default function AuditFotoPage() {
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if (e.ctrlKey || e.metaKey || e.altKey) return;
-      const tag = (e.target as HTMLElement).tagName;
-      if (tag === "TEXTAREA" || tag === "INPUT" || tag === "SELECT") return;
+      if (e.key === "Escape" && zoomPhoto) {
+        setZoomPhoto(null);
+        return;
+      }
+      if (zoomPhoto || e.ctrlKey || e.metaKey || e.altKey) return;
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (tag === "TEXTAREA" || tag === "INPUT" || tag === "SELECT" || tag === "BUTTON" || tag === "A") return;
       if (e.key.toLowerCase() === "a") void submit("APPROVED");
       if (e.key.toLowerCase() === "r") {
         e.preventDefault();
@@ -222,34 +233,43 @@ export default function AuditFotoPage() {
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [submit]);
+  }, [submit, zoomPhoto]);
 
   const handleUploadPhoto = useCallback(
     async (slot: "before" | "after", file: File) => {
-      if (!current || uploadingSlot) return;
-      if (file.size > 5 * 1024 * 1024) {
-        setActionError("Ukuran foto maksimal 5 MB.");
+      if (!current || !firebaseUser || uploadingTarget) return;
+      const ext = ALLOWED_IMAGE_EXT[file.type.toLowerCase()];
+      if (!ext) {
+        setActionError("Format foto harus JPEG, PNG, atau WebP.");
         return;
       }
-      setUploadingSlot(slot);
+      if (file.size === 0 || file.size > 5 * 1024 * 1024) {
+        setActionError("Ukuran foto harus antara 1 byte dan 5 MB.");
+        return;
+      }
+      const targetId = current.id;
+      const safeDateKey =
+        (current.dateKey || new Date().toISOString().slice(0, 10)).replace(/[^0-9-]/g, "") ||
+        new Date().toISOString().slice(0, 10);
+      setUploadingTarget({ id: targetId, slot });
       setActionError(null);
       try {
-        const ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "") || "jpg";
-        const path = `executions/${current.userId}/${current.dateKey}/web_${slot}_${Date.now()}.${ext}`;
+        // Simpan di folder UID supervisor yang login agar selaras dengan aturan kepemilikan Storage.
+        const path = `executions/${firebaseUser.uid}/${safeDateKey}/web_${targetId}_${slot}_${Date.now()}.${ext}`;
         await uploadBytes(storageRef(storage, path), file, {
-          contentType: file.type || "image/jpeg",
+          contentType: file.type,
         });
-        await updateDoc(doc(db, COLLECTIONS.executionLogs, current.id), {
+        await updateDoc(doc(db, COLLECTIONS.executionLogs, targetId), {
           [slot === "before" ? "beforePhotoRef" : "afterPhotoRef"]: path,
           updatedAt: serverTimestamp(),
         });
       } catch (e) {
         setActionError(e instanceof Error ? `Gagal mengunggah foto: ${e.message}` : "Gagal mengunggah foto.");
       } finally {
-        setUploadingSlot(null);
+        setUploadingTarget(null);
       }
     },
-    [current, uploadingSlot],
+    [current, firebaseUser, uploadingTarget],
   );
 
   const checklistPct = current
@@ -388,7 +408,7 @@ export default function AuditFotoPage() {
                 label="Sebelum Pembersihan"
                 path={current.beforePhotoRef}
                 tone="before"
-                uploading={uploadingSlot === "before"}
+                uploading={uploadingTarget?.id === current.id && uploadingTarget.slot === "before"}
                 onUpload={(file) => void handleUploadPhoto("before", file)}
                 onZoom={(url, label) => setZoomPhoto({ url, label })}
               />
@@ -396,7 +416,7 @@ export default function AuditFotoPage() {
                 label="Sesudah Pembersihan"
                 path={current.afterPhotoRef}
                 tone="after"
-                uploading={uploadingSlot === "after"}
+                uploading={uploadingTarget?.id === current.id && uploadingTarget.slot === "after"}
                 onUpload={(file) => void handleUploadPhoto("after", file)}
                 onZoom={(url, label) => setZoomPhoto({ url, label })}
               />
