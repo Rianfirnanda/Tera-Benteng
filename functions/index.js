@@ -1,0 +1,36 @@
+const { initializeApp } = require("firebase-admin/app");
+const { getFirestore } = require("firebase-admin/firestore");
+const { getMessaging } = require("firebase-admin/messaging");
+const { onDocumentCreated, onDocumentUpdated } = require("firebase-functions/v2/firestore");
+const { setGlobalOptions, logger } = require("firebase-functions/v2");
+const push = require("./push");
+
+const database = "ai-studio-android-bpsmonit-5a9c6683-4488-4114-9aa1-bdb39c5afbc5";
+
+initializeApp();
+setGlobalOptions({ region: "asia-southeast1", maxInstances: 5 });
+
+async function deliver(message) {
+  const sent = await push.send(getFirestore(database), getMessaging(), message);
+  if (message) logger.info("push", { type: message.data.type, id: message.data.id, sent });
+}
+
+exports.onBroadcast = onDocumentCreated(
+  { document: "broadcast_notifications/{id}", database },
+  (e) => deliver(push.broadcastPush(e.params.id, e.data.data())),
+);
+
+exports.onIncident = onDocumentCreated(
+  { document: "incident_tickets/{id}", database },
+  (e) => deliver(push.incidentPush(e.params.id, e.data.data())),
+);
+
+exports.onReportVerified = onDocumentUpdated(
+  { document: "execution_logs/{id}", database },
+  (e) => deliver(push.rejectionPush(e.params.id, e.data.before.data(), e.data.after.data())),
+);
+
+exports.onNewUser = onDocumentCreated(
+  { document: "users/{id}", database },
+  (e) => deliver(push.newUserPush(e.params.id, e.data.data())),
+);

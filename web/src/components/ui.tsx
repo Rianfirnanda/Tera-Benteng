@@ -1,3 +1,5 @@
+import { useEffect, useState, type ReactNode } from "react";
+import { useStorageUrl } from "../lib/hooks/useStorageUrl";
 import type { Division, VerificationStatus } from "../lib/types";
 import Icon, { type IconName } from "./Icon";
 
@@ -25,53 +27,135 @@ export function StatusChip({ label, icon, tone }: { label: string; icon: IconNam
   );
 }
 
-/** Badge divisi: Cleaning pakai primary (#1E4B8F), Security pakai secondary (#2B7A8C). */
-export function DivisionChip({ division }: { division: Division }) {
-  if (division === "SECURITY") {
-    return <StatusChip label="Security" icon="shield" tone="secondary" />;
-  }
-  return <StatusChip label="Cleaning" icon="sparkle" tone="primary" />;
-}
-
 /** Padanan VerificationStatusChip Android. */
 export function VerificationChip({ status }: { status: VerificationStatus }) {
-  if (status === "APPROVED") return <StatusChip label="Disetujui" icon="check" tone="success" />;
-  if (status === "REJECTED") return <StatusChip label="Ditolak" icon="error" tone="danger" />;
-  return <StatusChip label="Menunggu audit" icon="schedule" tone="warning" />;
+  if (status === "APPROVED") return <StatusChip label="Diterima" icon="check" tone="success" />;
+  if (status === "REJECTED") return <StatusChip label="Diminta ulang" icon="error" tone="danger" />;
+  return <StatusChip label="Perlu dicek" icon="schedule" tone="warning" />;
 }
 
-/** Padanan SectionHeader Android. */
-export function SectionHeader({ title, right }: { title: string; right?: React.ReactNode }) {
+export const divisionLabel = (d: Division) => (d === "SECURITY" ? "Security" : "Cleaning");
+
+/** Judul halaman + tombol aksi di kanan. */
+export function PageHeader({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <div className="mb-3 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
-      <h2 className="min-w-0 break-words">{title}</h2>
-      {right && <div className="shrink-0">{right}</div>}
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <h1>{title}</h1>
+      {children && <div className="no-print flex flex-wrap items-center gap-2">{children}</div>}
     </div>
   );
 }
 
-/** Padanan FlatProgressBar Android (8dp, kapsul). */
-export function FlatProgressBar({ value, tone = "success" }: { value: number; tone?: "success" | "primary" | "danger" }) {
-  const pct = Math.max(0, Math.min(100, value));
-  const bar = tone === "primary" ? "bg-primary" : tone === "danger" ? "bg-danger" : "bg-success";
+export function Notice({ tone, children }: { tone: "success" | "danger" | "warning"; children: ReactNode }) {
+  const cls = {
+    success: "bg-success-container text-success-text",
+    danger: "bg-danger-container text-danger-text",
+    warning: "bg-warning-container text-warning-text",
+  }[tone];
   return (
-    <div className="h-2 w-full overflow-hidden rounded-full bg-surface-2" role="progressbar" aria-valuenow={pct}>
-      <div className={`h-full rounded-full ${bar}`} style={{ width: `${pct}%` }} />
+    <div role={tone === "danger" ? "alert" : "status"} className={`rounded-md px-4 py-3 text-sm ${cls}`}>
+      {children}
     </div>
   );
 }
 
-/** Padanan BrandMark Android: logo dengan sudut 24% dari ukuran. */
-export function BrandMark({ size = 36 }: { size?: number }) {
+export function Empty({ children }: { children: ReactNode }) {
+  return <div className="px-4 py-10 text-center text-sm text-muted">{children}</div>;
+}
+
+/** Pilihan tunggal berbentuk tab kecil. */
+export function Tabs<T extends string>({
+  value,
+  onChange,
+  options,
+}: {
+  value: T;
+  onChange: (v: T) => void;
+  options: readonly { value: T; label: string }[];
+}) {
   return (
-    <div className="shrink-0 overflow-hidden" style={{ width: size, height: size, borderRadius: size * 0.24 }}>
-      <img
-        src="/logo.jpg"
-        alt="Logo Tera Benteng"
-        className="h-full w-full object-cover"
-        style={{ transform: "scale(1.42)" }}
-      />
+    <div className="flex w-fit max-w-full gap-1 overflow-x-auto rounded bg-surface-high p-1">
+      {options.map((o) => (
+        <button
+          key={o.value}
+          type="button"
+          aria-pressed={o.value === value}
+          onClick={() => onChange(o.value)}
+          className={`min-h-[36px] whitespace-nowrap rounded-[6px] px-3 text-sm font-semibold ${
+            o.value === value ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink"
+          }`}
+        >
+          {o.label}
+        </button>
+      ))}
     </div>
+  );
+}
+
+export const DIVISION_TABS = [
+  { value: "ALL", label: "Semua" },
+  { value: "CLEANING", label: "Cleaning" },
+  { value: "SECURITY", label: "Security" },
+] as const;
+
+export function Modal({
+  title,
+  onClose,
+  wide = false,
+  children,
+}: {
+  title: string;
+  onClose: () => void;
+  wide?: boolean;
+  children: ReactNode;
+}) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  return (
+    <div className="fixed inset-0 z-40 !m-0 grid place-items-center overflow-y-auto bg-ink/50 p-3" role="dialog" aria-label={title}>
+      <div className={`my-3 w-full ${wide ? "max-w-2xl" : "max-w-md"} rounded-lg bg-surface`}>
+        <div className="flex items-center justify-between gap-3 border-b border-outline px-5 py-3">
+          <h2 className="text-lg">{title}</h2>
+          <button type="button" onClick={onClose} aria-label="Tutup" className="grid h-10 w-10 place-items-center rounded hover:bg-surface-2">
+            <Icon name="close" size={20} />
+          </button>
+        </div>
+        <div className="space-y-4 p-5">{children}</div>
+      </div>
+    </div>
+  );
+}
+
+/** Foto bukti; klik untuk memperbesar. */
+export function Photo({ path, alt, className = "h-64" }: { path?: string | null; alt: string; className?: string }) {
+  const { url, loading, error } = useStorageUrl(path);
+  const [zoom, setZoom] = useState(false);
+  if (!url) {
+    return (
+      <div className={`grid w-full place-items-center rounded-md bg-surface-2 px-4 text-center text-sm text-muted ${className}`}>
+        {loading ? "Memuat foto..." : error ? "Foto tidak dapat dimuat" : "Tidak ada foto"}
+      </div>
+    );
+  }
+  return (
+    <>
+      <button type="button" onClick={() => setZoom(true)} className="block w-full" title="Perbesar">
+        <img src={url} alt={alt} className={`w-full rounded-md bg-surface-2 object-contain ${className}`} />
+      </button>
+      {zoom && (
+        <button
+          type="button"
+          onClick={() => setZoom(false)}
+          aria-label="Tutup foto"
+          className="fixed inset-0 z-50 !m-0 grid cursor-zoom-out place-items-center bg-ink/90 p-4"
+        >
+          <img src={url} alt={alt} className="max-h-[94vh] max-w-full object-contain" />
+        </button>
+      )}
+    </>
   );
 }
 
@@ -87,19 +171,3 @@ export function BpsLogo({ size = 36 }: { size?: number }) {
   );
 }
 
-export function Initials({ name, size = 40 }: { name?: string; size?: number }) {
-  const text = (name ?? "")
-    .split(" ")
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((s) => s[0]!.toUpperCase())
-    .join("");
-  return (
-    <div
-      className="grid shrink-0 place-items-center rounded-full bg-primary-container text-sm font-semibold text-primary"
-      style={{ width: size, height: size }}
-    >
-      {text || "?"}
-    </div>
-  );
-}

@@ -6,9 +6,35 @@ import {
   signOut,
   type User,
 } from "firebase/auth";
-import { doc, getDoc } from "firebase/firestore";
+import { doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
 import { auth, db } from "./firebase";
 import { COLLECTIONS, DASHBOARD_ROLES, type DashboardRole, type UserProfileDoc } from "./types";
+import { OFFICE_CONFIG } from "../utils/office";
+
+class AccessError extends Error {}
+
+/** Akun baru masuk daftar tunggu; Manajer menentukan perannya di halaman Petugas. */
+function registerPending(user: User) {
+  return setDoc(doc(db, COLLECTIONS.users, user.uid), {
+    userId: user.uid,
+    nip: "Belum diisi",
+    nama: (user.displayName ?? "").trim().slice(0, 100) || (user.email ?? "Tanpa nama"),
+    email: user.email ?? "",
+    divisi: "CLEANING",
+    role: "OFFICER",
+    jabatan: "Petugas Cleaning Service",
+    siteId: OFFICE_CONFIG.siteId,
+    siteName: OFFICE_CONFIG.siteName,
+    shiftCode: OFFICE_CONFIG.defaultShiftCode,
+    shiftTimeRange: OFFICE_CONFIG.defaultShiftTimeRange,
+    zoneName: OFFICE_CONFIG.defaultZoneName,
+    supervisorName: OFFICE_CONFIG.defaultSupervisorName,
+    deviceId: "",
+    status: "PENDING",
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+}
 
 interface AuthState {
   firebaseUser: User | null;
@@ -41,21 +67,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const snap = await getDoc(doc(db, COLLECTIONS.users, user.uid));
         const data = snap.exists() ? (snap.data() as UserProfileDoc) : null;
         if (!data) {
-          throw new Error(
-            `Akun Google ${user.email ?? ""} belum terdaftar. Hubungi Manajer untuk didaftarkan sebagai Supervisor/Manajer.`,
-          );
+          await registerPending(user);
+          throw new AccessError(`Akun ${user.email} sudah didaftarkan. Minta Manajer menyetujuinya, lalu masuk lagi.`);
         }
+        if (data.status === "PENDING") throw new AccessError("Akun Anda masih menunggu persetujuan Manajer.");
+        if (data.status !== "ACTIVE") throw new AccessError("Akun Anda dinonaktifkan. Hubungi Manajer.");
         if (!DASHBOARD_ROLES.includes(data.role as DashboardRole)) {
-          throw new Error(
-            `Akun ${user.email ?? ""} berperan ${data.role} dan tidak memiliki akses dashboard (butuh SUPERVISOR atau MANAGER).`,
-          );
+          throw new AccessError("Halaman ini untuk Supervisor dan Manajer. Petugas memakai aplikasi di HP.");
         }
-        if (data.status !== "ACTIVE") throw new Error("Akun tidak aktif. Hubungi Manajer.");
         setFirebaseUser(user);
         setProfile(data);
         setError(null);
       } catch (e) {
-        setError(e instanceof Error ? e.message : "Gagal memuat profil.");
+        console.error(e);
+        setError(e instanceof AccessError ? e.message : "Data akun gagal dimuat. Periksa internet lalu coba lagi.");
         setFirebaseUser(null);
         setProfile(null);
         await signOut(auth);

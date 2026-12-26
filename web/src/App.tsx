@@ -5,34 +5,32 @@ import DashboardLayout from "./components/DashboardLayout";
 import LoginPage from "./pages/LoginPage";
 import { NAV_ITEMS } from "./nav";
 
-const BerandaPage = lazy(() => import("./pages/BerandaPage"));
-const AuditFotoPage = lazy(() => import("./pages/AuditFotoPage"));
-const QrCheckpointPage = lazy(() => import("./pages/QrCheckpointPage"));
-const JadwalShiftPage = lazy(() => import("./pages/JadwalShiftPage"));
-const UsersPage = lazy(() => import("./pages/UsersPage"));
-const BukuTamuPage = lazy(() => import("./pages/BukuTamuPage"));
-const InsidenPage = lazy(() => import("./pages/InsidenPage"));
-const LaporanPage = lazy(() => import("./pages/LaporanPage"));
-const BroadcastPage = lazy(() => import("./pages/BroadcastPage"));
-const PengaturanPage = lazy(() => import("./pages/PengaturanPage"));
-const PlaceholderPage = lazy(() => import("./pages/PlaceholderPage"));
-
-const READY: Record<string, ComponentType> = {
-  "/beranda": BerandaPage,
-  "/audit-foto": AuditFotoPage,
-  "/qr-checkpoint": QrCheckpointPage,
-  "/jadwal-shift": JadwalShiftPage,
-  "/users": UsersPage,
-  "/buku-tamu": BukuTamuPage,
-  "/insiden": InsidenPage,
-  "/laporan": LaporanPage,
-  "/broadcast": BroadcastPage,
-  "/pengaturan": PengaturanPage,
+const PAGES: Record<string, ComponentType> = {
+  "/beranda": lazy(() => import("./pages/BerandaPage")),
+  "/laporan-tugas": lazy(() => import("./pages/LaporanTugasPage")),
+  "/kejadian": lazy(() => import("./pages/KejadianPage")),
+  "/buku-tamu": lazy(() => import("./pages/BukuTamuPage")),
+  "/pengumuman": lazy(() => import("./pages/PengumumanPage")),
+  "/petugas": lazy(() => import("./pages/PetugasPage")),
+  "/jadwal": lazy(() => import("./pages/JadwalPage")),
+  "/titik-qr": lazy(() => import("./pages/TitikQrPage")),
+  "/rekap": lazy(() => import("./pages/RekapPage")),
+  "/lokasi": lazy(() => import("./pages/LokasiPage")),
 };
 
-function PageLoader() {
-  return <div className="grid py-16 place-items-center text-sm text-muted">Memuat halaman...</div>;
-}
+/** Alamat lama yang mungkin sudah disimpan pengguna. */
+const OLD_PATHS: Record<string, string> = {
+  "/audit-foto": "/laporan-tugas",
+  "/insiden": "/kejadian",
+  "/broadcast": "/pengumuman",
+  "/users": "/petugas",
+  "/jadwal-shift": "/jadwal",
+  "/qr-checkpoint": "/titik-qr",
+  "/laporan": "/rekap",
+  "/pengaturan": "/lokasi",
+};
+
+const loader = <div className="grid place-items-center py-16 text-sm text-muted">Memuat...</div>;
 
 export default function App() {
   return (
@@ -41,22 +39,18 @@ export default function App() {
       <Route element={<RoleGuard allow={["SUPERVISOR", "MANAGER"]} />}>
         <Route element={<DashboardLayout />}>
           {NAV_ITEMS.map((i) => {
-            const Page = READY[i.path] ?? PlaceholderPage;
+            const Page = PAGES[i.path]!;
             return (
               <Route key={i.path} element={<RoleGuard allow={i.roles} />}>
-                <Route
-                  path={i.path}
-                  element={
-                    <Suspense fallback={<PageLoader />}>
-                      <Page />
-                    </Suspense>
-                  }
-                />
+                <Route path={i.path} element={<Suspense fallback={loader}><Page /></Suspense>} />
               </Route>
             );
           })}
         </Route>
       </Route>
+      {Object.entries(OLD_PATHS).map(([from, to]) => (
+        <Route key={from} path={from} element={<Navigate to={to} replace />} />
+      ))}
       <Route path="*" element={<Navigate to="/beranda" replace />} />
     </Routes>
   );

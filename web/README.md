@@ -8,7 +8,7 @@ Dashboard ini merupakan client ke-2 yang membaca dan menulis ke database **Fireb
 - **Vite + React 18 + TypeScript**
 - **Tailwind CSS 3** (palet warna, radius, dan tipografi `Plus Jakarta Sans` selaras dengan aplikasi Android)
 - **Firebase JS SDK v10 (modular)** — Auth (Google Sign-In), Firestore, Storage
-- **Recharts** (grafik kehadiran & KPI), **Leaflet** (peta geofence), **qrcode** (generator & cetak A4 12 QR)
+- **Leaflet** (peta lokasi), **qrcode** (generator & cetak A4 12 QR)
 
 ---
 
@@ -67,20 +67,21 @@ Pastikan provider **Google** sudah aktif di Firebase Console (`Authentication > 
 
 ---
 
-## Catatan Perubahan `firestore.rules` (Koordinasi Tim)
+## Uji Lokal dengan Emulator
 
-File `firestore.rules` di root repo awalnya dibuat untuk role `OFFICER` (aplikasi Android). Agar seluruh modul Web Dashboard berjalan penuh, perubahan berikut perlu didiskusikan dan diuji via Firebase Emulator (`firestore.test.js`) sebelum deploy:
+```bash
+# terminal 1, dari root repo
+firebase emulators:start --only auth,firestore,storage --project tera-benteng
+# terminal 2
+cd web && VITE_USE_EMULATOR=1 npm run dev
+```
 
-1. **Helper Role:** Tambahkan `userRole()` (baca `/users/{uid}`), `isSupervisor()`, `isManager()`, dan `isStaff()`.
-2. **Koleksi `/users/{userId}`:**
-   - Perluas enum `role` di `isValidUserProfile` dari `'OFFICER'` saja menjadi `['OFFICER', 'SUPERVISOR', 'MANAGER']` (selaraskan juga di model Android).
-   - Izinkan `get, list` untuk `isStaff()`, serta `update` (status `ACTIVE`/`INACTIVE` & reset `deviceId`) untuk `isManager()`.
-   - **Penting untuk fitur Reset Device:** Ubah syarat panjang `deviceId` pada `isValidUserProfile` dari `d.deviceId.size() >= 2` menjadi **`d.deviceId.size() >= 0`** agar `MANAGER` dapat mengosongkan `deviceId` (`""`) saat petugas ganti HP.
-   - Penambahan akun Firebase Auth baru tetap dilakukan lewat **Cloud Function (Admin SDK)**, bukan dari browser.
-3. **Koleksi `/attendance_logs/{attId}` & `/guest_logs/{guestId}`:** Izinkan `get, list` untuk `isStaff()`; pertahankan `delete: if false`.
-4. **Koleksi `/execution_logs/{execId}`:**
-   - Izinkan `get, list` untuk `isStaff()`.
-   - Izinkan `update` untuk `isStaff()` **hanya** pada field `['verificationStatus', 'verifiedBy', 'verifiedAt', 'rejectionReason', 'updatedAt']`, dengan syarat status lama `PENDING`, `verifiedBy == request.auth.uid`, dan `isValidExecutionLog(incoming())`.
-5. **Koleksi `/incident_tickets/{ticketId}`:** Izinkan `get, list` untuk `isStaff()`, serta `update` field `['resolved', 'updatedAt']` untuk tombol **Resolve**.
-6. **Koleksi `/checkpoints/{cpId}` & `/shift_schedules/{schedId}`:** Izinkan `get, list` untuk `isStaff()`, serta `create, update, delete` untuk `isManager()` (lepaskan batasan `createdByUid == request.auth.uid` / `userId == request.auth.uid` khusus `MANAGER`).
-7. **Opsional (fase berikutnya):** Tambah field `siteId` di koleksi log untuk isolasi multi-site `SUPERVISOR`, serta koleksi create-only `audit_trails` untuk modul 4.10.
+## Peran
+
+| Peran | Akses |
+|---|---|
+| Petugas | Aplikasi Android saja |
+| Supervisor | Web dan aplikasi: cek laporan, kejadian, buku tamu, pengumuman, titik QR |
+| Manajer | Semua di atas + setujui petugas, jadwal, lokasi kantor |
+
+Akun baru (dari aplikasi maupun web) berstatus `PENDING` sampai disetujui Manajer di menu **Petugas**.

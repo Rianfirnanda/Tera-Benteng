@@ -2,8 +2,7 @@ import { useState } from "react";
 import { Navigate } from "react-router-dom";
 import { useAuth } from "../lib/AuthContext";
 import { isFirebaseConfigured } from "../lib/firebase";
-import Icon from "../components/Icon";
-import { BpsLogo, BrandMark } from "../components/ui";
+import { BpsLogo, Notice } from "../components/ui";
 
 function GoogleG() {
   return (
@@ -36,57 +35,22 @@ export default function LoginPage() {
   const busy = loading || launching;
 
   return (
-    <div className="flex min-h-full flex-col items-center justify-between bg-canvas px-6 py-8">
-      <div className="h-4" />
-      <div className="w-full max-w-[440px]">
+    <div className="grid min-h-full place-items-center px-6 py-10">
+      <div className="w-full max-w-[380px]">
         <div className="flex flex-col items-center text-center">
-          <div className="flex items-center gap-3">
-            <BpsLogo size={52} />
-            <BrandMark size={56} />
-          </div>
+          <BpsLogo size={56} />
           <h1 className="mt-4">Tera Benteng</h1>
-          <p className="mt-1 text-sm text-muted">BPS Kabupaten Bengkulu Tengah</p>
-          <p className="mt-1 text-xs text-muted">Terpadu, Evaluatif, Responsif, Akuntabel</p>
+          <p className="text-muted">BPS Kabupaten Bengkulu Tengah</p>
         </div>
-
-        <div className="card card-pad-lg mt-8">
-          <h2 className="text-lg tracking-title">Masuk</h2>
-          <p className="mt-1 text-sm text-muted">
-            Gunakan akun Google yang terdaftar sebagai Supervisor atau Manajer untuk melanjutkan.
-          </p>
-
-          {!isFirebaseConfigured && (
-            <div className="mt-4 flex gap-2 rounded bg-warning-container p-3 text-xs text-warning-text">
-              <Icon name="info" size={18} />
-              <span>
-                Firebase belum dikonfigurasi. Salin <code>.env.example</code> ke <code>.env.local</code>.
-              </span>
-            </div>
-          )}
-
-          {error && (
-            <div role="alert" className="mt-4 flex items-start gap-2 rounded bg-danger-container p-3 text-xs text-danger-text">
-              <Icon name="error" size={18} />
-              <span>{error}</span>
-            </div>
-          )}
-
-          <div className="mt-5">
-            {busy ? (
-              <div className="flex min-h-[48px] items-center justify-center gap-2.5 text-sm font-semibold text-muted">
-                <span className="h-[18px] w-[18px] animate-spin rounded-full border-2 border-primary border-t-transparent" />
-                Memverifikasi akun...
-              </div>
-            ) : (
-              <button type="button" onClick={onGoogle} className="btn-primary" data-testid="google_sign_in_button">
-                <GoogleG />
-                Masuk dengan Google
-              </button>
-            )}
-          </div>
+        <div className="mt-8 space-y-4">
+          {!isFirebaseConfigured && <Notice tone="warning">Konfigurasi Firebase belum diisi (.env.local).</Notice>}
+          {error && <Notice tone="danger">{error}</Notice>}
+          <button type="button" onClick={onGoogle} disabled={busy} className="btn-primary" data-testid="google_sign_in_button">
+            {!busy && <GoogleG />}
+            {busy ? "Memeriksa akun..." : "Masuk dengan Google"}
+          </button>
         </div>
       </div>
-      <p className="mt-6 text-center text-xs text-muted">BPS Kabupaten Bengkulu Tengah</p>
     </div>
   );
 }

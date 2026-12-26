@@ -1,7 +1,7 @@
 import { initializeApp, getApps, getApp } from "firebase/app";
-import { getAuth } from "firebase/auth";
-import { getFirestore } from "firebase/firestore";
-import { getStorage } from "firebase/storage";
+import { connectAuthEmulator, getAuth } from "firebase/auth";
+import { connectFirestoreEmulator, getFirestore } from "firebase/firestore";
+import { connectStorageEmulator, getStorage } from "firebase/storage";
 
 const env = import.meta.env;
 
@@ -28,3 +28,10 @@ export const FIRESTORE_DATABASE_ID: string =
 export const db = getFirestore(app, FIRESTORE_DATABASE_ID);
 
 export const storage = getStorage(app);
+
+// Uji lokal: VITE_USE_EMULATOR=1 npm run dev (lihat README).
+if (import.meta.env.DEV && env.VITE_USE_EMULATOR) {
+  connectAuthEmulator(auth, "http://127.0.0.1:9099", { disableWarnings: true });
+  connectFirestoreEmulator(db, "127.0.0.1", 8085);
+  connectStorageEmulator(storage, "127.0.0.1", 9199);
+}

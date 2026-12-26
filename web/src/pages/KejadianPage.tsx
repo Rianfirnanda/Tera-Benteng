@@ -1,0 +1,86 @@
+import { useState } from "react";
+import { collection, doc, limit, orderBy, query, serverTimestamp, updateDoc } from "firebase/firestore";
+import { db } from "../lib/firebase";
+import { useCollection } from "../lib/hooks/useCollection";
+import { COLLECTIONS, type IncidentTicketDoc, type WithId } from "../lib/types";
+import { errorText } from "../lib/errors";
+import { formatDateTime } from "../utils/date";
+import { googleMapsUrl, parseCoordPair } from "../utils/office";
+import { Empty, Notice, PageHeader, Photo, StatusChip, Tabs } from "../components/ui";
+
+function PriorityChip({ t }: { t: IncidentTicketDoc }) {
+  if (t.resolved) return <StatusChip label="Selesai" icon="check" tone="success" />;
+  if (t.priority === "SOS") return <StatusChip label="Darurat" icon="siren" tone="danger" />;
+  return t.priority === "HIGH"
+    ? <StatusChip label="Penting" icon="error" tone="warning" />
+    : <StatusChip label="Biasa" icon="info" tone="neutral" />;
+}
+
+export default function KejadianPage() {
+  const { data, loading, error } = useCollection<IncidentTicketDoc>(
+    () => query(collection(db, COLLECTIONS.incidentTickets), orderBy("createdAt", "desc"), limit(200)),
+    [],
+  );
+  const [view, setView] = useState<"OPEN" | "DONE">("OPEN");
+  const [busy, setBusy] = useState<string | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+  const list = data.filter((t) => t.resolved === (view === "DONE"));
+
+  async function resolve(t: WithId<IncidentTicketDoc>) {
+    if (!window.confirm(`Tandai "${t.title}" di ${t.location} sudah selesai ditangani?`)) return;
+    setBusy(t.id);
+    setFailed(null);
+    try {
+      await updateDoc(doc(db, COLLECTIONS.incidentTickets, t.id), { resolved: true, updatedAt: serverTimestamp() });
+    } catch (e) {
+      setFailed(errorText(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <div className="space-y-4">
+      <PageHeader title="Kejadian" />
+      <Tabs
+        value={view}
+        onChange={setView}
+        options={[
+          { value: "OPEN", label: `Belum selesai (${data.filter((t) => !t.resolved).length})` },
+          { value: "DONE", label: "Selesai" },
+        ]}
+      />
+      {error && <Notice tone="warning">Data gagal dimuat. Muat ulang halaman.</Notice>}
+      {failed && <Notice tone="danger">{failed}</Notice>}
+      {loading ? <Empty>Memuat...</Empty> : list.length === 0 ? (
+        <div className="card"><Empty>{view === "OPEN" ? "Tidak ada kejadian yang perlu ditangani." : "Belum ada kejadian."}</Empty></div>
+      ) : (
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {list.map((t) => {
+            const at = t.gpsLabel ? parseCoordPair(t.gpsLabel.split("(")[0]!) : null;
+            return (
+              <article key={t.id} className={`card flex flex-col gap-3 ${!t.resolved && t.priority === "SOS" ? "!border-danger" : ""}`}>
+                <div className="flex items-start justify-between gap-2">
+                  <h2 className="text-lg">{t.title}</h2>
+                  <PriorityChip t={t} />
+                </div>
+                <p className="text-sm text-muted">
+                  {t.location}
+                  {at && <> (<a className="font-semibold text-primary hover:underline" href={googleMapsUrl(at.lat, at.lng)} target="_blank" rel="noreferrer">lihat peta</a>)</>}
+                  <br />{t.pelaporNama}, {formatDateTime(t.createdAt)}
+                </p>
+                <p className="break-words">{t.description}</p>
+                {t.photoRef && <Photo path={t.photoRef} alt={t.title} className="h-48" />}
+                {!t.resolved && (
+                  <button type="button" disabled={busy === t.id} onClick={() => resolve(t)} className="btn-primary mt-auto">
+                    {busy === t.id ? "Menyimpan..." : "Tandai selesai"}
+                  </button>
+                )}
+              </article>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}

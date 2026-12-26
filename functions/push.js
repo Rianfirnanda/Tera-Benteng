@@ -1,0 +1,100 @@
+/** Logika penentuan penerima & isi push. Dipisah dari trigger supaya bisa diuji. */
+
+const STAFF = ["SUPERVISOR", "MANAGER"];
+const clip = (value, max) => String(value ?? "").slice(0, max);
+
+function broadcastPush(id, d) {
+  return {
+    to: (u) =>
+      u.uid !== d.senderUid && (d.targetDivision === "ALL" || u.divisi === d.targetDivision),
+    data: {
+      type: "broadcast",
+      id,
+      title: clip(d.title, 100),
+      body: clip(d.body, 500),
+      priority: d.priority === "URGENT" ? "URGENT" : "NORMAL",
+      sender: clip(d.senderName, 60),
+    },
+  };
+}
+
+function incidentPush(id, d) {
+  const sos = d.priority === "SOS";
+  return {
+    to: (u) => STAFF.includes(u.role) && u.uid !== d.pelaporUid,
+    data: {
+      type: "incident",
+      id,
+      title: `${sos ? "DARURAT: " : ""}${clip(d.title, 80)}`,
+      body: `${clip(d.location, 120)} · ${clip(d.pelaporNama, 60)}\n${clip(d.description, 300)}`,
+      priority: d.priority === "LOW" ? "NORMAL" : "URGENT",
+    },
+  };
+}
+
+function rejectionPush(id, before, after) {
+  if (before?.verificationStatus === after?.verificationStatus) return null;
+  if (after?.verificationStatus !== "REJECTED") return null;
+  return {
+    to: (u) => u.uid === after.userId,
+    data: {
+      type: "rejected",
+      id,
+      title: `Perlu diperbaiki: ${clip(after.locationName, 80)}`,
+      body: clip(after.rejectionReason, 300) || "Buka tugas untuk mengirim ulang.",
+      priority: "URGENT",
+    },
+  };
+}
+
+function newUserPush(id, d) {
+  if (d.status !== "PENDING") return null;
+  return {
+    to: (u) => u.role === "MANAGER",
+    data: {
+      type: "new_user",
+      id,
+      title: "Petugas baru menunggu persetujuan",
+      body: clip(d.nama, 100),
+      priority: "NORMAL",
+    },
+  };
+}
+
+/** Kirim ke semua HP milik pengguna aktif yang cocok, lalu buang token yang sudah mati. */
+async function send(db, messaging, push) {
+  if (!push) return 0;
+  const [users, tokenDocs] = await Promise.all([
+    db.collection("users").where("status", "==", "ACTIVE").get(),
+    db.collection("device_tokens").get(),
+  ]);
+  const targets = new Set(
+    users.docs.filter((u) => push.to({ uid: u.id, ...u.data() })).map((u) => u.id),
+  );
+  const devices = tokenDocs.docs.filter((t) => targets.has(t.get("uid")));
+
+  let sent = 0;
+  for (let i = 0; i < devices.length; i += 500) {
+    const chunk = devices.slice(i, i + 500);
+    // Data-only + prioritas tinggi: aplikasi yang menampilkan notifikasinya, juga saat tertutup.
+    const res = await messaging.sendEachForMulticast({
+      tokens: chunk.map((t) => t.get("token")),
+      data: push.data,
+      android: { priority: "high", ttl: 24 * 60 * 60 * 1000 },
+    });
+    sent += res.successCount;
+    await Promise.all(
+      res.responses.map((r, n) =>
+        [
+          "messaging/registration-token-not-registered",
+          "messaging/invalid-registration-token",
+        ].includes(r.error?.code)
+          ? chunk[n].ref.delete()
+          : null,
+      ),
+    );
+  }
+  return sent;
+}
+
+module.exports = { broadcastPush, incidentPush, rejectionPush, newUserPush, send };

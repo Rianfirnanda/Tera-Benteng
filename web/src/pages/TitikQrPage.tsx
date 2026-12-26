@@ -1,0 +1,88 @@
+import { useState } from "react";
+import { collection, deleteDoc, doc } from "firebase/firestore";
+import { db } from "../lib/firebase";
+import { useAuth } from "../lib/AuthContext";
+import { useCollection } from "../lib/hooks/useCollection";
+import { useOfficeConfig } from "../lib/hooks/useOfficeConfig";
+import { COLLECTIONS, type CheckpointDoc, type Division, type WithId } from "../lib/types";
+import { errorText } from "../lib/errors";
+import CheckpointFormModal, { FREQ_LABEL } from "../components/CheckpointFormModal";
+import { BulkQrPrintView, SingleRoomQrPrintView } from "../components/QrPrintViews";
+import { DIVISION_TABS, Empty, Notice, PageHeader, Tabs, divisionLabel } from "../components/ui";
+
+type Point = WithId<CheckpointDoc>;
+
+export default function TitikQrPage() {
+  const { firebaseUser } = useAuth();
+  const office = useOfficeConfig();
+  const { data, loading, error } = useCollection<CheckpointDoc>(() => collection(db, COLLECTIONS.checkpoints), []);
+  const [division, setDivision] = useState<"ALL" | Division>("ALL");
+  const [search, setSearch] = useState("");
+  const [form, setForm] = useState<{ editing: Point | null } | null>(null);
+  const [print, setPrint] = useState<Point | "ALL" | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+
+  const list = data
+    .filter((c) => (division === "ALL" || c.division === division) && `${c.title} ${c.area} ${c.qrCode}`.toLowerCase().includes(search.trim().toLowerCase()))
+    .sort((a, b) => a.division.localeCompare(b.division) || a.routeOrder - b.routeOrder);
+
+  async function remove(c: Point) {
+    if (!window.confirm(`Hapus titik "${c.title}"? Stiker QR-nya tidak bisa dipakai lagi.`)) return;
+    try {
+      await deleteDoc(doc(db, COLLECTIONS.checkpoints, c.id));
+    } catch (e) {
+      setFailed(errorText(e, "Gagal menghapus."));
+    }
+  }
+
+  if (print === "ALL") return <BulkQrPrintView checkpoints={list} onBack={() => setPrint(null)} />;
+  if (print) return <SingleRoomQrPrintView checkpoint={print} onBack={() => setPrint(null)} />;
+
+  return (
+    <div className="space-y-4">
+      <PageHeader title="Titik QR">
+        <button type="button" disabled={list.length === 0} onClick={() => setPrint("ALL")} className="btn-secondary btn-sm">Cetak semua</button>
+        <button type="button" onClick={() => setForm({ editing: null })} className="btn-primary btn-sm">Tambah titik</button>
+      </PageHeader>
+      <div className="flex flex-wrap gap-3">
+        <Tabs value={division} onChange={setDivision} options={DIVISION_TABS} />
+        <input type="search" aria-label="Cari titik" placeholder="Cari ruangan" value={search} onChange={(e) => setSearch(e.target.value)} className="input !w-full sm:!w-72" />
+      </div>
+      {error && <Notice tone="warning">Data gagal dimuat. Muat ulang halaman.</Notice>}
+      {failed && <Notice tone="danger">{failed}</Notice>}
+      <div className="card overflow-x-auto !p-0">
+        <table className="table-flat sm:min-w-[680px]">
+          <thead><tr><th>Ruangan</th><th className="hidden sm:table-cell">Unit</th><th className="hidden sm:table-cell">Dikerjakan</th><th className="hidden sm:table-cell">Kunci lokasi</th><th /></tr></thead>
+          <tbody>
+            {list.map((c) => (
+              <tr key={c.id}>
+                <td><div className="font-semibold">{c.title}</div><div className="text-xs text-muted">{c.area}, {c.qrCode}</div></td>
+                <td className="hidden sm:table-cell">{divisionLabel(c.division)}</td>
+                <td className="hidden sm:table-cell">{FREQ_LABEL[c.frequency]}</td>
+                <td className="hidden sm:table-cell">{c.latitude != null ? `${c.radiusMeters ?? 25} m` : <span className="text-muted">Tidak</span>}</td>
+                <td>
+                  <div className="flex flex-wrap justify-end gap-2">
+                    <button type="button" onClick={() => setPrint(c)} className="btn-secondary btn-sm">Cetak</button>
+                    <button type="button" onClick={() => setForm({ editing: c })} className="btn-secondary btn-sm">Ubah</button>
+                    <button type="button" onClick={() => remove(c)} className="btn-secondary btn-sm !text-danger-text">Hapus</button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {loading ? <Empty>Memuat...</Empty> : list.length === 0 && <Empty>Belum ada titik QR.</Empty>}
+      </div>
+      {form && firebaseUser && (
+        <CheckpointFormModal
+          initial={{ editing: form.editing, routeOrder: Math.max(0, ...data.map((c) => c.routeOrder)) + 1 }}
+          existingCodes={data.map((c) => c.qrCode)}
+          office={office}
+          uid={firebaseUser.uid}
+          onClose={() => setForm(null)}
+          onSaved={(saved, openPrint) => { setForm(null); if (openPrint && saved) setPrint(saved); }}
+        />
+      )}
+    </div>
+  );
+}

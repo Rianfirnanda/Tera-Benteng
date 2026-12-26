@@ -1,6 +1,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const { default: firebase } = require('firebase/compat/app');
+require('firebase/compat/firestore');
 const {
   initializeTestEnvironment,
   assertSucceeds,
@@ -32,188 +34,188 @@ test.beforeEach(async () => {
   await testEnv.clearFirestore();
 });
 
-const nowDate = () => new Date(Date.now() - 1000);
+const now = () => firebase.firestore.FieldValue.serverTimestamp();
+const wibKey = (offsetDays = 0) =>
+  new Date(Date.now() + 7 * 3600e3 + offsetDays * 86400e3).toISOString().slice(0, 10);
 
-function validUserPayload(uid) {
-  return {
-    userId: uid,
-    nip: 'CS-017',
-    nama: 'Rina Marlina',
-    email: 'rina@bps.go.id',
-    divisi: 'CLEANING',
-    role: 'OFFICER',
-    jabatan: 'Petugas Cleaning Service',
-    siteId: 'bps-bengkulu-tengah',
-    siteName: 'BPS Kabupaten Bengkulu Tengah',
-    shiftCode: 'Pagi',
-    shiftTimeRange: '07.00 - 15.00 WIB',
-    zoneName: 'Lantai 1 & Area Layanan',
-    supervisorName: 'Bambang Pratama',
-    deviceId: 'ABC12345',
-    status: 'ACTIVE',
-    createdAt: nowDate(),
-    updatedAt: nowDate(),
-  };
+const as = (uid) => testEnv.authenticatedContext(uid, { email: `${uid}@bps.go.id` }).firestore();
+const seed = (path, data) =>
+  testEnv.withSecurityRulesDisabled((c) => c.firestore().doc(path).set(data));
+
+const user = (uid, extra = {}) => ({
+  userId: uid, nip: 'CS-017', nama: 'Rina Marlina', email: `${uid}@bps.go.id`,
+  divisi: 'CLEANING', role: 'OFFICER', jabatan: 'Petugas Cleaning Service',
+  siteId: 'bps-bengkulu-tengah', siteName: 'BPS Kabupaten Bengkulu Tengah',
+  shiftCode: 'Pagi', shiftTimeRange: '07.00 - 15.00 WIB', zoneName: 'Lantai 1',
+  supervisorName: 'Supervisor BPS', deviceId: 'ABC12345', status: 'ACTIVE',
+  createdAt: now(), updatedAt: now(), ...extra,
+});
+const attendance = (uid, extra = {}) => ({
+  userId: uid, userName: 'Rina Marlina', nip: 'CS-017', division: 'CLEANING',
+  dateKey: wibKey(), dateLabel: 'Hari ini', checkInTimeLabel: '07.03 WIB',
+  gpsDistanceMeters: 12, insideGeofence: true, mockDetected: false,
+  latitude: -3.719684, longitude: 102.317756, selfieRef: `attendance/${uid}/x.jpg`,
+  status: 'CHECKED_IN', createdAt: now(), updatedAt: now(), ...extra,
+});
+const execution = (uid, extra = {}) => ({
+  userId: uid, userName: 'Rina Marlina', nip: 'CS-017', checkpointId: 'cp1',
+  dateKey: wibKey(), dateLabel: 'Hari ini', timeLabel: '08.15 WIB', qrCode: 'QR-LOBBY',
+  locationName: 'Lobby', division: 'CLEANING', summary: 'Selesai', checklistDone: 1,
+  checklistTotal: 1, verificationStatus: 'PENDING', proofMode: 'AFTER_ONLY',
+  afterPhotoRef: `executions/${uid}/a.jpg`, createdAt: now(), updatedAt: now(), ...extra,
+});
+const guest = (uid, extra = {}) => ({
+  createdByUid: uid, officerName: 'Hendra', visitorName: 'Budi', originAndPurpose: 'Koordinasi',
+  badgeNumber: 'T-04', checkInTime: '09.10 WIB', status: 'INSIDE', createdAt: now(), updatedAt: now(), ...extra,
+});
+const incident = (uid, extra = {}) => ({
+  pelaporUid: uid, pelaporNama: 'Hendra', title: 'Kebakaran', location: 'Gerbang', priority: 'SOS',
+  description: 'Asap di gudang', reportedAt: 'Hari ini', resolved: false, createdAt: now(), updatedAt: now(), ...extra,
+});
+
+async function seedPeople() {
+  await seed('users/alice', user('alice'));
+  await seed('users/off', user('off', { status: 'INACTIVE' }));
+  await seed('users/baru', user('baru', { status: 'PENDING' }));
+  await seed('users/sec1', user('sec1', { divisi: 'SECURITY' }));
+  await seed('users/sec2', user('sec2', { divisi: 'SECURITY' }));
+  await seed('users/spv', user('spv', { role: 'SUPERVISOR' }));
+  await seed('users/mgr', user('mgr', { role: 'MANAGER' }));
+  await seed('checkpoints/cp1', { qrCode: 'QR-LOBBY', division: 'CLEANING' });
 }
 
-function validAttendancePayload(uid) {
-  return {
-    userId: uid,
-    userName: 'Rina Marlina',
-    nip: 'CS-017',
-    division: 'CLEANING',
-    dateKey: '2026-12-20',
-    dateLabel: '20 Des 2026',
-    checkInTimeLabel: '07.03 WIB',
-    gpsDistanceMeters: 12,
-    insideGeofence: true,
-    mockDetected: false,
-    latitude: -3.719684,
-    longitude: 102.317756,
-    selfieRef: '/data/user/0/app/files/evidence/selfie.jpg',
-    status: 'CHECKED_IN',
-    createdAt: nowDate(),
-    updatedAt: nowDate(),
-  };
-}
-
-test('unauthenticated users cannot read or write any collection', async () => {
-  const unauth = testEnv.unauthenticatedContext().firestore();
-  await assertFails(unauth.collection('users').doc('u1').get());
-  await assertFails(unauth.collection('checkpoints').get());
-  await assertFails(unauth.collection('attendance_logs').doc('a1').set(validAttendancePayload('u1')));
+test('tanpa login semua ditolak', async () => {
+  const db = testEnv.unauthenticatedContext().firestore();
+  await assertFails(db.doc('users/u1').get());
+  await assertFails(db.collection('checkpoints').get());
+  await assertFails(db.doc(`attendance_logs/u1_${wibKey()}`).set(attendance('u1')));
 });
 
-test('user profile enforces owner-only get, denies list, prevents role escalation', async () => {
-  const alice = testEnv.authenticatedContext('alice').firestore();
-  const bob = testEnv.authenticatedContext('bob').firestore();
-
-  await assertSucceeds(alice.collection('users').doc('alice').set(validUserPayload('alice')));
-  await assertSucceeds(alice.collection('users').doc('alice').get());
-  await assertFails(bob.collection('users').doc('alice').get());
-  await assertFails(alice.collection('users').get());
-
-  // Cannot escalate role on create
-  const badRole = { ...validUserPayload('bob'), role: 'ADMIN' };
-  await assertFails(bob.collection('users').doc('bob').set(badRole));
-
-  // Cannot escalate role on update
-  await assertFails(alice.collection('users').doc('alice').update({ role: 'ADMIN', updatedAt: nowDate() }));
-
-  // Can update allowed profile fields
-  await assertSucceeds(alice.collection('users').doc('alice').update({
-    zoneName: 'Lantai 2',
-    updatedAt: nowDate(),
-  }));
+test('pendaftar baru harus menunggu persetujuan Manajer', async () => {
+  await seedPeople();
+  const x = as('x');
+  await assertFails(x.doc('users/x').set(user('x')));
+  await assertFails(x.doc('users/x').set(user('x', { status: 'PENDING', role: 'MANAGER' })));
+  await assertFails(x.doc('users/x').set(user('x', { status: 'PENDING', email: 'lain@bps.go.id' })));
+  await assertSucceeds(x.doc('users/x').set(user('x', { status: 'PENDING' })));
+  await assertFails(x.doc('users/x').update({ status: 'ACTIVE', updatedAt: now() }));
+  await assertFails(as('spv').doc('users/x').update({ status: 'ACTIVE', updatedAt: now() }));
+  await assertSucceeds(as('mgr').doc('users/x').update({ status: 'ACTIVE', updatedAt: now() }));
 });
 
-test('attendance logs enforce anti-mock, geofence, owner scoping, and check-out only updates', async () => {
-  const alice = testEnv.authenticatedContext('alice').firestore();
-  const bob = testEnv.authenticatedContext('bob').firestore();
-
-  // Valid check-in succeeds
-  await assertSucceeds(alice.collection('attendance_logs').doc('att_1').set(validAttendancePayload('alice')));
-
-  // Mock location rejected
-  await assertFails(alice.collection('attendance_logs').doc('att_mock').set({
-    ...validAttendancePayload('alice'),
-    mockDetected: true,
-  }));
-
-  // Outside geofence rejected
-  await assertFails(alice.collection('attendance_logs').doc('att_far').set({
-    ...validAttendancePayload('alice'),
-    insideGeofence: false,
-  }));
-
-  // Cross-user read denied
-  await assertFails(bob.collection('attendance_logs').doc('att_1').get());
-
-  // Owner check-out update succeeds
-  await assertSucceeds(alice.collection('attendance_logs').doc('att_1').update({
-    checkOutTimeLabel: '15.02 WIB',
-    status: 'CHECKED_OUT',
-    updatedAt: nowDate(),
-  }));
-
-  // Delete denied
-  await assertFails(alice.collection('attendance_logs').doc('att_1').delete());
+test('akun belum disetujui atau nonaktif tidak bisa membaca QR maupun mengirim data', async () => {
+  await seedPeople();
+  for (const uid of ['off', 'baru', 'takdikenal']) {
+    const db = as(uid);
+    await assertFails(db.collection('checkpoints').get());
+    await assertFails(db.collection('broadcast_notifications').get());
+    await assertFails(db.doc(`attendance_logs/${uid}_${wibKey()}`).set(attendance(uid)));
+    await assertFails(db.doc('execution_logs/e').set(execution(uid)));
+    await assertFails(db.doc('incident_tickets/i').set(incident(uid)));
+  }
+  await assertSucceeds(as('alice').collection('checkpoints').get());
 });
 
-test('execution logs enforce PENDING status and immutability', async () => {
-  const alice = testEnv.authenticatedContext('alice').firestore();
-  const execPayload = {
-    userId: 'alice',
-    userName: 'Rina Marlina',
-    nip: 'CS-017',
-    checkpointId: 'cp_lobby',
-    dateKey: '2026-12-20',
-    dateLabel: '20 Des 2026',
-    timeLabel: '08.15 WIB',
-    qrCode: 'QR-CS-L1-LOBBY',
-    locationName: 'Lobby utama',
-    division: 'CLEANING',
-    summary: 'Pembersihan selesai.',
-    checklistDone: 4,
-    checklistTotal: 4,
-    verificationStatus: 'PENDING',
-    proofMode: 'AFTER_ONLY',
-    afterPhotoRef: '/files/evidence/after.jpg',
-    gpsLabel: '-3.719684, 102.317756 (12 m)',
-    createdAt: nowDate(),
-    updatedAt: nowDate(),
-  };
-
-  // Self-approved rejected
-  await assertFails(alice.collection('execution_logs').doc('ex_bad').set({
-    ...execPayload,
-    verificationStatus: 'APPROVED',
-  }));
-
-  await assertSucceeds(alice.collection('execution_logs').doc('ex_1').set(execPayload));
-  // Cannot self-update after submit
-  await assertFails(alice.collection('execution_logs').doc('ex_1').update({
-    verificationStatus: 'APPROVED',
-    updatedAt: nowDate(),
-  }));
+test('ganti HP hanya lewat reset Manajer', async () => {
+  await seedPeople();
+  const alice = as('alice').doc('users/alice');
+  await assertFails(alice.update({ deviceId: 'HP-LAIN', updatedAt: now() }));
+  await assertFails(alice.update({ divisi: 'SECURITY', updatedAt: now() }));
+  await assertSucceeds(as('mgr').doc('users/alice').update({ deviceId: '', updatedAt: now() }));
+  await assertSucceeds(alice.update({ deviceId: 'HP-BARU', updatedAt: now() }));
 });
 
-test('guest logs & incident tickets enforce ownership and status transitions', async () => {
-  const sec = testEnv.authenticatedContext('sec1').firestore();
-  const other = testEnv.authenticatedContext('sec2').firestore();
+test('absensi: sekali sehari, tanggal server, jarak dihitung ulang', async () => {
+  await seedPeople();
+  const db = as('alice');
+  const today = db.doc(`attendance_logs/alice_${wibKey()}`);
+  await assertFails(db.doc('attendance_logs/acak').set(attendance('alice')));
+  await assertFails(db.doc(`attendance_logs/alice_${wibKey(-1)}`).set(attendance('alice', { dateKey: wibKey(-1) })));
+  await assertFails(today.set(attendance('alice', { createdAt: new Date(Date.now() - 3600e3) })));
+  await assertFails(today.set(attendance('alice', { latitude: 0, longitude: 0 })));
+  await assertFails(today.set(attendance('alice', { mockDetected: true })));
+  await assertSucceeds(today.set(attendance('alice')));
+  await assertFails(today.set(attendance('alice')));
+  await assertFails(as('sec1').doc(today.path).get());
+  await assertSucceeds(as('spv').doc(today.path).get());
+  const out = { checkOutTimeLabel: '15.02 WIB', status: 'CHECKED_OUT', updatedAt: now() };
+  await assertSucceeds(today.update(out));
+  await assertFails(today.update({ ...out, checkOutTimeLabel: '17.00 WIB' }));
+  await assertFails(today.delete());
+});
 
-  const guest = {
-    createdByUid: 'sec1',
-    officerName: 'Hendra Wijaya',
-    visitorName: 'Budi Santoso',
-    originAndPurpose: 'Dinas Kominfo - Koordinasi',
-    badgeNumber: 'T-04',
-    checkInTime: '09.10 WIB',
-    status: 'INSIDE',
-    createdAt: nowDate(),
-    updatedAt: nowDate(),
-  };
-  await assertSucceeds(sec.collection('guest_logs').doc('g1').set(guest));
-  await assertFails(other.collection('guest_logs').doc('g1').get());
-  await assertSucceeds(sec.collection('guest_logs').doc('g1').update({
-    checkOutTime: '10.30 WIB',
-    status: 'OUT',
-    updatedAt: nowDate(),
-  }));
+test('absensi mengikuti lokasi kantor yang diatur Manajer', async () => {
+  await seedPeople();
+  await seed('app_config/office_geofence', { latitude: -3.8, longitude: 102.3, geofenceRadiusMeters: 50 });
+  const ref = as('alice').doc(`attendance_logs/alice_${wibKey()}`);
+  await assertFails(ref.set(attendance('alice')));
+  await assertSucceeds(ref.set(attendance('alice', { latitude: -3.8, longitude: 102.3 })));
+});
 
-  const incident = {
-    pelaporUid: 'sec1',
-    pelaporNama: 'Hendra Wijaya',
-    title: 'SOS darurat',
-    location: 'Gerbang utama',
-    priority: 'SOS',
-    description: 'Kendaraan mencurigakan.',
-    reportedAt: '20 Des 2026 • 11.00 WIB',
-    resolved: false,
-    createdAt: nowDate(),
-    updatedAt: nowDate(),
+test('laporan tugas: harus cocok dengan titik QR dan tidak bisa menyetujui sendiri', async () => {
+  await seedPeople();
+  const db = as('alice');
+  await assertFails(db.doc('execution_logs/e').set(execution('alice', { verificationStatus: 'APPROVED' })));
+  await assertFails(db.doc('execution_logs/e').set(execution('alice', { qrCode: 'QR-PALSU' })));
+  await assertFails(db.doc('execution_logs/e').set(execution('alice', { checkpointId: 'tidakada' })));
+  await assertFails(db.doc('execution_logs/e').set(execution('alice', { dateKey: wibKey(-1) })));
+  await assertSucceeds(db.doc('execution_logs/e').set(execution('alice')));
+  await assertFails(db.doc('execution_logs/e').update({ verificationStatus: 'APPROVED', updatedAt: now() }));
+  await assertFails(db.doc('execution_logs/e').update({ afterPhotoRef: 'executions/alice/lain.jpg', updatedAt: now() }));
+  const verify = (uid) => as(uid).doc('execution_logs/e').update({
+    verificationStatus: 'REJECTED', verifiedBy: uid, verifiedAt: '10.00', rejectionReason: 'Lantai basah', updatedAt: now(),
+  });
+  await assertFails(verify('sec1'));
+  await assertSucceeds(verify('spv'));
+});
+
+test('buku tamu dipakai bersama petugas Security', async () => {
+  await seedPeople();
+  await assertFails(as('alice').doc('guest_logs/g').set(guest('alice')));
+  await assertSucceeds(as('sec1').doc('guest_logs/g').set(guest('sec1')));
+  await assertFails(as('alice').doc('guest_logs/g').get());
+  await assertSucceeds(as('sec2').collection('guest_logs').orderBy('createdAt', 'desc').limit(100).get());
+  await assertSucceeds(as('sec2').doc('guest_logs/g').update({ checkOutTime: '10.30 WIB', status: 'OUT', updatedAt: now() }));
+});
+
+test('kejadian hanya bisa ditutup pengawas', async () => {
+  await seedPeople();
+  await assertSucceeds(as('sec1').doc('incident_tickets/t').set(incident('sec1')));
+  await assertFails(as('sec1').doc('incident_tickets/t2').set(incident('sec1', { resolved: true })));
+  await assertFails(as('sec2').doc('incident_tickets/t').get());
+  await assertFails(as('sec1').doc('incident_tickets/t').update({ resolved: true, updatedAt: now() }));
+  await assertSucceeds(as('spv').doc('incident_tickets/t').update({ resolved: true, updatedAt: now() }));
+});
+
+test('jadwal hanya diatur Manajer', async () => {
+  await seedPeople();
+  const shift = {
+    userId: 'alice', dayLabel: 'Senin', dateLabel: '20 Des 2026', timeRange: '07.00 - 15.00',
+    shiftName: 'Pagi', division: 'CLEANING', createdAt: now(), updatedAt: now(),
   };
-  await assertSucceeds(sec.collection('incident_tickets').doc('t1').set(incident));
-  await assertFails(other.collection('incident_tickets').doc('t1').get());
-  await assertFails(sec.collection('incident_tickets').doc('t2').set({ ...incident, resolved: true }));
+  await assertFails(as('alice').doc('shift_schedules/s').set(shift));
+  await assertSucceeds(as('mgr').doc('shift_schedules/s').set(shift));
+  await assertSucceeds(as('alice').collection('shift_schedules').where('userId', '==', 'alice').get());
+  await assertFails(as('sec1').doc('shift_schedules/s').get());
+});
+
+test('token push hanya bisa ditulis pemiliknya dan tidak bisa dibaca', async () => {
+  await seedPeople();
+  const token = (uid) => ({ uid, token: 'token-panjang-123', updatedAt: now() });
+  await assertSucceeds(as('alice').doc('device_tokens/hp1').set(token('alice')));
+  await assertFails(as('sec1').doc('device_tokens/hp2').set(token('alice')));
+  await assertFails(as('alice').doc('device_tokens/hp1').get());
+  await assertFails(as('sec1').doc('device_tokens/hp1').delete());
+  await assertSucceeds(as('alice').doc('device_tokens/hp1').delete());
+});
+
+test('query pantauan pengawas diizinkan, petugas tidak', async () => {
+  await seedPeople();
+  for (const [uid, check] of [['spv', assertSucceeds], ['alice', assertFails]]) {
+    const db = as(uid);
+    await check(db.collection('users').get());
+    await check(db.collection('attendance_logs').where('dateKey', '>=', wibKey(-1)).get());
+    await check(db.collection('execution_logs').where('dateKey', '>=', wibKey(-7)).get());
+    await check(db.collection('incident_tickets').orderBy('createdAt', 'desc').limit(50).get());
+  }
 });

@@ -14,7 +14,8 @@ export type UserRole = "OFFICER" | "SUPERVISOR" | "MANAGER";
 export type DashboardRole = Extract<UserRole, "SUPERVISOR" | "MANAGER">;
 export const DASHBOARD_ROLES: readonly DashboardRole[] = ["SUPERVISOR", "MANAGER"];
 
-export type UserStatus = "ACTIVE" | "INACTIVE";
+/** PENDING = baru mendaftar, menunggu persetujuan Manajer. */
+export type UserStatus = "PENDING" | "ACTIVE" | "INACTIVE";
 export type Frequency = "HOURLY" | "DAILY" | "WEEKLY" | "PATROL_2H";
 export type ProofMode = "AFTER_ONLY" | "BEFORE_AFTER";
 export type AttendanceStatus = "CHECKED_IN" | "CHECKED_OUT";

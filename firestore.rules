@@ -19,6 +19,8 @@ rules_version = '2';
 //   7. incident_tickets/{ticketId}
 //   8. app_config/{configId} (office_geofence: shared GPS & geofence config)
 //   9. broadcast_notifications/{notifId} (custom push broadcasts from staff to officers)
+//  10. device_tokens/{installId} (token FCM per HP, tulis-saja dari aplikasi)
+// Status akun: PENDING (baru daftar) -> ACTIVE (disetujui Manajer) -> INACTIVE
 // ===============================================================
 
 service cloud.firestore {
@@ -48,6 +50,15 @@ service cloud.firestore {
         && userDoc().role in roles;
     }
 
+    // Petugas maupun pengawas yang akunnya sudah disetujui dan tidak dinonaktifkan.
+    function isActiveUser() {
+      return isActiveStaff(['OFFICER', 'SUPERVISOR', 'MANAGER']);
+    }
+
+    function isActiveSecurity() {
+      return isActiveStaff(['OFFICER']) && userDoc().divisi == 'SECURITY';
+    }
+
     function isSupervisorOrManager() {
       return isActiveStaff(['SUPERVISOR', 'MANAGER']);
     }
@@ -58,6 +69,28 @@ service cloud.firestore {
 
     function isValidId(id) {
       return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    // dateKey 'yyyy-MM-dd' harus sama dengan tanggal server dalam WIB (UTC+7).
+    function isTodayWib(dateKey) {
+      let p = dateKey.split('-');
+      return timestamp.date(int(p[0]), int(p[1]), int(p[2]))
+        == (request.time + duration.value(7, 'h')).date();
+    }
+
+    // Jarak dihitung ulang di server, tidak percaya angka dari HP. Toleransi 20 m untuk pembulatan.
+    function isNearOffice(d) {
+      let path = /databases/$(database)/documents/app_config/office_geofence;
+      let here = latlng.value(d.latitude, d.longitude);
+      return exists(path)
+        ? here.distance(latlng.value(get(path).data.latitude, get(path).data.longitude))
+            <= get(path).data.geofenceRadiusMeters + 20
+        : here.distance(latlng.value(-3.719684, 102.317756)) <= 70;
+    }
+
+    function matchesCheckpoint(d) {
+      let path = /databases/$(database)/documents/checkpoints/$(d.checkpointId);
+      return exists(path) && get(path).data.qrCode == d.qrCode && get(path).data.division == d.division;
     }
 
     function incoming() {
@@ -109,7 +142,7 @@ service cloud.firestore {
         && d.zoneName is string && d.zoneName.size() >= 2 && d.zoneName.size() <= 100
         && d.supervisorName is string && d.supervisorName.size() >= 2 && d.supervisorName.size() <= 100
         && d.deviceId is string && d.deviceId.size() >= 0 && d.deviceId.size() <= 80
-        && d.status in ['ACTIVE', 'INACTIVE']
+        && d.status in ['PENDING', 'ACTIVE', 'INACTIVE']
         && d.createdAt is timestamp && d.createdAt <= request.time
         && d.updatedAt is timestamp && d.updatedAt <= request.time;
     }
@@ -326,7 +359,12 @@ service cloud.firestore {
       allow create: if isValidId(userId)
         && isValidUserProfile(incoming(), userId)
         && (
-          (isOwner(userId) && incoming().role == 'OFFICER')
+          (
+            isOwner(userId)
+            && incoming().role == 'OFFICER'
+            && incoming().status == 'PENDING'
+            && incoming().email == request.auth.token.email
+          )
           || isManager()
         );
       allow update: if incoming().userId == existing().userId
@@ -334,12 +372,10 @@ service cloud.firestore {
         && isValidUserProfile(incoming(), userId)
         && (
           (
+            // Petugas hanya boleh mengikat HP saat belum terikat; ganti HP harus direset Manajer.
             isOwner(userId)
-            && incoming().role == existing().role
-            && incoming().diff(existing()).affectedKeys().hasOnly([
-              'nip', 'nama', 'divisi', 'jabatan', 'shiftCode', 'shiftTimeRange',
-              'zoneName', 'supervisorName', 'deviceId', 'updatedAt'
-            ])
+            && existing().deviceId in ['', 'ANDROID']
+            && incoming().diff(existing()).affectedKeys().hasOnly(['deviceId', 'updatedAt'])
           )
           || (
             isManager()
@@ -354,7 +390,7 @@ service cloud.firestore {
     }
 
     match /checkpoints/{cpId} {
-      allow get, list: if isSignedIn();
+      allow get, list: if isActiveUser();
       allow create: if isSupervisorOrManager()
         && isValidId(cpId)
         && incoming().createdByUid == request.auth.uid
@@ -368,34 +404,39 @@ service cloud.firestore {
 
     match /shift_schedules/{schedId} {
       allow get, list: if (isSignedIn() && resource.data.userId == request.auth.uid) || isSupervisorOrManager();
-      allow create: if isSignedIn()
+      allow create: if isManager()
         && isValidId(schedId)
-        && (incoming().userId == request.auth.uid || isManager())
         && isValidShiftSchedule(incoming());
-      allow update: if (isOwner(existing().userId) || isManager())
+      allow update: if isManager()
         && incoming().userId == existing().userId
         && incoming().createdAt == existing().createdAt
         && isValidShiftSchedule(incoming());
-      allow delete: if isOwner(existing().userId) || isManager();
+      allow delete: if isManager();
     }
 
     match /attendance_logs/{attId} {
       allow get, list: if (isSignedIn() && resource.data.userId == request.auth.uid) || isSupervisorOrManager();
-      allow create: if isSignedIn()
-        && isValidId(attId)
+      // Satu absensi per orang per hari: ID dokumen = uid_tanggal.
+      allow create: if isActiveUser()
+        && attId == request.auth.uid + '_' + incoming().dateKey
         && incoming().userId == request.auth.uid
+        && incoming().createdAt == request.time
         && incoming().insideGeofence == true
         && incoming().mockDetected == false
         && incoming().status == 'CHECKED_IN'
-        && isValidAttendanceLog(incoming());
-      allow update: if isOwner(existing().userId)
+        && isValidAttendanceLog(incoming())
+        && isTodayWib(incoming().dateKey)
+        && isNearOffice(incoming());
+      allow update: if isActiveUser() && isOwner(existing().userId)
         && incoming().userId == existing().userId
         && incoming().createdAt == existing().createdAt
         && isValidAttendanceLog(incoming())
         && (
           (
             incoming().diff(existing()).affectedKeys().hasOnly(['checkOutTimeLabel', 'status', 'updatedAt'])
+            && existing().status == 'CHECKED_IN'
             && incoming().status == 'CHECKED_OUT'
+            && incoming().updatedAt == request.time
           )
           || (
             incoming().diff(existing()).affectedKeys().hasOnly(['selfieRef', 'updatedAt'])
@@ -407,11 +448,15 @@ service cloud.firestore {
 
     match /execution_logs/{execId} {
       allow get, list: if (isSignedIn() && resource.data.userId == request.auth.uid) || isSupervisorOrManager();
-      allow create: if isSignedIn()
+      allow create: if isActiveUser()
         && isValidId(execId)
         && incoming().userId == request.auth.uid
         && incoming().verificationStatus == 'PENDING'
-        && isValidExecutionLog(incoming());
+        && !incoming().keys().hasAny(['verifiedBy', 'verifiedAt', 'rejectionReason'])
+        && incoming().createdAt == request.time
+        && isValidExecutionLog(incoming())
+        && isTodayWib(incoming().dateKey)
+        && matchesCheckpoint(incoming());
       allow update: if incoming().userId == existing().userId
         && incoming().createdAt == existing().createdAt
         && isValidExecutionLog(incoming())
@@ -425,42 +470,34 @@ service cloud.firestore {
             && incoming().verifiedBy == request.auth.uid
           )
           || (
-            isSupervisorOrManager()
+            // Foto yang sudah terunggah tidak boleh diganti siapa pun; hanya boleh mengisi yang kosong.
+            (isSupervisorOrManager() || (isActiveUser() && isOwner(existing().userId)))
             && incoming().diff(existing()).affectedKeys().hasOnly([
               'beforePhotoRef', 'afterPhotoRef', 'updatedAt'
             ])
-          )
-          || (
-            isOwner(existing().userId)
-            && incoming().diff(existing()).affectedKeys().hasOnly([
-              'beforePhotoRef', 'afterPhotoRef', 'updatedAt'
-            ])
-            && (
-              existing().verificationStatus == 'PENDING'
-              || (
-                (!('beforePhotoRef' in incoming().diff(existing()).affectedKeys()) || isLegacyLocalOrMissing(existing(), 'beforePhotoRef'))
-                && (!('afterPhotoRef' in incoming().diff(existing()).affectedKeys()) || isLegacyLocalOrMissing(existing(), 'afterPhotoRef'))
-              )
-            )
+            && (!('beforePhotoRef' in incoming().diff(existing()).affectedKeys()) || isLegacyLocalOrMissing(existing(), 'beforePhotoRef'))
+            && (!('afterPhotoRef' in incoming().diff(existing()).affectedKeys()) || isLegacyLocalOrMissing(existing(), 'afterPhotoRef'))
           )
         );
       allow delete: if false;
     }
 
     match /guest_logs/{guestId} {
-      allow get, list: if (isSignedIn() && resource.data.createdByUid == request.auth.uid) || isSupervisorOrManager();
-      allow create: if isSignedIn()
+      // Buku tamu dipakai bersama antar-shift Security, jadi penjaga berikutnya bisa mencatat tamu keluar.
+      allow get, list: if isActiveSecurity() || isSupervisorOrManager();
+      allow create: if isActiveSecurity()
         && isValidId(guestId)
         && incoming().createdByUid == request.auth.uid
         && incoming().status == 'INSIDE'
         && isValidGuestLog(incoming());
-      allow update: if isOwner(existing().createdByUid)
+      allow update: if isActiveSecurity()
         && incoming().createdByUid == existing().createdByUid
         && incoming().createdAt == existing().createdAt
         && isValidGuestLog(incoming())
         && (
           (
             incoming().diff(existing()).affectedKeys().hasOnly(['checkOutTime', 'status', 'updatedAt'])
+            && existing().status == 'INSIDE'
             && incoming().status == 'OUT'
           )
           || (
@@ -473,7 +510,7 @@ service cloud.firestore {
 
     match /incident_tickets/{ticketId} {
       allow get, list: if (isSignedIn() && resource.data.pelaporUid == request.auth.uid) || isSupervisorOrManager();
-      allow create: if isSignedIn()
+      allow create: if isActiveUser()
         && isValidId(ticketId)
         && incoming().pelaporUid == request.auth.uid
         && incoming().resolved == false
@@ -483,8 +520,10 @@ service cloud.firestore {
         && isValidIncidentTicket(incoming())
         && (
           (
-            isOwner(existing().pelaporUid)
-            && incoming().diff(existing()).affectedKeys().hasOnly(['description', 'resolved', 'photoRef', 'updatedAt'])
+            isActiveUser()
+            && isOwner(existing().pelaporUid)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['photoRef', 'updatedAt'])
+            && isLegacyLocalOrMissing(existing(), 'photoRef')
           )
           || (
             isSupervisorOrManager()
@@ -496,7 +535,7 @@ service cloud.firestore {
     }
 
     match /app_config/{configId} {
-      allow get: if isSignedIn() && configId == 'office_geofence';
+      allow get: if isActiveUser() && configId == 'office_geofence';
       allow list: if isSupervisorOrManager();
       allow create, update: if isManager()
         && configId == 'office_geofence'
@@ -505,13 +544,25 @@ service cloud.firestore {
     }
 
     match /broadcast_notifications/{notifId} {
-      allow get, list: if isSignedIn();
+      allow get, list: if isActiveUser();
       allow create: if isSupervisorOrManager()
         && isValidId(notifId)
         && incoming().senderUid == request.auth.uid
         && isValidBroadcastNotification(incoming());
       allow update: if false;
       allow delete: if isManager();
+    }
+
+    // Token FCM per HP. Hanya server (Admin SDK) yang membaca.
+    match /device_tokens/{installId} {
+      allow read: if false;
+      allow create, update: if isSignedIn()
+        && isValidId(installId)
+        && incoming().keys().hasOnly(['uid', 'token', 'updatedAt'])
+        && incoming().uid == request.auth.uid
+        && incoming().token is string && incoming().token.size() >= 10 && incoming().token.size() <= 4096
+        && incoming().updatedAt == request.time;
+      allow delete: if isOwner(existing().uid);
     }
   }
 }

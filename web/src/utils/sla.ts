@@ -1,176 +1,70 @@
 import type {
   AttendanceLogDoc,
-  Division,
   ExecutionLogDoc,
   IncidentTicketDoc,
+  ShiftScheduleDoc,
   UserProfileDoc,
   WithId,
 } from "../lib/types";
-import { toDateKey } from "./date";
+import { addDaysKey, normalizeDateLabel, weekdayOf } from "./date";
 
-export const KPI_WEIGHTS = {
-  attendance: 0.25,
-  tasks: 0.35,
-  photoQuality: 0.25,
-  incidentResponse: 0.15,
-} as const;
+export const KPI_WEIGHTS = { attendance: 0.25, tasks: 0.35, quality: 0.25, incidents: 0.15 } as const;
 
-export interface KpiSummary {
-  attendanceScore: number;
-  taskScore: number;
-  photoScore: number;
-  incidentScore: number;
-  totalScore: number;
-  validAttendanceDays: number;
-  expectedAttendanceDays: number;
-  checklistDone: number;
-  checklistTotal: number;
-  approvedPhotos: number;
-  auditedPhotos: number;
-  resolvedIncidents: number;
-  totalIncidents: number;
+export interface OfficerRow {
+  user: WithId<UserProfileDoc>;
+  present: number;
+  expected: number;
+  sent: number;
+  accepted: number;
+  rejected: number;
+  score: number;
 }
 
-export interface OfficerKpiRow {
-  userId: string;
-  nip: string;
-  nama: string;
-  divisi: Division;
-  hadirHari: number;
-  targetHari: number;
-  attendanceScore: number;
-  checklistDone: number;
-  checklistTotal: number;
-  taskScore: number;
-  approvedPhotos: number;
-  rejectedPhotos: number;
-  photoScore: number;
-  totalScore: number;
+const ratio = (num: number, den: number, empty: number) => (den > 0 ? Math.min(1, num / den) : empty);
+
+/** Hari yang seharusnya masuk: ikut jadwal kalau ada, kalau tidak Senin–Jumat. */
+export function expectedDays(shifts: ShiftScheduleDoc[], start: string, end: string): number {
+  const scheduled = new Map<string, boolean>();
+  for (const s of shifts) {
+    const key = normalizeDateLabel(s.dateLabel);
+    if (key && key >= start && key <= end) scheduled.set(key, s.timeRange.toLowerCase() !== "libur");
+  }
+  let n = 0;
+  for (let d = start; d <= end; d = addDaysKey(d, 1)) {
+    const weekday = weekdayOf(d);
+    if (scheduled.get(d) ?? (weekday >= 1 && weekday <= 5)) n++;
+  }
+  return n;
 }
 
-/** Hitung jumlah hari inklusif antara startKey..endKey (dibatasi sampai hari ini agar masa depan tidak menurunkan KPI). */
-export function countElapsedDays(startKey: string, endKey: string): number {
-  const today = toDateKey();
-  const effectiveEnd = endKey > today ? today : endKey;
-  if (effectiveEnd < startKey) return 0;
-  const s = new Date(`${startKey}T00:00:00`);
-  const e = new Date(`${effectiveEnd}T00:00:00`);
-  const diff = Math.floor((e.getTime() - s.getTime()) / 86_400_000) + 1;
-  return Math.max(0, diff);
-}
-
-const pct = (num: number, den: number, fallback = 0): number =>
-  den > 0 ? Math.min(100, Math.round((num / den) * 100)) : fallback;
-
-export function computeKpiSummary(params: {
+export function officerRows(p: {
   officers: WithId<UserProfileDoc>[];
-  attendance: WithId<AttendanceLogDoc>[];
-  executions: WithId<ExecutionLogDoc>[];
-  incidents: WithId<IncidentTicketDoc>[];
-  elapsedDays: number;
-}): KpiSummary {
-  const { officers, attendance, executions, incidents, elapsedDays } = params;
-
-  // Kehadiran valid = pasangan unik (userId, dateKey) yang berada dalam geofence & tidak mock.
-  const validPairs = new Set(
-    attendance
-      .filter((a) => a.insideGeofence && !a.mockDetected)
-      .map((a) => `${a.userId}::${a.dateKey}`),
-  );
-  const expectedAttendanceDays = officers.length * Math.max(1, elapsedDays);
-  const attendanceScore = pct(validPairs.size, expectedAttendanceDays);
-
-  // Progres checklist tugas
-  const checklistDone = executions.reduce((s, e) => s + e.checklistDone, 0);
-  const checklistTotal = executions.reduce((s, e) => s + e.checklistTotal, 0);
-  const taskScore = pct(checklistDone, checklistTotal);
-
-  // Kualitas foto (APPROVED / (APPROVED + REJECTED))
-  const approvedPhotos = executions.filter((e) => e.verificationStatus === "APPROVED").length;
-  const rejectedPhotos = executions.filter((e) => e.verificationStatus === "REJECTED").length;
-  const auditedPhotos = approvedPhotos + rejectedPhotos;
-  const photoScore = pct(approvedPhotos, auditedPhotos);
-
-  // Respons tiket insiden (jika tidak ada insiden, 100% agar tidak menghukum periode aman)
-  const totalIncidents = incidents.length;
-  const resolvedIncidents = incidents.filter((t) => t.resolved).length;
-  const incidentScore = totalIncidents === 0 ? 100 : pct(resolvedIncidents, totalIncidents);
-
-  const totalScore = Math.round(
-    attendanceScore * KPI_WEIGHTS.attendance +
-      taskScore * KPI_WEIGHTS.tasks +
-      photoScore * KPI_WEIGHTS.photoQuality +
-      incidentScore * KPI_WEIGHTS.incidentResponse,
-  );
-
-  return {
-    attendanceScore,
-    taskScore,
-    photoScore,
-    incidentScore,
-    totalScore,
-    validAttendanceDays: validPairs.size,
-    expectedAttendanceDays,
-    checklistDone,
-    checklistTotal,
-    approvedPhotos,
-    auditedPhotos,
-    resolvedIncidents,
-    totalIncidents,
-  };
-}
-
-export function computeOfficerKpiRows(params: {
-  officers: WithId<UserProfileDoc>[];
-  attendance: WithId<AttendanceLogDoc>[];
-  executions: WithId<ExecutionLogDoc>[];
-  incidentScore: number;
-  elapsedDays: number;
-}): OfficerKpiRow[] {
-  const { officers, attendance, executions, incidentScore, elapsedDays } = params;
-  const targetHari = Math.max(1, elapsedDays);
-
-  return officers
-    .map((u) => {
-      const uid = u.userId || u.id;
-      const validDays = new Set(
-        attendance
-          .filter((a) => a.userId === uid && a.insideGeofence && !a.mockDetected)
-          .map((a) => a.dateKey),
-      ).size;
-      const userExec = executions.filter((e) => e.userId === uid);
-      const checklistDone = userExec.reduce((s, e) => s + e.checklistDone, 0);
-      const checklistTotal = userExec.reduce((s, e) => s + e.checklistTotal, 0);
-      const approvedPhotos = userExec.filter((e) => e.verificationStatus === "APPROVED").length;
-      const rejectedPhotos = userExec.filter((e) => e.verificationStatus === "REJECTED").length;
-      const audited = approvedPhotos + rejectedPhotos;
-
-      const attendanceScore = pct(validDays, targetHari);
-      const taskScore = pct(checklistDone, checklistTotal);
-      const photoScore = pct(approvedPhotos, audited);
-      const totalScore = Math.round(
-        attendanceScore * KPI_WEIGHTS.attendance +
-          taskScore * KPI_WEIGHTS.tasks +
-          photoScore * KPI_WEIGHTS.photoQuality +
-          incidentScore * KPI_WEIGHTS.incidentResponse,
+  attendance: AttendanceLogDoc[];
+  executions: ExecutionLogDoc[];
+  incidents: IncidentTicketDoc[];
+  shifts: ShiftScheduleDoc[];
+  start: string;
+  end: string;
+}): OfficerRow[] {
+  // Penanganan kejadian adalah nilai tim, sama untuk semua petugas.
+  const incidentScore = ratio(p.incidents.filter((i) => i.resolved).length, p.incidents.length, 1);
+  return p.officers
+    .map((user) => {
+      const present = new Set(p.attendance.filter((a) => a.userId === user.id).map((a) => a.dateKey)).size;
+      const expected = expectedDays(p.shifts.filter((s) => s.userId === user.id), p.start, p.end);
+      const mine = p.executions.filter((e) => e.userId === user.id);
+      const accepted = mine.filter((e) => e.verificationStatus === "APPROVED").length;
+      const rejected = mine.filter((e) => e.verificationStatus === "REJECTED").length;
+      const done = mine.reduce((s, e) => s + e.checklistDone, 0);
+      const total = mine.reduce((s, e) => s + e.checklistTotal, 0);
+      const score = Math.round(
+        100 *
+          (ratio(present, expected, 1) * KPI_WEIGHTS.attendance +
+            ratio(done, total, 0) * KPI_WEIGHTS.tasks +
+            ratio(accepted, accepted + rejected, mine.length > 0 ? 1 : 0) * KPI_WEIGHTS.quality +
+            incidentScore * KPI_WEIGHTS.incidents),
       );
-
-      return {
-        userId: uid,
-        nip: u.nip,
-        nama: u.nama,
-        divisi: u.divisi,
-        hadirHari: validDays,
-        targetHari,
-        attendanceScore,
-        checklistDone,
-        checklistTotal,
-        taskScore,
-        approvedPhotos,
-        rejectedPhotos,
-        photoScore,
-        totalScore,
-      };
+      return { user, present, expected, sent: mine.length, accepted, rejected, score };
     })
-    .sort((a, b) => b.totalScore - a.totalScore || a.nama.localeCompare(b.nama));
+    .sort((a, b) => b.score - a.score || a.user.nama.localeCompare(b.user.nama));
 }
