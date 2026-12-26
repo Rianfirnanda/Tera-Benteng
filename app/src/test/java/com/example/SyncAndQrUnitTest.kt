@@ -8,6 +8,7 @@ import com.example.data.Division
 import com.example.data.LiveGpsReading
 import com.example.data.TaskFrequency
 import com.example.data.TaskStatus
+import com.example.data.firebase.BroadcastNotificationDoc
 import com.example.data.firebase.CheckpointDoc
 import com.example.data.firebase.ExecutionLogDoc
 import com.example.data.firebase.StorageUploadHelper
@@ -15,12 +16,14 @@ import com.example.data.firebase.UserProfileDoc
 import com.example.utils.BroadcastNotificationHelper
 import com.example.utils.QrMatcher
 import com.example.utils.RoomGeofenceCheck
+import com.google.firebase.Timestamp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.Date
 
 class SyncAndQrUnitTest {
 
@@ -295,5 +298,19 @@ class SyncAndQrUnitTest {
             nowMillis = now
         )
         assertEquals(listOf("old_1"), subsequent.map { it.id })
+    }
+
+    // Regresi: broadcast dari web selalu punya createdAt (serverTimestamp).
+    @Test
+    fun `broadcast doc with server timestamp maps to domain`() {
+        val item = BroadcastNotificationDoc(
+            id = "b1",
+            title = "Apel pagi",
+            body = "Kumpul di lobi",
+            createdAt = Timestamp(Date(0L))
+        ).toDomain()
+
+        assertEquals(0L, item.createdAtMillis)
+        assertTrue(item.sentAtLabel, item.sentAtLabel.endsWith(" WIB"))
     }
 }

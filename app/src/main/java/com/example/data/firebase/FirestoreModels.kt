@@ -349,7 +349,7 @@ data class BroadcastNotificationDoc(
     fun toDomain(): BroadcastNotification {
         val date = createdAt?.toDate()
         val label = if (date != null) {
-            SimpleDateFormat("dd MMM yyyy · HH.mm WIB", Locale.forLanguageTag("id-ID")).format(date)
+            SimpleDateFormat("dd MMM yyyy · HH.mm 'WIB'", Locale.forLanguageTag("id-ID")).format(date)
         } else {
             "Baru saja"
         }
