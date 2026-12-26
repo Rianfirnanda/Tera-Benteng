@@ -1,9 +1,21 @@
 package com.example.ui.components
 
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -34,7 +46,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Notifications
@@ -44,7 +55,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -64,42 +74,63 @@ import com.example.data.TaskStatus
 import com.example.data.VerificationStatus
 import com.example.ui.theme.SipantauThemeTokens
 
-/**
- * Flat container card separated by a crisp 1.dp hairline border and 12.dp corner radius.
- * No gradients, no glow, no elevation shadows.
- */
+/** Kartu putih di atas latar abu-abu, tanpa garis tepi. [borderColor] hanya untuk menandai sesuatu yang penting. */
 @Composable
 fun FlatCard(
     modifier: Modifier = Modifier,
     containerColor: Color = MaterialTheme.colorScheme.surface,
-    borderColor: Color = MaterialTheme.colorScheme.outline,
+    borderColor: Color? = null,
     onClick: (() -> Unit)? = null,
     contentPadding: PaddingValues = PaddingValues(16.dp),
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val shape = RoundedCornerShape(12.dp)
-    if (onClick != null) {
-        Surface(
-            onClick = onClick,
-            modifier = modifier.fillMaxWidth(),
-            shape = shape,
-            color = containerColor,
-            border = BorderStroke(1.dp, borderColor),
-            tonalElevation = 0.dp,
-            shadowElevation = 0.dp
+    val shape = MaterialTheme.shapes.medium
+    val border = borderColor?.let { BorderStroke(1.5.dp, it) }
+    val body: @Composable () -> Unit = { Column(Modifier.padding(contentPadding), content = content) }
+    if (onClick != null) Surface(onClick, modifier.fillMaxWidth(), shape = shape, color = containerColor, border = border, content = body)
+    else Surface(modifier.fillMaxWidth(), shape = shape, color = containerColor, border = border, content = body)
+}
+
+/** Satu baris dalam kelompok; garis pemisah menjorok seperti daftar pengaturan di HP. */
+@Composable
+fun GroupRow(
+    onClick: (() -> Unit)? = null,
+    showDivider: Boolean,
+    showChevron: Boolean = onClick != null,
+    content: @Composable RowScope.() -> Unit
+) {
+    Column(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 16.dp, end = if (showChevron) 10.dp else 16.dp, top = 10.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Column(modifier = Modifier.padding(contentPadding), content = content)
+            content()
+            if (showChevron) {
+                Icon(
+                    Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f), modifier = Modifier.size(20.dp)
+                )
+            }
         }
-    } else {
-        Surface(
-            modifier = modifier.fillMaxWidth(),
-            shape = shape,
-            color = containerColor,
-            border = BorderStroke(1.dp, borderColor),
-            tonalElevation = 0.dp,
-            shadowElevation = 0.dp
-        ) {
-            Column(modifier = Modifier.padding(contentPadding), content = content)
+        if (showDivider) HorizontalDivider(Modifier.padding(start = 16.dp), thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
+    }
+}
+
+/** Daftar dalam satu kartu. Dipotong per 25 baris supaya daftar panjang tetap ringan digulir. */
+fun <T> LazyListScope.groupedItems(
+    list: List<T>,
+    key: (T) -> Any,
+    onClick: ((T) -> Unit)? = null,
+    content: @Composable RowScope.(T) -> Unit
+) {
+    list.chunked(25).forEach { part ->
+        item(key = "group_${key(part.first())}") {
+            FlatCard(contentPadding = PaddingValues(0.dp)) {
+                part.forEachIndexed { i, value ->
+                    GroupRow(onClick = onClick?.let { { it(value) } }, showDivider = i < part.lastIndex) { content(value) }
+                }
+            }
         }
     }
 }
@@ -172,7 +203,7 @@ fun PrimaryFlatButton(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = 52.dp),
-        shape = RoundedCornerShape(8.dp),
+        shape = RoundedCornerShape(14.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = containerColor,
             contentColor = contentColor
@@ -195,6 +226,7 @@ fun PrimaryFlatButton(
     }
 }
 
+/** Tombol kedua: warna lembut tanpa garis tepi. */
 @Composable
 fun SecondaryFlatButton(
     text: String,
@@ -202,29 +234,13 @@ fun SecondaryFlatButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     leadingIcon: ImageVector? = null,
-    borderColor: Color = MaterialTheme.colorScheme.outline,
-    contentColor: Color = MaterialTheme.colorScheme.onSurface
+    contentColor: Color = MaterialTheme.colorScheme.primary
 ) {
-    OutlinedButton(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = 52.dp),
-        shape = RoundedCornerShape(8.dp),
-        border = BorderStroke(1.dp, if (enabled) borderColor else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = contentColor)
-    ) {
-        if (leadingIcon != null) {
-            Icon(
-                imageVector = leadingIcon,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-        }
-        Text(text = text, style = MaterialTheme.typography.labelLarge)
-    }
+    PrimaryFlatButton(
+        text = text, onClick = onClick, modifier = modifier, enabled = enabled, leadingIcon = leadingIcon,
+        containerColor = contentColor.copy(alpha = 0.12f).compositeOver(MaterialTheme.colorScheme.surface),
+        contentColor = contentColor
+    )
 }
 
 @Composable
@@ -234,36 +250,9 @@ fun SectionHeader(
     actionLabel: String? = null,
     onActionClick: (() -> Unit)? = null
 ) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface
-        )
-        if (actionLabel != null && onActionClick != null) {
-            Surface(
-                onClick = onActionClick,
-                color = Color.Transparent,
-                shape = RoundedCornerShape(8.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .heightIn(min = 48.dp)
-                        .padding(horizontal = 8.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = actionLabel,
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold),
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                }
-            }
-        }
+    Row(modifier.fillMaxWidth().padding(start = 4.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+        if (actionLabel != null && onActionClick != null) TextButton(onClick = onActionClick) { Text(actionLabel, style = MaterialTheme.typography.bodyLarge) }
     }
 }
 
@@ -278,7 +267,7 @@ fun FlatProgressBar(
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(8.dp)
+            .height(6.dp)
             .clip(CircleShape)
             .background(trackColor)
     ) {
@@ -323,20 +312,23 @@ fun VerificationStatusChip(status: VerificationStatus, modifier: Modifier = Modi
     StatusChip(status.label, icon, tone, modifier)
 }
 
-/** Judul layar. Dengan [onBack] menjadi layar turunan. */
+/** Judul besar. Dengan [onBack] menjadi layar turunan. */
 @Composable
-fun ScreenTitle(title: String, onBack: (() -> Unit)? = null, action: (@Composable () -> Unit)? = null) {
-    Row(
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
+fun ScreenTitle(title: String, onBack: (() -> Unit)? = null) {
+    Column(Modifier.fillMaxWidth()) {
         if (onBack != null) {
-            IconButton(onClick = onBack, modifier = Modifier.testTag("back")) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Kembali")
+            Row(
+                Modifier.offset(x = (-8).dp).clip(RoundedCornerShape(10.dp)).clickable(onClick = onBack).heightIn(min = 48.dp).padding(end = 10.dp).testTag("back"),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(30.dp))
+                Text("Kembali", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary)
             }
         }
-        Text(title, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
-        action?.invoke()
+        Text(
+            title, modifier = Modifier.padding(start = 4.dp, top = if (onBack == null) 12.dp else 0.dp, bottom = 4.dp),
+            style = if (onBack == null) MaterialTheme.typography.displaySmall else MaterialTheme.typography.headlineMedium
+        )
     }
 }
 
@@ -368,27 +360,46 @@ fun EmptyText(text: String) {
 fun MessageBox(text: String, danger: Boolean = true, onClick: (() -> Unit)? = null) {
     val status = SipantauThemeTokens.status
     val bg = if (danger) MaterialTheme.colorScheme.errorContainer else status.warningContainer
-    FlatCard(containerColor = bg, borderColor = bg, onClick = onClick, contentPadding = PaddingValues(14.dp)) {
+    FlatCard(containerColor = bg, onClick = onClick, contentPadding = PaddingValues(14.dp)) {
         Text(text, style = MaterialTheme.typography.bodyMedium, color = if (danger) status.dangerText else status.warningText)
     }
 }
 
-/** Pilihan tunggal dalam satu baris. */
+/** Pilihan tunggal pendek, berjajar dalam satu jalur. */
 @Composable
 fun <T> Choices(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(
+        modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(SipantauThemeTokens.status.surface2).padding(3.dp)
+            .height(IntrinsicSize.Min)
+    ) {
         options.forEach { (value, label) ->
             val on = value == selected
             Surface(
                 onClick = { onSelect(value) },
-                shape = RoundedCornerShape(8.dp),
-                color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
-                contentColor = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-                border = BorderStroke(1.dp, if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline),
-                modifier = Modifier.weight(1f).semantics { this.selected = on }
+                shape = RoundedCornerShape(10.dp),
+                color = if (on) MaterialTheme.colorScheme.surfaceContainerHigh else Color.Transparent,
+                contentColor = MaterialTheme.colorScheme.onSurface,
+                shadowElevation = if (on) 2.dp else 0.dp,
+                modifier = Modifier.weight(1f).fillMaxHeight().semantics { this.selected = on }
             ) {
-                Box(Modifier.heightIn(min = 48.dp).padding(horizontal = 4.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
-                    Text(label, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
+                Box(Modifier.heightIn(min = 44.dp).padding(horizontal = 4.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
+                    Text(label, style = MaterialTheme.typography.labelMedium.copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium), textAlign = TextAlign.Center)
+                }
+            }
+        }
+    }
+}
+
+/** Pilihan tunggal yang lebih banyak atau labelnya panjang: daftar dengan tanda centang. */
+@Composable
+fun <T> ChoiceList(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
+    FlatCard(contentPadding = PaddingValues(0.dp)) {
+        options.forEachIndexed { i, (value, label) ->
+            val on = value == selected
+            Box(Modifier.semantics { this.selected = on }) {
+                GroupRow(onClick = { onSelect(value) }, showDivider = i < options.lastIndex, showChevron = false) {
+                    Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                    if (on) Icon(Icons.Rounded.Check, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 }
             }
         }
@@ -402,15 +413,21 @@ fun FormField(
     onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier,
     maxLength: Int = 100,
-    minLines: Int = 1
+    minLines: Int = 1,
+    onSheet: Boolean = false
 ) {
-    OutlinedTextField(
+    val fill = if (onSheet) SipantauThemeTokens.status.surface2.copy(alpha = 0.6f) else MaterialTheme.colorScheme.surface
+    TextField(
         value = value,
         onValueChange = { onValueChange(it.take(maxLength)) },
         label = { Text(label) },
         singleLine = minLines == 1,
         minLines = minLines,
-        shape = RoundedCornerShape(8.dp),
+        shape = RoundedCornerShape(14.dp),
+        colors = TextFieldDefaults.colors(
+            focusedContainerColor = fill, unfocusedContainerColor = fill,
+            focusedIndicatorColor = Color.Transparent, unfocusedIndicatorColor = Color.Transparent
+        ),
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
         modifier = modifier.fillMaxWidth()
     )

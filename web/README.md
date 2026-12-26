@@ -6,7 +6,7 @@ Dashboard ini merupakan client ke-2 yang membaca dan menulis ke database **Fireb
 
 ## Tech Stack
 - **Vite + React 18 + TypeScript**
-- **Tailwind CSS 3** (palet warna, radius, dan tipografi `Plus Jakarta Sans` selaras dengan aplikasi Android)
+- **Tailwind CSS 3** (palet warna, radius, dan tipografi `Inter` selaras dengan aplikasi Android)
 - **Firebase JS SDK v10 (modular)** — Auth (Google Sign-In), Firestore, Storage
 - **Leaflet** (peta lokasi), **qrcode** (generator & cetak A4 12 QR)
 

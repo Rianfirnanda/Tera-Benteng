@@ -21,14 +21,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -57,6 +54,7 @@ import com.example.ui.components.BpsLogo
 import com.example.ui.components.Choices
 import com.example.ui.components.FlatCard
 import com.example.ui.components.FormField
+import com.example.ui.components.GroupRow
 import com.example.ui.components.LastCrashDiagnosticCard
 import com.example.ui.components.MessageBox
 import com.example.ui.components.PrimaryFlatButton
@@ -120,7 +118,7 @@ fun LoginScreen(
                 }
             },
             enabled = !busy,
-            shape = RoundedCornerShape(8.dp),
+            shape = RoundedCornerShape(14.dp),
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("google_sign_in_button")
         ) {
             if (!busy) {
@@ -195,16 +193,32 @@ fun ProfileScreen(
         item { ScreenTitle("Profil") }
         item {
             FlatCard {
-                Text(user.name, style = MaterialTheme.typography.titleLarge)
-                Text(user.roleLabel, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("NIP ${user.nip}", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (!user.isStaff) Text(user.zoneName, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Box(
+                        Modifier.size(60.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            user.name.split(" ").filter { it.isNotBlank() }.take(2).joinToString("") { it.take(1).uppercase() },
+                            style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text(user.name, style = MaterialTheme.typography.titleLarge)
+                        Text(user.roleLabel, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text("NIP ${user.nip}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
             }
         }
         if (links.isNotEmpty()) {
             item {
                 FlatCard(contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
-                    links.forEach { MenuRow(it.label, it.onClick) }
+                    links.forEachIndexed { i, link ->
+                        GroupRow(onClick = link.onClick, showDivider = i < links.lastIndex) {
+                            Text(link.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                        }
+                    }
                 }
             }
         }
@@ -214,13 +228,18 @@ fun ProfileScreen(
                     Text("Tampilan gelap", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                     Switch(
                         checked = themeMode == ThemeMode.DARK,
-                        onCheckedChange = { onToggleTheme(if (it) ThemeMode.DARK else ThemeMode.LIGHT) }
+                        onCheckedChange = { onToggleTheme(if (it) ThemeMode.DARK else ThemeMode.LIGHT) },
+                        thumbContent = {},
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = Color.White, checkedTrackColor = Color(0xFF34C759),
+                            uncheckedThumbColor = Color.White, uncheckedBorderColor = Color.Transparent
+                        )
                     )
                 }
             }
         }
         item { LastCrashDiagnosticCard() }
-        item { SecondaryFlatButton("Keluar", onClick = { confirm = true }, modifier = Modifier.testTag("logout")) }
+        item { SecondaryFlatButton("Keluar", onClick = { confirm = true }, contentColor = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("logout")) }
         item {
             Text(
                 "Versi ${BuildConfig.VERSION_NAME}",
@@ -238,18 +257,5 @@ fun ProfileScreen(
             confirmButton = { TextButton(onClick = { confirm = false; onLogout() }) { Text("Keluar") } },
             dismissButton = { TextButton(onClick = { confirm = false }) { Text("Batal") } }
         )
-    }
-}
-
-@Composable
-fun MenuRow(label: String, onClick: () -> Unit) {
-    Surface(onClick = onClick, color = Color.Transparent) {
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
     }
 }

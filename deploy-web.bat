@@ -3,7 +3,7 @@ setlocal enabledelayedexpansion
 cd /d "%~dp0"
 
 echo ============================================
-echo   Tera Benteng - Deploy Dashboard Web
+echo   Tera Benteng - Deploy Server dan Web
 echo ============================================
 echo.
 
@@ -63,10 +63,24 @@ if errorlevel 1 (
 )
 
 echo.
-echo [2/4] Deploy Indeks Firestore...
-call firebase deploy --project tera-benteng --only firestore:indexes
+echo [2/4] Deploy server (aturan keamanan dan notifikasi push)...
+pushd functions
+call npm ci
 if errorlevel 1 (
-    echo [PERINGATAN] Deploy indeks gagal, lanjut build dan deploy Dashboard Web...
+    popd
+    echo [ERROR] Persiapan folder functions gagal.
+    pause
+    exit /b 1
+)
+popd
+call firebase deploy --project tera-benteng --only "firestore:rules,firestore:indexes,storage,functions"
+if errorlevel 1 (
+    echo.
+    echo [ERROR] Deploy server gagal. Baca pesan di atas.
+    echo Kalau menyebut izin Eventarc, tunggu 5 menit lalu jalankan file ini lagi.
+    echo Kalau menyebut Blaze, naikkan dulu paket proyek di Firebase Console.
+    pause
+    exit /b 1
 )
 
 echo.
@@ -99,7 +113,7 @@ if errorlevel 1 (
 
 echo.
 echo ============================================
-echo   SELESAI! Dashboard Web aktif di:
+echo   SELESAI! Server dan web aktif di:
 echo   https://tera-benteng.web.app
 echo ============================================
 pause

@@ -2,15 +2,6 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Fallback lokal dari aset Android (weight 400). Bobot 400–700 utama dimuat via @fontsource/plus-jakarta-sans. */
-@font-face {
-  font-family: "Plus Jakarta Sans Fallback";
-  src: url("/fonts/plus_jakarta_sans.ttf") format("truetype");
-  font-weight: 400;
-  font-style: normal;
-  font-display: swap;
-}
-
 @layer base {
   html,
   body,
@@ -23,7 +14,7 @@
     overflow-x: hidden;
   }
   h1 {
-    @apply text-[22px] font-bold leading-8 tracking-headline sm:text-2xl;
+    @apply text-[26px] font-bold leading-8 tracking-headline sm:text-[30px] sm:leading-9;
   }
   h2 {
     @apply text-base font-semibold leading-[22px];
@@ -70,7 +61,7 @@
 @layer components {
   /* FlatCard: hairline 1px, radius 12, tanpa bayangan/gradient */
   .card {
-    @apply min-w-0 rounded-md border border-outline bg-surface p-3.5 sm:p-4;
+    @apply min-w-0 rounded-md border border-transparent bg-surface p-3.5 sm:p-4;
   }
   .card-pad-lg {
     @apply p-4 sm:p-5;
@@ -90,7 +81,7 @@
     @apply inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded bg-danger px-4 text-sm font-semibold text-white transition-colors hover:bg-danger-text disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-[48px];
   }
   .btn-secondary {
-    @apply inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded border border-outline bg-surface px-4 text-sm font-semibold text-ink transition-colors hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-[48px];
+    @apply inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded bg-primary-container px-4 text-sm font-semibold text-primary transition-colors hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-[48px];
   }
   .btn-sm {
     @apply min-h-[40px] w-auto px-4 text-sm sm:min-h-[40px];

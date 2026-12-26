@@ -169,8 +169,8 @@ export default function LokasiPage() {
           <MapSmoothCenter lat={mapLat} lng={mapLng} zoom={18} />
           <MapControlBridge mode={layerMode} onChangeMode={setLayerMode} officeCenter={officeCenter} fitZoom={18} />
           <MapClickPicker enabled={isManager} onPick={pick} />
-          <Circle center={officeCenter} radius={mapRadius} pathOptions={{ color: "#1E4B8F", fillColor: "#1E4B8F", fillOpacity: 0.16, weight: 2 }} />
-          <DraggablePinMarker lat={mapLat} lng={mapLng} color="#1E4B8F" onMove={pick} />
+          <Circle center={officeCenter} radius={mapRadius} pathOptions={{ color: "#0066DB", fillColor: "#0066DB", fillOpacity: 0.16, weight: 2 }} />
+          <DraggablePinMarker lat={mapLat} lng={mapLng} color="#0066DB" onMove={pick} />
         </MapContainer>
       </div>
       <form onSubmit={handleSave} className="card card-pad-lg space-y-4">

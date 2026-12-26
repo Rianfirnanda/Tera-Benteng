@@ -30,6 +30,8 @@ import com.example.data.GuestLogEntry
 import com.example.data.GuestStatus
 import com.example.data.IncidentPriority
 import com.example.data.IncidentTicket
+import com.example.ui.components.groupedItems
+import com.example.ui.components.ChoiceList
 import com.example.ui.components.Choices
 import com.example.ui.components.FlatCard
 import com.example.ui.components.FormField
@@ -68,7 +70,7 @@ fun GuestListScreen(
             }
         }
         if (left.isNotEmpty()) item { SectionHeader("Sudah keluar") }
-        itemsIndexed(left, key = { i, g -> "${g.id}_$i" }) { _, g -> FlatCard(onClick = { selected = g }) { GuestSummary(g) } }
+        groupedItems(left, key = { it.id }, onClick = { selected = it }) { g -> Column(Modifier.weight(1f)) { GuestSummary(g) } }
     }
     selected?.let { g ->
         ModalBottomSheet(
@@ -167,11 +169,7 @@ fun ReportIncidentScreen(
     val urgent = priority == IncidentPriority.SOS
     Page {
         item { ScreenTitle("Laporkan kejadian", onBack = onBack) }
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                incidentTypes.chunked(2).forEach { row -> Choices(row.map { it to it }, type, { type = it }) }
-            }
-        }
+        item { ChoiceList(incidentTypes.map { it to it }, type, { type = it }) }
         item { FormField("Lokasi", location, { location = it }) }
         item { FormField("Apa yang terjadi?", description, { description = it }, maxLength = 1000, minLines = 2) }
         item { SectionHeader("Seberapa mendesak?") }

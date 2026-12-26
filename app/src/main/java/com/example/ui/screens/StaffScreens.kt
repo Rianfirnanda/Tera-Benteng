@@ -3,6 +3,7 @@ package com.example.ui.screens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -47,6 +48,8 @@ import com.example.data.TaskFrequency
 import com.example.data.UserProfile
 import com.example.data.VerificationStatus
 import com.example.data.WorkTime
+import com.example.ui.components.groupedItems
+import com.example.ui.components.ChoiceList
 import com.example.ui.components.Choices
 import com.example.ui.components.EmptyText
 import com.example.ui.components.FlatCard
@@ -83,7 +86,7 @@ fun StaffHomeScreen(
     Page {
         item { Greeting(user.name, unread, onOpenNotifications) }
         items(open.orEmpty().filter { it.priority == IncidentPriority.SOS }, key = { it.id }) { t ->
-            FlatCard(containerColor = sosRed, borderColor = sosRed, onClick = onOpenIncidents) {
+            FlatCard(containerColor = sosRed, onClick = onOpenIncidents) {
                 Text("DARURAT: ${t.title}", color = Color.White, style = MaterialTheme.typography.titleLarge)
                 Text("${t.location}, ${t.reporterName}", color = Color.White)
             }
@@ -107,7 +110,7 @@ fun StaffHomeScreen(
         val latest = reports.orEmpty().filter { it.dateKey == WorkTime.dateKey() }.take(5)
         if (latest.isNotEmpty()) {
             item { SectionHeader("Laporan terbaru") }
-            items(latest, key = { it.id }) { ReportRow(it, onOpenReports) }
+            groupedItems(latest, key = { it.id }, onClick = { onOpenReports() }) { ReportRow(it) }
         }
     }
 }
@@ -116,7 +119,7 @@ fun StaffHomeScreen(
 private fun NumberCard(label: String, value: String?, modifier: Modifier, onClick: () -> Unit, alert: Boolean = false) {
     FlatCard(
         modifier = modifier, onClick = onClick,
-        borderColor = if (alert) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.outline
+        borderColor = if (alert) MaterialTheme.colorScheme.error else null
     ) {
         Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(
@@ -127,19 +130,15 @@ private fun NumberCard(label: String, value: String?, modifier: Modifier, onClic
 }
 
 @Composable
-private fun ReportRow(log: ExecutionLogItem, onClick: () -> Unit) {
-    FlatCard(onClick = onClick) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+private fun RowScope.ReportRow(log: ExecutionLogItem) {
             Column(Modifier.weight(1f)) {
                 Text(log.locationName, style = MaterialTheme.typography.titleMedium)
                 Text(
                     "${log.userName}, " + (if (log.dateKey == WorkTime.dateKey()) "" else "${WorkTime.labelForKey(log.dateKey)}, ") + log.timeLabel.removeSuffix(" WIB"),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
             VerificationStatusChip(log.verificationStatus)
-        }
-    }
 }
 
 @Composable
@@ -169,7 +168,7 @@ fun StaffReportsScreen(
         when {
             list == null -> item { Loading() }
             list.isEmpty() -> item { EmptyText(if (onlyPending) "Semua laporan sudah dicek." else "Belum ada laporan.") }
-            else -> items(list, key = { it.id }) { ReportRow(it) { selectedId = it.id } }
+            else -> groupedItems(list, key = { it.id }, onClick = { selectedId = it.id }) { ReportRow(it) }
         }
     }
 
@@ -207,7 +206,7 @@ fun StaffReportsScreen(
                     } else {
                         Text("Apa yang perlu diperbaiki?", style = MaterialTheme.typography.titleMedium)
                         askAgainReasons.forEach { SecondaryFlatButton(it, { reason = it }) }
-                        FormField("Alasan", reason, { reason = it }, maxLength = 300, minLines = 2)
+                        FormField("Alasan", reason, { reason = it }, maxLength = 300, minLines = 2, onSheet = true)
                         PrimaryFlatButton(
                             "Kirim ke petugas", { act("${log.userName} diminta mengulang") { onAskAgain(log, reason) } },
                             Modifier.testTag("send_reason"), enabled = !saving && reason.trim().length >= 3,
@@ -262,28 +261,20 @@ fun StaffPeopleScreen(
             people.isEmpty() -> item { EmptyText("Belum ada petugas aktif.") }
             else -> people.groupBy { it.profile.division }.forEach { (division, list) ->
                 item(key = division.name) { SectionHeader(division.label) }
-                items(list, key = { it.profile.userId }) { p ->
-                    FlatCard(onClick = { selectedId = p.profile.userId }) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) {
-                                Text(p.profile.name, style = MaterialTheme.typography.titleMedium)
-                                Text(p.attendanceText(), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            Text("${p.reportCount} tugas", style = MaterialTheme.typography.titleMedium)
-                        }
+                groupedItems(list, key = { it.profile.userId }, onClick = { selectedId = it.profile.userId }) { p ->
+                    Column(Modifier.weight(1f)) {
+                        Text(p.profile.name, style = MaterialTheme.typography.titleMedium)
+                        Text(p.attendanceText(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                    Text("${p.reportCount} tugas", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
         if (isManager && inactive.isNotEmpty()) {
             item { SectionHeader("Nonaktif") }
-            items(inactive, key = { it.userId }) { u ->
-                FlatCard {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(u.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                        TextButton(onClick = { act("${u.name} aktif lagi") { onSetStatus(u, "ACTIVE") } }) { Text("Aktifkan") }
-                    }
-                }
+            groupedItems(inactive, key = { it.userId }) { u ->
+                Text(u.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                TextButton(onClick = { act("${u.name} aktif lagi") { onSetStatus(u, "ACTIVE") } }) { Text("Aktifkan") }
             }
         }
     }
@@ -409,10 +400,10 @@ fun CheckpointListScreen(checkpoints: List<CheckpointTask>?, onAdd: () -> Unit, 
         item { Text("Stiker QR dicetak dari web.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         if (checkpoints == null) item { Loading() }
         else if (checkpoints.isEmpty()) item { EmptyText("Belum ada titik QR.") }
-        items(checkpoints.orEmpty(), key = { it.id }) { c ->
-            FlatCard {
+        groupedItems(checkpoints.orEmpty(), key = { it.id }) { c ->
+            Column(Modifier.weight(1f)) {
                 Text(c.title, style = MaterialTheme.typography.titleMedium)
-                Text("${c.area}, ${c.division.label}, ${c.frequency.label.lowercase()}", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("${c.area}, ${c.division.label}, ${c.frequency.label.lowercase()}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -446,11 +437,7 @@ fun AddCheckpointScreen(
                 division = it
             })
         }
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                TaskFrequency.entries.chunked(2).forEach { row -> Choices(row.map { it to it.label }, frequency, { frequency = it }) }
-            }
-        }
+        item { ChoiceList(TaskFrequency.entries.map { it to it.label }, frequency, { frequency = it }) }
         item { FormField("Checklist, satu baris satu pekerjaan", checklist, { checklist = it }, maxLength = 2000, minLines = 4) }
         item {
             FlatCard {

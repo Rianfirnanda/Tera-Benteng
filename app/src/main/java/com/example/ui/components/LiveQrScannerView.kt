@@ -198,12 +198,12 @@ fun LiveQrScannerView(
         // Flat viewfinder target frame
         Box(
             modifier = Modifier
-                .size(164.dp)
+                .size(220.dp)
                 .align(Alignment.Center)
                 .border(
-                    width = 2.dp,
+                    width = 3.dp,
                     color = if (isScanningActive) Color.White else MaterialTheme.colorScheme.secondary,
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(28.dp)
                 )
         )
 

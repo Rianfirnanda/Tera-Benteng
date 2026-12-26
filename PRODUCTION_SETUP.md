@@ -1,9 +1,11 @@
 # Panduan Aktivasi Produksi — Tera Benteng
 
-## 0. Memperbarui ke versi 10.0
+## 0. Memperbarui ke versi 10.x
 
 Aturan server versi ini **tidak cocok dengan aplikasi versi lama** (absen dan pendaftaran dari versi lama ditolak).
 Lakukan berurutan, sebaiknya di luar jam kerja:
+
+Di Windows cukup klik dua kali `deploy-web.bat` (langkah 1 dan 2 sekaligus). Cara manual:
 
 1. Deploy server dari root repo (sekali `firebase login` dengan akun pemilik proyek):
    ```bash
@@ -11,7 +13,7 @@ Lakukan berurutan, sebaiknya di luar jam kerja:
    firebase deploy --project tera-benteng --only firestore:rules,firestore:indexes,storage,functions
    ```
 2. Deploy web (bagian 3).
-3. Pasang APK 10.0 di semua HP. Buka aplikasi sekali dan izinkan notifikasi supaya HP terdaftar menerima push.
+3. Pasang APK 10.1 di semua HP. Buka aplikasi sekali dan izinkan notifikasi supaya HP terdaftar menerima push.
 
 ### Notifikasi push
 Dikirim oleh Cloud Functions di folder `functions/` untuk pengumuman, kejadian, laporan yang diminta ulang, dan pendaftar baru.

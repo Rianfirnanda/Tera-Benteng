@@ -3,7 +3,6 @@ package com.example.ui.components
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -103,9 +102,8 @@ fun LocalPhotoPreview(
         modifier = modifier
             .fillMaxWidth()
             .height(height)
-            .clip(RoundedCornerShape(10.dp))
-            .background(SipantauThemeTokens.status.surface2)
-            .border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(10.dp)),
+            .clip(RoundedCornerShape(14.dp))
+            .background(SipantauThemeTokens.status.surface2),
         contentAlignment = Alignment.Center
     ) {
         when (val state = loadState) {

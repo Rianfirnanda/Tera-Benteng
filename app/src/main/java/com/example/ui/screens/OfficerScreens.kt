@@ -4,13 +4,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
@@ -47,6 +47,7 @@ import com.example.data.SopStandards
 import com.example.data.TaskStatus
 import com.example.data.UserProfile
 import com.example.data.WorkTime
+import com.example.ui.components.groupedItems
 import com.example.ui.components.Choices
 import com.example.ui.components.EmptyText
 import com.example.ui.components.FlatCard
@@ -72,7 +73,7 @@ private val List<CheckpointTask>.remaining: List<CheckpointTask>
 @Composable
 fun Greeting(name: String, unread: Int, onOpenNotifications: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f).padding(start = 4.dp, top = 12.dp, bottom = 4.dp)) {
             Text("${WorkTime.greeting()}, ${name.trim().substringBefore(' ')}", style = MaterialTheme.typography.headlineMedium)
             Text(WorkTime.longDate(), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -138,7 +139,7 @@ fun OfficerHomeScreen(
         }
         if (remaining.isNotEmpty()) {
             item { SectionHeader("Berikutnya", actionLabel = "Semua tugas", onActionClick = onOpenTasks) }
-            items(remaining.take(4), key = { it.id }) { TaskRow(it) { onOpenTask(it) } }
+            groupedItems(remaining.take(4), key = { it.id }, onClick = onOpenTask) { TaskRow(it) }
         }
         item {
             SecondaryFlatButton(
@@ -168,19 +169,16 @@ private fun TimeCell(label: String, value: String, modifier: Modifier) {
 }
 
 @Composable
-fun TaskRow(task: CheckpointTask, onClick: () -> Unit) {
-    FlatCard(onClick = onClick) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Column(Modifier.weight(1f)) {
-                Text(task.title, style = MaterialTheme.typography.titleMedium)
-                Text(
-                    if (task.status == TaskStatus.DONE) "${task.area}, ${task.completedAt.orEmpty()}" else "${task.area}, ${task.frequency.label.lowercase()}",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            TaskStatusChip(task.status)
-        }
+private fun RowScope.TaskRow(task: CheckpointTask) {
+    Column(Modifier.weight(1f)) {
+        Text(task.title, style = MaterialTheme.typography.titleMedium)
+        Text(
+            if (task.status == TaskStatus.DONE) "${task.area}, ${task.completedAt.orEmpty()}" else "${task.area}, ${task.frequency.label.lowercase()}",
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
     }
+    // "Belum" tidak perlu diberi tanda; yang menonjol hanya yang butuh perhatian.
+    if (task.status != TaskStatus.PENDING) TaskStatusChip(task.status)
 }
 
 @Composable
@@ -190,9 +188,9 @@ fun TaskListScreen(tasks: List<CheckpointTask>, onOpenTask: (CheckpointTask) -> 
     Page {
         item { ScreenTitle("Tugas") }
         if (tasks.isEmpty()) item { EmptyText("Belum ada tugas. Titik QR dibuat oleh Supervisor.") }
-        items(remaining, key = { it.id }) { TaskRow(it) { onOpenTask(it) } }
+        groupedItems(remaining, key = { it.id }, onClick = onOpenTask) { TaskRow(it) }
         if (done.isNotEmpty()) item { SectionHeader("Selesai") }
-        items(done, key = { it.id }) { TaskRow(it) { onOpenTask(it) } }
+        groupedItems(done, key = { it.id }, onClick = onOpenTask) { TaskRow(it) }
     }
 }
 
@@ -326,16 +324,12 @@ fun HistoryScreen(logs: List<ExecutionLogItem>, onBack: (() -> Unit)?) {
         if (logs.isEmpty()) item { EmptyText("Belum ada laporan.") }
         logs.take(200).groupBy { it.dateKey }.forEach { (day, list) ->
             item(key = "h_$day") { SectionHeader(WorkTime.labelForKey(day)) }
-            itemsIndexed(list, key = { i, l -> "${l.id}_$i" }) { _, log ->
-                FlatCard(onClick = { selected = log }) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Column(Modifier.weight(1f)) {
-                            Text(log.locationName, style = MaterialTheme.typography.titleMedium)
-                            Text(log.timeLabel, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        VerificationStatusChip(log.verificationStatus)
-                    }
+            groupedItems(list, key = { it.id }, onClick = { selected = it }) { log ->
+                Column(Modifier.weight(1f)) {
+                    Text(log.locationName, style = MaterialTheme.typography.titleMedium)
+                    Text(log.timeLabel, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+                VerificationStatusChip(log.verificationStatus)
             }
         }
     }
@@ -383,19 +377,14 @@ fun ScheduleScreen(user: UserProfile, shifts: List<ShiftScheduleItem>, onBack: (
     Page {
         item { ScreenTitle("Jadwal", onBack = onBack) }
         if (shifts.isEmpty()) item { EmptyText("Jadwal belum diisi Manajer.") }
-        itemsIndexed(shifts, key = { i, s -> "${s.id}_$i" }) { _, s ->
-            val bg = if (s.isToday) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface
-            FlatCard(containerColor = bg) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(s.dayLabel, style = MaterialTheme.typography.titleMedium)
-                        if (s.isToday) Text("Hari ini", color = MaterialTheme.colorScheme.primary)
-                    }
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text(s.shiftName, style = MaterialTheme.typography.titleMedium)
-                        if (s.timeRange != s.shiftName) Text(s.timeRange, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
+        groupedItems(shifts, key = { it.id }) { s ->
+            Column(Modifier.weight(1f)) {
+                Text(s.dayLabel, style = MaterialTheme.typography.titleMedium)
+                if (s.isToday) Text("Hari ini", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text(s.shiftName, style = MaterialTheme.typography.bodyLarge)
+                if (s.timeRange != s.shiftName) Text(s.timeRange, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         item {

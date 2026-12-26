@@ -97,23 +97,23 @@ export default function DashboardLayout() {
   const badges: Record<string, number> = { "/kejadian": incidentCount, "/laporan-tugas": pendingCount };
 
   const sidebar = (
-    <div className="flex h-full flex-col bg-bps text-white">
+    <div className="flex h-full flex-col border-r border-outline bg-surface">
       <Link to="/beranda" className="flex items-center gap-3 px-5 py-4">
         <BpsLogo size={30} />
         <span className="leading-tight">
           <span className="block font-bold">Tera Benteng</span>
-          <span className="block text-xs text-white/75">BPS Bengkulu Tengah</span>
+          <span className="block text-xs text-muted">BPS Bengkulu Tengah</span>
         </span>
       </Link>
       <nav className="flex-1 overflow-y-auto px-3" aria-label="Menu utama">
         {(["Harian", "Kelola"] as const).map((group) => (
-          <div key={group} className={group === "Kelola" ? "mt-3 border-t border-white/15 pt-3" : ""}>
+          <div key={group} className={group === "Kelola" ? "mt-3 border-t border-outline pt-3" : ""}>
             {items.filter((i) => i.group === group).map((i) => (
               <NavLink
                 key={i.path}
                 to={i.path}
                 className={({ isActive }) =>
-                  `mb-1 flex min-h-[44px] items-center gap-3 rounded px-3 ${isActive ? "bg-white font-bold text-bps" : "text-white/90 hover:bg-white/10"}`
+                  `mb-1 flex min-h-[44px] items-center gap-3 rounded px-3 ${isActive ? "bg-primary-container font-semibold text-primary" : "hover:bg-surface-2"}`
                 }
               >
                 <Icon name={i.icon} size={20} />
@@ -128,12 +128,12 @@ export default function DashboardLayout() {
           </div>
         ))}
       </nav>
-      <div className="flex items-center gap-3 border-t border-white/15 px-5 py-3">
+      <div className="flex items-center gap-3 border-t border-outline px-5 py-3">
         <div className="min-w-0 flex-1 text-sm">
           <div className="truncate font-semibold">{profile?.nama}</div>
-          <div className="text-xs text-white/75">{role === "MANAGER" ? "Manajer" : "Supervisor"}</div>
+          <div className="text-xs text-muted">{role === "MANAGER" ? "Manajer" : "Supervisor"}</div>
         </div>
-        <button type="button" onClick={() => window.confirm("Keluar dari akun ini?") && logout()} className="grid h-10 w-10 place-items-center rounded hover:bg-white/10" aria-label="Keluar" title="Keluar">
+        <button type="button" onClick={() => window.confirm("Keluar dari akun ini?") && logout()} className="grid h-10 w-10 place-items-center rounded text-muted hover:bg-surface-2" aria-label="Keluar" title="Keluar">
           <Icon name="logout" size={20} />
         </button>
       </div>
@@ -151,7 +151,7 @@ export default function DashboardLayout() {
       )}
 
       <div className="print-unclip flex min-w-0 flex-1 flex-col">
-        <header className="no-print flex shrink-0 items-center gap-2 bg-bps px-2 py-2 text-white md:hidden">
+        <header className="no-print flex shrink-0 items-center gap-2 border-b border-outline bg-surface px-2 py-2 md:hidden">
           <button type="button" className="relative grid h-11 w-11 place-items-center rounded" onClick={() => setOpen(true)} aria-label="Buka menu">
             <Icon name="menu" size={24} />
             {incidentCount + pendingCount > 0 && <span className="absolute right-1.5 top-1.5 h-2.5 w-2.5 rounded-full bg-sos" />}

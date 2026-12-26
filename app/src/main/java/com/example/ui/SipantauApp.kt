@@ -9,7 +9,17 @@ import android.provider.Settings
 import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.ui.graphics.Color
+import androidx.navigation.NavBackStackEntry
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
@@ -347,7 +357,15 @@ internal fun Shell(
             Modifier.fillMaxSize().padding(inner).consumeWindowInsets(inner).imePadding(),
             contentAlignment = Alignment.TopCenter
         ) {
-            NavHost(nav, startDestination = Routes.HOME, modifier = Modifier.widthIn(max = 640.dp).fillMaxSize()) {
+            // Pindah tab memudar; membuka layar turunan bergeser dari kanan dan kembali ke kanan.
+            fun isTab(entry: NavBackStackEntry) = tabs.any { it.route == entry.destination.route }
+            NavHost(
+                nav, startDestination = Routes.HOME, modifier = Modifier.widthIn(max = 640.dp).fillMaxSize(),
+                enterTransition = { if (isTab(targetState)) fadeIn(tween(150)) else slideInHorizontally(tween(280)) { it } },
+                exitTransition = { fadeOut(tween(150)) },
+                popEnterTransition = { fadeIn(tween(150)) },
+                popExitTransition = { if (isTab(initialState)) fadeOut(tween(150)) else slideOutHorizontally(tween(280)) { it } }
+            ) {
                 if (staff != null) staffRoutes(user, viewModel, staff, nav, openInbox, ::openTab)
                 else officerRoutes(user, viewModel, nav, openInbox, ::openTab)
                 composable(Routes.PROFILE) {
@@ -383,7 +401,9 @@ internal fun Shell(
 
 @Composable
 private fun BottomTabs(tabs: List<Tab>, current: String, onOpen: (String) -> Unit) {
-    NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+    Column {
+    HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
+    NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
         tabs.forEach { tab ->
             NavigationBarItem(
                 selected = current == tab.route,
@@ -394,9 +414,15 @@ private fun BottomTabs(tabs: List<Tab>, current: String, onOpen: (String) -> Uni
                     }
                 },
                 label = { Text(tab.label, maxLines = 1) },
+                colors = NavigationBarItemDefaults.colors(
+                    selectedIconColor = MaterialTheme.colorScheme.primary,
+                    selectedTextColor = MaterialTheme.colorScheme.primary,
+                    indicatorColor = Color.Transparent
+                ),
                 modifier = Modifier.testTag("tab_${tab.route}")
             )
         }
+    }
     }
 }
 
