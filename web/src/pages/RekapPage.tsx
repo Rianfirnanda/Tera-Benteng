@@ -66,7 +66,7 @@ export default function RekapPage() {
         <div className="no-print"><Tabs value={division} onChange={setDivision} options={DIVISION_TABS} /></div>
       </div>
       {all.some((c) => c.error) && <Notice tone="warning">Sebagian data gagal dimuat. Muat ulang halaman.</Notice>}
-      <div className="card overflow-x-auto !p-0">
+      <div className="panel overflow-x-auto">
         <table className="table-flat min-w-[680px]">
           <thead>
             <tr><th>Nama</th><th className="text-right">Hadir</th><th className="text-right">Laporan</th><th className="text-right">Diterima</th><th className="text-right">Diminta ulang</th><th className="text-right">Nilai</th></tr>

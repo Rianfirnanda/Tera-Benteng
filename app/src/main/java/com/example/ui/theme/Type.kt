@@ -8,29 +8,34 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.example.R
 
-// Inter (lisensi OFL), berkas statis per bobot supaya aman di semua versi Android.
-private val Inter = FontFamily(
-    Font(R.font.inter_regular, FontWeight.Normal),
-    Font(R.font.inter_medium, FontWeight.Medium),
-    Font(R.font.inter_semibold, FontWeight.SemiBold),
-    Font(R.font.inter_bold, FontWeight.Bold)
+// Lexend untuk judul dan angka besar, Source Sans 3 untuk teks. Keduanya berlisensi OFL.
+private val Heading = FontFamily(
+    Font(R.font.lexend_medium, FontWeight.Medium),
+    Font(R.font.lexend_semibold, FontWeight.SemiBold)
+)
+private val Body = FontFamily(
+    Font(R.font.source_sans_regular, FontWeight.Normal),
+    Font(R.font.source_sans_semibold, FontWeight.SemiBold),
+    Font(R.font.source_sans_bold, FontWeight.Bold)
 )
 
-private fun style(weight: FontWeight, size: Int, line: Int, spacing: Double) = TextStyle(
-    fontFamily = Inter, fontWeight = weight, fontSize = size.sp, lineHeight = line.sp, letterSpacing = spacing.sp
-)
+private fun heading(weight: FontWeight, size: Int, line: Int) =
+    TextStyle(fontFamily = Heading, fontWeight = weight, fontSize = size.sp, lineHeight = line.sp, letterSpacing = (-0.2).sp)
+
+private fun body(weight: FontWeight, size: Int, line: Int) =
+    TextStyle(fontFamily = Body, fontWeight = weight, fontSize = size.sp, lineHeight = line.sp)
 
 val AppTypography = Typography(
-    displaySmall = style(FontWeight.Bold, 32, 38, -0.6),
-    headlineMedium = style(FontWeight.Bold, 28, 34, -0.5),
-    headlineSmall = style(FontWeight.SemiBold, 20, 26, -0.3),
-    titleLarge = style(FontWeight.SemiBold, 20, 26, -0.3),
-    titleMedium = style(FontWeight.SemiBold, 17, 22, -0.2),
-    titleSmall = style(FontWeight.SemiBold, 15, 20, -0.1),
-    bodyLarge = style(FontWeight.Normal, 17, 24, -0.2),
-    bodyMedium = style(FontWeight.Normal, 15, 21, -0.1),
-    bodySmall = style(FontWeight.Normal, 13, 18, 0.0),
-    labelLarge = style(FontWeight.SemiBold, 17, 22, -0.2),
-    labelMedium = style(FontWeight.Medium, 15, 20, -0.1),
-    labelSmall = style(FontWeight.Medium, 12, 16, 0.0)
+    displaySmall = heading(FontWeight.SemiBold, 38, 44),
+    headlineMedium = heading(FontWeight.SemiBold, 26, 32),
+    headlineSmall = heading(FontWeight.Medium, 20, 26),
+    titleLarge = heading(FontWeight.Medium, 19, 26),
+    titleMedium = body(FontWeight.SemiBold, 18, 24),
+    titleSmall = body(FontWeight.SemiBold, 16, 22),
+    bodyLarge = body(FontWeight.Normal, 18, 25),
+    bodyMedium = body(FontWeight.Normal, 16, 22),
+    bodySmall = body(FontWeight.Normal, 14, 19),
+    labelLarge = body(FontWeight.SemiBold, 18, 24),
+    labelMedium = body(FontWeight.SemiBold, 16, 21),
+    labelSmall = body(FontWeight.SemiBold, 14, 18)
 )

@@ -254,7 +254,7 @@ export function MapControlBridge({
 export function DraggablePinMarker({
   lat,
   lng,
-  color = "#0066DB",
+  color = "#005A9C",
   onMove,
 }: {
   lat: number;

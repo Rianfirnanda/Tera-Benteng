@@ -2,6 +2,7 @@ package com.example.ui.screens
 
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,8 +19,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -39,6 +38,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material3.HorizontalDivider
+import com.example.ui.theme.SipantauThemeTokens
+import com.example.ui.theme.StatusBarOnBrand
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -92,44 +96,53 @@ fun LoginScreen(
 
     LaunchedEffect(Unit) { AuthHelper.attemptAutoSignIn(context, onGoogleIdToken) }
 
-    CenteredPage {
-        BpsLogo(heightDp = 64)
-        Text("Tera Benteng", style = MaterialTheme.typography.displaySmall)
-        Text(
-            "BPS Kabupaten Bengkulu Tengah",
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(Modifier.height(20.dp))
-        if (!errorMessage.isNullOrBlank()) MessageBox(errorMessage)
-        val busy = isLoading || opening
-        Button(
-            onClick = {
-                onClearError()
-                opening = true
-                scope.launch {
-                    AuthHelper.launchGoogleSignIn(
-                        context = context,
-                        onIdToken = onGoogleIdToken,
-                        onCancelled = {},
-                        onError = onAuthError
-                    )
-                    opening = false
-                }
-            },
-            enabled = !busy,
-            shape = RoundedCornerShape(14.dp),
-            modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("google_sign_in_button")
+    StatusBarOnBrand(true)
+    Column(Modifier.fillMaxSize()) {
+        Column(
+            Modifier.weight(1f).fillMaxWidth().background(SipantauThemeTokens.status.brand).statusBarsPadding().padding(24.dp),
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
-            if (!busy) {
-                Box(Modifier.size(24.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
-                    Image(painterResource(R.drawable.ic_google_g), contentDescription = null, modifier = Modifier.size(15.dp))
-                }
-                Spacer(Modifier.width(10.dp))
+            Box(Modifier.size(72.dp).clip(MaterialTheme.shapes.medium).background(Color.White), contentAlignment = Alignment.Center) { BpsLogo(heightDp = 44) }
+            Column {
+                Text("Tera Benteng", style = MaterialTheme.typography.displaySmall, color = Color.White)
+                Text("BPS Kabupaten Bengkulu Tengah", style = MaterialTheme.typography.bodyLarge, color = Color.White)
             }
-            Text(if (busy) "Memeriksa akun..." else "Masuk dengan Google", style = MaterialTheme.typography.labelLarge)
         }
-        LastCrashDiagnosticCard()
+        Column(
+            Modifier.fillMaxWidth().navigationBarsPadding().padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            if (!errorMessage.isNullOrBlank()) MessageBox(errorMessage)
+            val busy = isLoading || opening
+            Button(
+                onClick = {
+                    onClearError()
+                    opening = true
+                    scope.launch {
+                        AuthHelper.launchGoogleSignIn(
+                            context = context,
+                            onIdToken = onGoogleIdToken,
+                            onCancelled = {},
+                            onError = onAuthError
+                        )
+                        opening = false
+                    }
+                },
+                enabled = !busy,
+                shape = MaterialTheme.shapes.medium,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("google_sign_in_button")
+            ) {
+                if (!busy) {
+                    Box(Modifier.size(24.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
+                        Image(painterResource(R.drawable.ic_google_g), contentDescription = null, modifier = Modifier.size(15.dp))
+                    }
+                    Spacer(Modifier.width(10.dp))
+                }
+                Text(if (busy) "Memeriksa akun..." else "Masuk dengan Google", style = MaterialTheme.typography.labelLarge)
+            }
+            LastCrashDiagnosticCard()
+       
+        }
     }
 }
 
@@ -192,30 +205,17 @@ fun ProfileScreen(
     Page {
         item { ScreenTitle("Profil") }
         item {
-            FlatCard {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Box(
-                        Modifier.size(60.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            user.name.split(" ").filter { it.isNotBlank() }.take(2).joinToString("") { it.take(1).uppercase() },
-                            style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text(user.name, style = MaterialTheme.typography.titleLarge)
-                        Text(user.roleLabel, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text("NIP ${user.nip}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
+            Column(Modifier.padding(bottom = 8.dp)) {
+                Text(user.name, style = MaterialTheme.typography.titleLarge)
+                Text("${user.roleLabel}, NIP ${user.nip}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         if (links.isNotEmpty()) {
             item {
-                FlatCard(contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp)) {
-                    links.forEachIndexed { i, link ->
-                        GroupRow(onClick = link.onClick, showDivider = i < links.lastIndex) {
+                Column {
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    links.forEach { link ->
+                        GroupRow(onClick = link.onClick, showDivider = true) {
                             Text(link.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                         }
                     }
@@ -223,7 +223,7 @@ fun ProfileScreen(
             }
         }
         item {
-            FlatCard {
+            Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Tampilan gelap", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                     Switch(
@@ -231,7 +231,7 @@ fun ProfileScreen(
                         onCheckedChange = { onToggleTheme(if (it) ThemeMode.DARK else ThemeMode.LIGHT) },
                         thumbContent = {},
                         colors = SwitchDefaults.colors(
-                            checkedThumbColor = Color.White, checkedTrackColor = Color(0xFF34C759),
+                            checkedThumbColor = Color.White, checkedTrackColor = SipantauThemeTokens.status.brand,
                             uncheckedThumbColor = Color.White, uncheckedBorderColor = Color.Transparent
                         )
                     )
@@ -239,7 +239,7 @@ fun ProfileScreen(
             }
         }
         item { LastCrashDiagnosticCard() }
-        item { SecondaryFlatButton("Keluar", onClick = { confirm = true }, contentColor = MaterialTheme.colorScheme.error, modifier = Modifier.testTag("logout")) }
+        item { SecondaryFlatButton("Keluar", onClick = { confirm = true }, contentColor = SipantauThemeTokens.status.dangerText, modifier = Modifier.testTag("logout")) }
         item {
             Text(
                 "Versi ${BuildConfig.VERSION_NAME}",

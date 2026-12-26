@@ -3,31 +3,26 @@ import { useStorageUrl } from "../lib/hooks/useStorageUrl";
 import type { Division, VerificationStatus } from "../lib/types";
 import Icon, { type IconName } from "./Icon";
 
-export type Tone = "success" | "warning" | "danger" | "primary" | "secondary" | "neutral";
+export type Tone = "success" | "warning" | "danger" | "primary" | "neutral";
 
-const CHIP_BASE =
-  "inline-flex max-w-full shrink-0 items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1 text-[11px] font-semibold leading-[14px]";
-
-const CHIP_CLASSES: Record<Tone, string> = {
-  success: `${CHIP_BASE} bg-success-container text-success-text`,
-  warning: `${CHIP_BASE} bg-warning-container text-warning-text`,
-  danger: `${CHIP_BASE} bg-danger-container text-danger-text`,
-  primary: `${CHIP_BASE} bg-primary-container text-primary`,
-  secondary: `${CHIP_BASE} bg-secondary-container text-secondary-onContainer`,
-  neutral: `${CHIP_BASE} bg-surface-2 text-muted`,
+const STATUS: Record<Tone, string> = {
+  success: "status status-success",
+  warning: "status status-warning",
+  danger: "status status-danger",
+  primary: "status status-primary",
+  neutral: "status status-neutral",
 };
 
-/** Padanan StatusChip Android: selalu ikon + teks, tidak hanya warna. */
+/** Selalu ikon + teks, tidak hanya warna. */
 export function StatusChip({ label, icon, tone }: { label: string; icon: IconName; tone: Tone }) {
   return (
-    <span className={CHIP_CLASSES[tone]}>
-      <Icon name={icon} size={13} className="shrink-0" />
+    <span className={STATUS[tone]}>
+      <Icon name={icon} size={16} className="shrink-0" />
       <span className="truncate">{label}</span>
     </span>
   );
 }
 
-/** Padanan VerificationStatusChip Android. */
 export function VerificationChip({ status }: { status: VerificationStatus }) {
   if (status === "APPROVED") return <StatusChip label="Diterima" icon="check" tone="success" />;
   if (status === "REJECTED") return <StatusChip label="Diminta ulang" icon="error" tone="danger" />;
@@ -74,16 +69,14 @@ export function Tabs<T extends string>({
   options: readonly { value: T; label: string }[];
 }) {
   return (
-    <div className="flex w-fit max-w-full gap-1 overflow-x-auto rounded bg-surface-high p-1">
+    <div className="tabs">
       {options.map((o) => (
         <button
           key={o.value}
           type="button"
           aria-pressed={o.value === value}
           onClick={() => onChange(o.value)}
-          className={`min-h-[36px] whitespace-nowrap rounded-[6px] px-3 text-sm font-semibold ${
-            o.value === value ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink"
-          }`}
+          className="tab"
         >
           {o.label}
         </button>
@@ -118,7 +111,7 @@ export function Modal({
     <div className="fixed inset-0 z-40 !m-0 grid place-items-center overflow-y-auto bg-ink/50 p-3" role="dialog" aria-label={title}>
       <div className={`my-3 w-full ${wide ? "max-w-2xl" : "max-w-md"} rounded-lg bg-surface`}>
         <div className="flex items-center justify-between gap-3 border-b border-outline px-5 py-3">
-          <h2 className="text-lg">{title}</h2>
+          <h2>{title}</h2>
           <button type="button" onClick={onClose} aria-label="Tutup" className="grid h-10 w-10 place-items-center rounded hover:bg-surface-2">
             <Icon name="close" size={20} />
           </button>

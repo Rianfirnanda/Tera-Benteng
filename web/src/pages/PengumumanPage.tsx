@@ -61,7 +61,7 @@ export default function PengumumanPage() {
   return (
     <div className="space-y-4">
       <PageHeader title="Pengumuman" />
-      <div className="grid items-start gap-5 lg:grid-cols-2">
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,520px)_1fr] lg:gap-10">
         <form onSubmit={send} className="card card-pad-lg space-y-4">
           <div>
             <span className="label">Kirim ke</span>
@@ -83,18 +83,18 @@ export default function PengumumanPage() {
           <button className="btn-primary" disabled={sending || title.trim().length < 2 || body.trim().length < 2}>{sending ? "Mengirim..." : "Kirim"}</button>
         </form>
 
-        <section className="card !p-0">
-          <h2 className="px-4 pt-4">Sudah dikirim</h2>
+        <section className="panel">
+          <h2 className="panel-title">Sudah dikirim</h2>
           {error && <Notice tone="warning">Data gagal dimuat. Muat ulang halaman.</Notice>}
           <ul className="mt-2 divide-y divide-outline-variant">
             {data.map((b) => (
-              <li key={b.id} className="space-y-1 px-4 py-3">
+              <li key={b.id} className="row space-y-1">
                 <div className="flex items-start justify-between gap-2">
                   <span className="break-words font-semibold">{b.title}</span>
                   {b.priority === "URGENT" && <StatusChip label="Penting" icon="error" tone="danger" />}
                 </div>
                 <p className="break-words text-sm">{b.body}</p>
-                <div className="flex justify-between gap-3 text-xs text-muted">
+                <div className="flex justify-between gap-3 text-sm text-muted">
                   <span>{b.targetDivision === "ALL" ? "Semua" : divisionLabel(b.targetDivision)}, {b.senderName}, {formatDateTime(b.createdAt)}</span>
                   {role === "MANAGER" && <button type="button" onClick={() => remove(b.id)} className="font-semibold text-danger-text hover:underline">Hapus</button>}
                 </div>

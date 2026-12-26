@@ -7,7 +7,8 @@ import androidx.compose.material3.Shapes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
-import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
@@ -19,10 +20,10 @@ enum class ThemeMode {
 
 val AppShapes = Shapes(
     extraSmall = RoundedCornerShape(4.dp),
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(20.dp),
-    extraLarge = RoundedCornerShape(24.dp)
+    small = RoundedCornerShape(8.dp),
+    medium = RoundedCornerShape(8.dp),
+    large = RoundedCornerShape(12.dp),
+    extraLarge = RoundedCornerShape(12.dp)
 )
 
 @Composable
@@ -35,13 +36,14 @@ fun SipantauTheme(
     val statusColors = if (isDark) DarkStatusColors else LightStatusColors
 
     val view = LocalView.current
-    if (!view.isInEditMode) {
-        SideEffect {
-            val window = (view.context as? Activity)?.window ?: return@SideEffect
-            val insetsController = WindowCompat.getInsetsController(window, view)
-            insetsController.isAppearanceLightStatusBars = !isDark
-            insetsController.isAppearanceLightNavigationBars = !isDark
+    DisposableEffect(isDark) {
+        (view.context as? Activity)?.window?.let {
+            WindowCompat.getInsetsController(it, view).apply {
+                isAppearanceLightStatusBars = !isDark
+                isAppearanceLightNavigationBars = !isDark
+            }
         }
+        onDispose {}
     }
 
     CompositionLocalProvider(LocalStatusColors provides statusColors) {
@@ -51,6 +53,19 @@ fun SipantauTheme(
             shapes = AppShapes,
             content = content
         )
+    }
+}
+
+/** Ikon jam dan baterai menjadi putih selama bidang biru berada di belakangnya. */
+@Composable
+fun StatusBarOnBrand(active: Boolean) {
+    val view = LocalView.current
+    val lightPage = MaterialTheme.colorScheme.background.luminance() > 0.5f
+    DisposableEffect(active, lightPage) {
+        (view.context as? Activity)?.window?.let {
+            WindowCompat.getInsetsController(it, view).isAppearanceLightStatusBars = lightPage && !active
+        }
+        onDispose {}
     }
 }
 

@@ -2,6 +2,9 @@ import type { ReactNode } from "react";
 
 const PATHS: Record<string, ReactNode> = {
   check: <path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm-1.2 14.2-4-4 1.4-1.4 2.6 2.6 5.6-5.6 1.4 1.4-7 7Z" />,
+  tick: <path d="m9.5 18.5-6-6L5.6 10.400l3.900 3.900L18.400 5.400l2.100 2.100-11 11Z" />,
+  redo: <path d="M12 4a8 8 0 1 0 7.700 10h-2.700A5.500 5.500 0 1 1 12 6.500c1.500 0 2.900.6 3.900 1.600L13 11h8V3l-3.300 3.300A8 8 0 0 0 12 4Z" />,
+  chevron: <path d="M7 9.500 12 14.500l5-5H7Z" />,
   schedule: <path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm4.2 13.2L11 12.4V7h1.5v4.6l4.4 2.6-.7 1Z" />,
   error: <path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm1 15h-2v-2h2v2Zm0-4h-2V7h2v6Z" />,
   info: <path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm1 15h-2v-6h2v6Zm0-8h-2V7h2v2Z" />,

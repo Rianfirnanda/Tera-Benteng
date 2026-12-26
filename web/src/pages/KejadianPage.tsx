@@ -53,33 +53,35 @@ export default function KejadianPage() {
       {error && <Notice tone="warning">Data gagal dimuat. Muat ulang halaman.</Notice>}
       {failed && <Notice tone="danger">{failed}</Notice>}
       {loading ? <Empty>Memuat...</Empty> : list.length === 0 ? (
-        <div className="card"><Empty>{view === "OPEN" ? "Tidak ada kejadian yang perlu ditangani." : "Belum ada kejadian."}</Empty></div>
+        <Empty>{view === "OPEN" ? "Tidak ada kejadian yang perlu ditangani." : "Belum ada kejadian."}</Empty>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <ul className="panel divide-y divide-outline border-t border-outline">
           {list.map((t) => {
             const at = t.gpsLabel ? parseCoordPair(t.gpsLabel.split("(")[0]!) : null;
             return (
-              <article key={t.id} className={`card flex flex-col gap-3 ${!t.resolved && t.priority === "SOS" ? "!border-danger" : ""}`}>
-                <div className="flex items-start justify-between gap-2">
-                  <h2 className="text-lg">{t.title}</h2>
-                  <PriorityChip t={t} />
+              <li key={t.id} className="row grid items-start gap-x-6 gap-y-3 !py-5 md:grid-cols-[minmax(0,1fr)_200px_180px]">
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                    <h2>{t.title}</h2>
+                    <PriorityChip t={t} />
+                  </div>
+                  <p className="break-words">{t.description}</p>
+                  <p className="text-sm text-muted">
+                    {t.location}
+                    {at && <> (<a className="font-semibold text-primary underline-offset-2 hover:underline" href={googleMapsUrl(at.lat, at.lng)} target="_blank" rel="noreferrer">lihat peta</a>)</>}
+                    , {t.pelaporNama}, {formatDateTime(t.createdAt)}
+                  </p>
                 </div>
-                <p className="text-sm text-muted">
-                  {t.location}
-                  {at && <> (<a className="font-semibold text-primary hover:underline" href={googleMapsUrl(at.lat, at.lng)} target="_blank" rel="noreferrer">lihat peta</a>)</>}
-                  <br />{t.pelaporNama}, {formatDateTime(t.createdAt)}
-                </p>
-                <p className="break-words">{t.description}</p>
-                {t.photoRef && <Photo path={t.photoRef} alt={t.title} className="h-48" />}
+                <div className={t.photoRef ? "" : "hidden md:block"}>{t.photoRef && <Photo path={t.photoRef} alt={t.title} className="h-48 md:h-32" />}</div>
                 {!t.resolved && (
-                  <button type="button" disabled={busy === t.id} onClick={() => resolve(t)} className="btn-primary mt-auto">
+                  <button type="button" disabled={busy === t.id} onClick={() => resolve(t)} className="btn-primary">
                     {busy === t.id ? "Menyimpan..." : "Tandai selesai"}
                   </button>
                 )}
-              </article>
+              </li>
             );
           })}
-        </div>
+        </ul>
       )}
     </div>
   );

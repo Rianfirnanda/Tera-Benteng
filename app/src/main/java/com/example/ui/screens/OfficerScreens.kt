@@ -51,17 +51,23 @@ import com.example.ui.components.groupedItems
 import com.example.ui.components.Choices
 import com.example.ui.components.EmptyText
 import com.example.ui.components.FlatCard
-import com.example.ui.components.FlatProgressBar
 import com.example.ui.components.FormField
 import com.example.ui.components.LocalPhotoPreview
 import com.example.ui.components.MessageBox
-import com.example.ui.components.NotificationBell
 import com.example.ui.components.PrimaryFlatButton
 import com.example.ui.components.ScreenTitle
 import com.example.ui.components.SecondaryFlatButton
 import com.example.ui.components.SectionHeader
 import com.example.ui.components.SubmitButton
-import com.example.ui.components.TaskStatusChip
+import com.example.ui.components.StatusChip
+import com.example.ui.components.StatusTone
+import com.example.ui.components.TaskMark
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.Color
 import com.example.ui.components.VerificationStatusChip
 import com.example.ui.components.rememberCamera
 import com.example.ui.theme.SipantauThemeTokens
@@ -69,17 +75,6 @@ import java.io.File
 
 private val List<CheckpointTask>.remaining: List<CheckpointTask>
     get() = filter { it.status != TaskStatus.DONE }.sortedBy { it.status != TaskStatus.REJECTED }
-
-@Composable
-fun Greeting(name: String, unread: Int, onOpenNotifications: () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f).padding(start = 4.dp, top = 12.dp, bottom = 4.dp)) {
-            Text("${WorkTime.greeting()}, ${name.trim().substringBefore(' ')}", style = MaterialTheme.typography.headlineMedium)
-            Text(WorkTime.longDate(), color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        NotificationBell(unread, onOpenNotifications)
-    }
-}
 
 @Composable
 fun OfficerHomeScreen(
@@ -99,42 +94,47 @@ fun OfficerHomeScreen(
     val remaining = tasks.remaining
     val done = tasks.size - remaining.size
 
-    Page {
-        item { Greeting(user.name, unread, onOpenNotifications) }
+    Page(top = 0.dp) {
         item {
-            FlatCard {
+            HomeHeader(user.name, unread, onOpenNotifications) {
                 if (attendance.checkInTime == null) {
-                    Text("Anda belum absen", style = MaterialTheme.typography.titleLarge)
-                    Spacer(Modifier.height(12.dp))
-                    PrimaryFlatButton("Absen masuk", onClick = onOpenCheckIn, modifier = Modifier.testTag("check_in"))
+                    Text("Belum absen", style = MaterialTheme.typography.displaySmall)
+                    PrimaryFlatButton(
+                        "Absen masuk", onClick = onOpenCheckIn, modifier = Modifier.testTag("check_in"),
+                        containerColor = Color.White, contentColor = SipantauThemeTokens.status.brand
+                    )
                 } else {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        TimeCell("Masuk", attendance.checkInTime, Modifier.weight(1f))
-                        TimeCell("Pulang", attendance.checkOutTime ?: "–", Modifier.weight(1f))
+                    Row {
+                        HeaderFigure("Masuk", attendance.checkInTime.removeSuffix(" WIB"), Modifier.weight(1f))
+                        HeaderFigure("Pulang", attendance.checkOutTime?.removeSuffix(" WIB") ?: "–", Modifier.weight(1f))
                     }
                     if (attendance.isCheckedIn) {
-                        Spacer(Modifier.height(12.dp))
-                        SecondaryFlatButton("Absen pulang", onClick = { confirmOut = true }, modifier = Modifier.testTag("check_out"))
+                        SecondaryFlatButton("Absen pulang", onClick = { confirmOut = true }, contentColor = Color.White, modifier = Modifier.testTag("check_out"))
                     }
                 }
             }
         }
         item {
-            FlatCard {
+            Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
                     when {
                         tasks.isEmpty() -> "Belum ada tugas"
                         remaining.isEmpty() -> "Semua tugas selesai"
-                        else -> "${remaining.size} tugas belum selesai"
+                        else -> "$done dari ${tasks.size} tugas selesai"
                     },
                     style = MaterialTheme.typography.titleLarge
                 )
                 if (tasks.isNotEmpty()) {
-                    Spacer(Modifier.height(10.dp))
-                    FlatProgressBar(done.toFloat() / tasks.size)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        tasks.sortedBy { it.routeOrder }.forEach { TaskMark(it.status, 28.dp) }
+                    }
+                    // Satu tombol utama per layar: sebelum absen, tombol utamanya "Absen masuk".
+                    if (attendance.checkInTime == null) {
+                        SecondaryFlatButton("Scan QR", onClick = onScan, leadingIcon = Icons.Rounded.QrCodeScanner, modifier = Modifier.testTag("home_scan"))
+                    } else {
+                        PrimaryFlatButton("Scan QR", onClick = onScan, leadingIcon = Icons.Rounded.QrCodeScanner, modifier = Modifier.testTag("home_scan"))
+                    }
                 }
-                Spacer(Modifier.height(14.dp))
-                PrimaryFlatButton("Scan QR", onClick = onScan, leadingIcon = Icons.Rounded.QrCodeScanner, modifier = Modifier.testTag("home_scan"))
             }
         }
         if (remaining.isNotEmpty()) {
@@ -143,8 +143,8 @@ fun OfficerHomeScreen(
         }
         item {
             SecondaryFlatButton(
-                "Laporkan kejadian", onClick = onReportIncident,
-                contentColor = SipantauThemeTokens.status.dangerText, modifier = Modifier.testTag("report_incident")
+                "Laporkan kejadian", onClick = onReportIncident, leadingIcon = Icons.Rounded.Warning,
+                contentColor = SipantauThemeTokens.status.dangerText, modifier = Modifier.padding(top = 8.dp).testTag("report_incident")
             )
         }
     }
@@ -161,15 +161,8 @@ fun OfficerHomeScreen(
 }
 
 @Composable
-private fun TimeCell(label: String, value: String, modifier: Modifier) {
-    Column(modifier) {
-        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(value.removeSuffix(" WIB"), style = MaterialTheme.typography.displaySmall)
-    }
-}
-
-@Composable
 private fun RowScope.TaskRow(task: CheckpointTask) {
+    TaskMark(task.status)
     Column(Modifier.weight(1f)) {
         Text(task.title, style = MaterialTheme.typography.titleMedium)
         Text(
@@ -177,8 +170,12 @@ private fun RowScope.TaskRow(task: CheckpointTask) {
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
-    // "Belum" tidak perlu diberi tanda; yang menonjol hanya yang butuh perhatian.
-    if (task.status != TaskStatus.PENDING) TaskStatusChip(task.status)
+    if (task.status == TaskStatus.REJECTED || task.status == TaskStatus.IN_PROGRESS) {
+        Text(
+            task.status.label, style = MaterialTheme.typography.labelMedium,
+            color = if (task.status == TaskStatus.REJECTED) SipantauThemeTokens.status.dangerText else MaterialTheme.colorScheme.primary
+        )
+    }
 }
 
 @Composable
@@ -218,8 +215,7 @@ fun TaskDetailScreen(
         }
 
         if (done) {
-            item { TaskStatusChip(task.status) }
-            item { Text("Dikirim ${task.completedAt.orEmpty()}", style = MaterialTheme.typography.bodyLarge) }
+            item { StatusChip("Selesai, dikirim ${task.completedAt.orEmpty()}", Icons.Rounded.CheckCircle, StatusTone.SUCCESS) }
             if (!task.note.isNullOrBlank()) item { Text(task.note) }
             listOfNotNull(task.beforePhotoPath, task.afterPhotoPath).forEach { path ->
                 item { LocalPhotoPreview(photoPath = path, height = 260.dp) }
@@ -229,14 +225,13 @@ fun TaskDetailScreen(
 
         if (!unlocked) {
             item {
-                FlatCard {
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Text("Pindai stiker QR di lokasi untuk mulai.", style = MaterialTheme.typography.bodyLarge)
-                    Spacer(Modifier.height(14.dp))
                     PrimaryFlatButton("Scan QR", onClick = onScan, leadingIcon = Icons.Rounded.QrCodeScanner, modifier = Modifier.testTag("task_scan"))
                 }
             }
             item { SectionHeader("Yang dikerjakan") }
-            items(task.checklist, key = { it.id }) { Text("•  ${it.label}", style = MaterialTheme.typography.bodyLarge) }
+            groupedItems(task.checklist, key = { it.id }) { Text(it.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge) }
             return@Page
         }
 
@@ -302,16 +297,24 @@ fun PhotoField(label: String, path: String?, filePrefix: String, selfie: Boolean
         error = null
         onPhoto(it)
     }
-    FlatCard {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text(label, style = MaterialTheme.typography.titleMedium)
-            if (path != null) LocalPhotoPreview(photoPath = path, height = 220.dp, contentScale = ContentScale.Fit)
-            error?.let { MessageBox(it) }
-            SecondaryFlatButton(
-                if (path == null) "Ambil foto" else "Foto ulang", onClick = open,
-                leadingIcon = Icons.Rounded.CameraAlt, modifier = Modifier.testTag("photo_$filePrefix")
-            )
+    val tag = Modifier.testTag("photo_$filePrefix")
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(label, style = MaterialTheme.typography.titleMedium)
+        if (path != null) {
+            LocalPhotoPreview(photoPath = path, height = 240.dp, contentScale = ContentScale.Fit)
+            SecondaryFlatButton("Foto ulang", onClick = open, leadingIcon = Icons.Rounded.CameraAlt, modifier = tag)
+        } else {
+            FlatCard(containerColor = SipantauThemeTokens.status.surface2, onClick = open, modifier = tag) {
+                Column(
+                    Modifier.fillMaxWidth().padding(vertical = 14.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(Icons.Rounded.CameraAlt, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(36.dp))
+                    Text("Ambil foto", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+                }
+            }
         }
+        error?.let { MessageBox(it) }
     }
 }
 

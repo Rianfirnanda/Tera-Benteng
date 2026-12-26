@@ -102,7 +102,7 @@ fun LocalPhotoPreview(
         modifier = modifier
             .fillMaxWidth()
             .height(height)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(8.dp))
             .background(SipantauThemeTokens.status.surface2),
         contentAlignment = Alignment.Center
     ) {

@@ -20,5 +20,10 @@ Bila skill bertentangan, aturan ini yang menang:
 - Bahasa Indonesia sehari-hari. Tanpa istilah teknis, kalimat penjelas, slogan, atau subjudul yang mengulang judul.
 - Tanpa gradien, kaca buram, bayangan berlapis, emoji, kartu di dalam kartu, atau angka hiasan.
 - Tampilkan hanya data nyata yang membantu pengguna memutuskan sesuatu.
+- Acuan bentuknya lembar kontrol di balik pintu toilet: baris titik, kolom jam, kotak tanda (`ControlSheet.tsx`, `TaskMark`).
+- Warna punya arti tetap: biru = tindakan, oranye = menunggu, hijau = selesai, merah = masalah. Status selalu ikon + teks.
+- Daftar memakai garis pemisah, bukan kartu. Kotak bergaris hanya untuk isi yang berdiri sendiri. Sudut 8, kotak tanda 4.
+- Huruf: Lexend untuk judul dan angka besar, Source Sans 3 untuk teks.
+- Klasik adalah rancangan rekan pemilik proyek: jangan ubah warna, menu samping, dan Beranda-nya.
 - Web punya dua tema, Modern dan Klasik (`web/src/index.css`). Setiap perubahan harus benar di keduanya.
 - Lihat hasil render di ukuran HP dan laptop sebelum menyatakan selesai.

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Navigate } from "react-router-dom";
+import { useTheme } from "../lib/theme";
 import { useAuth } from "../lib/AuthContext";
 import { isFirebaseConfigured } from "../lib/firebase";
 import { BpsLogo, Notice } from "../components/ui";
@@ -19,6 +20,7 @@ function GoogleG() {
 
 export default function LoginPage() {
   const { firebaseUser, role, signInWithGoogle, error, loading } = useAuth();
+  const [theme] = useTheme();
   const [launching, setLaunching] = useState(false);
 
   if (!loading && firebaseUser && role) return <Navigate to="/beranda" replace />;
@@ -34,6 +36,34 @@ export default function LoginPage() {
 
   const busy = loading || launching;
 
+  const actions = (
+    <div className="space-y-4">
+      {!isFirebaseConfigured && <Notice tone="warning">Konfigurasi Firebase belum diisi (.env.local).</Notice>}
+      {error && <Notice tone="danger">{error}</Notice>}
+      <button type="button" onClick={onGoogle} disabled={busy} className="btn-primary" data-testid="google_sign_in_button">
+        {!busy && <GoogleG />}
+        {busy ? "Memeriksa akun..." : "Masuk dengan Google"}
+      </button>
+    </div>
+  );
+
+  if (theme === "modern") {
+    return (
+      <div className="grid min-h-[100dvh] md:grid-cols-[minmax(0,5fr)_minmax(0,4fr)]">
+        <div className="flex flex-col justify-between gap-10 bg-primary p-6 text-white md:p-12">
+          <span className="grid h-16 w-16 place-items-center rounded bg-white"><BpsLogo size={40} /></span>
+          <div>
+            <h1 className="!text-[40px] !leading-[1.1] md:!text-[64px]">Tera Benteng</h1>
+            <p className="mt-3 text-lg md:text-xl">BPS Kabupaten Bengkulu Tengah</p>
+          </div>
+        </div>
+        <div className="flex items-start p-6 md:items-end md:p-12">
+          <div className="w-full max-w-[380px]">{actions}</div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="grid min-h-full place-items-center px-6 py-10">
       <div className="w-full max-w-[380px]">
@@ -42,14 +72,7 @@ export default function LoginPage() {
           <h1 className="mt-4">Tera Benteng</h1>
           <p className="text-muted">BPS Kabupaten Bengkulu Tengah</p>
         </div>
-        <div className="mt-8 space-y-4">
-          {!isFirebaseConfigured && <Notice tone="warning">Konfigurasi Firebase belum diisi (.env.local).</Notice>}
-          {error && <Notice tone="danger">{error}</Notice>}
-          <button type="button" onClick={onGoogle} disabled={busy} className="btn-primary" data-testid="google_sign_in_button">
-            {!busy && <GoogleG />}
-            {busy ? "Memeriksa akun..." : "Masuk dengan Google"}
-          </button>
-        </div>
+        <div className="mt-8">{actions}</div>
       </div>
     </div>
   );

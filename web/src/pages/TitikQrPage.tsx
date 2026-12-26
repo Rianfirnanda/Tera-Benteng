@@ -50,7 +50,7 @@ export default function TitikQrPage() {
       </div>
       {error && <Notice tone="warning">Data gagal dimuat. Muat ulang halaman.</Notice>}
       {failed && <Notice tone="danger">{failed}</Notice>}
-      <div className="card overflow-x-auto !p-0">
+      <div className="panel overflow-x-auto">
         <table className="table-flat sm:min-w-[680px]">
           <thead><tr><th>Ruangan</th><th className="hidden sm:table-cell">Unit</th><th className="hidden sm:table-cell">Dikerjakan</th><th className="hidden sm:table-cell">Kunci lokasi</th><th /></tr></thead>
           <tbody>
@@ -61,7 +61,7 @@ export default function TitikQrPage() {
                 <td className="hidden sm:table-cell">{FREQ_LABEL[c.frequency]}</td>
                 <td className="hidden sm:table-cell">{c.latitude != null ? `${c.radiusMeters ?? 25} m` : <span className="text-muted">Tidak</span>}</td>
                 <td>
-                  <div className="flex flex-wrap justify-end gap-2">
+                  <div className="flex justify-end gap-2 [&>button]:!px-3 sm:[&>button]:!px-4">
                     <button type="button" onClick={() => setPrint(c)} className="btn-secondary btn-sm">Cetak</button>
                     <button type="button" onClick={() => setForm({ editing: c })} className="btn-secondary btn-sm">Ubah</button>
                     <button type="button" onClick={() => remove(c)} className="btn-secondary btn-sm !text-danger-text">Hapus</button>

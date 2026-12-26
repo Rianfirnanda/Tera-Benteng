@@ -203,7 +203,7 @@ fun LiveQrScannerView(
                 .border(
                     width = 3.dp,
                     color = if (isScanningActive) Color.White else MaterialTheme.colorScheme.secondary,
-                    shape = RoundedCornerShape(28.dp)
+                    shape = RoundedCornerShape(8.dp)
                 )
         )
 

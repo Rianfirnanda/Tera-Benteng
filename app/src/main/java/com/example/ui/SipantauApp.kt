@@ -1,5 +1,18 @@
 package com.example.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
+import com.example.ui.theme.SipantauThemeTokens
+import com.example.ui.theme.StatusBarOnBrand
 import android.Manifest
 import android.app.Application
 import android.content.Intent
@@ -17,7 +30,6 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.ui.graphics.Color
 import androidx.navigation.NavBackStackEntry
 import androidx.compose.foundation.layout.WindowInsets
@@ -41,8 +53,6 @@ import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -347,14 +357,18 @@ internal fun Shell(
         else if (tabs.any { it.route == openRequest.route }) openTab(openRequest.route)
     }
 
+    val onHome = route == Routes.HOME
+    StatusBarOnBrand(onHome)
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = if (onHome) SipantauThemeTokens.status.brand else MaterialTheme.colorScheme.background,
+        // Tanpa ini Scaffold memilih teks putih karena latarnya biru, padahal isinya di atas putih.
+        contentColor = MaterialTheme.colorScheme.onBackground,
         snackbarHost = { SnackbarHost(snackbar) },
         bottomBar = { if (tabs.any { it.route == route }) BottomTabs(tabs, route, ::openTab) }
     ) { inner ->
         Box(
-            Modifier.fillMaxSize().padding(inner).consumeWindowInsets(inner).imePadding(),
+            Modifier.fillMaxSize().padding(inner).background(MaterialTheme.colorScheme.background).consumeWindowInsets(inner).imePadding(),
             contentAlignment = Alignment.TopCenter
         ) {
             // Pindah tab memudar; membuka layar turunan bergeser dari kanan dan kembali ke kanan.
@@ -401,28 +415,32 @@ internal fun Shell(
 
 @Composable
 private fun BottomTabs(tabs: List<Tab>, current: String, onOpen: (String) -> Unit) {
-    Column {
-    HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outline)
-    NavigationBar(containerColor = MaterialTheme.colorScheme.surface, tonalElevation = 0.dp) {
-        tabs.forEach { tab ->
-            NavigationBarItem(
-                selected = current == tab.route,
-                onClick = { onOpen(tab.route) },
-                icon = {
-                    BadgedBox(badge = { if (tab.badge > 0) Badge { Text("${tab.badge}") } }) {
-                        Icon(tab.icon, contentDescription = null)
+    val scheme = MaterialTheme.colorScheme
+    Column(Modifier.background(scheme.surface).navigationBarsPadding()) {
+        HorizontalDivider(color = scheme.outline)
+        Row(Modifier.fillMaxWidth().selectableGroup()) {
+            tabs.forEach { tab ->
+                val on = current == tab.route
+                val color = if (on) scheme.primary else scheme.onSurfaceVariant
+                Column(
+                    Modifier.weight(1f).selectable(on, role = Role.Tab) { onOpen(tab.route) }.testTag("tab_${tab.route}")
+                        .heightIn(min = 66.dp).padding(bottom = 6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Box(Modifier.fillMaxWidth().height(3.dp).background(if (on) scheme.primary else Color.Transparent))
+                    BadgedBox(badge = { if (tab.badge > 0) Badge(containerColor = SipantauThemeTokens.status.sosRed, contentColor = Color.White) { Text("${tab.badge}") } }) {
+                        // Scan adalah pekerjaan utama petugas, jadi ikonnya diberi bidang biru.
+                        if (tab.route == Routes.SCAN) {
+                            Box(Modifier.size(width = 52.dp, height = 32.dp).background(scheme.primary, MaterialTheme.shapes.small), contentAlignment = Alignment.Center) {
+                                Icon(tab.icon, contentDescription = null, tint = scheme.onPrimary)
+                            }
+                        } else Icon(tab.icon, contentDescription = null, tint = color, modifier = Modifier.padding(vertical = 4.dp))
                     }
-                },
-                label = { Text(tab.label, maxLines = 1) },
-                colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = MaterialTheme.colorScheme.primary,
-                    selectedTextColor = MaterialTheme.colorScheme.primary,
-                    indicatorColor = Color.Transparent
-                ),
-                modifier = Modifier.testTag("tab_${tab.route}")
-            )
+                    Text(tab.label, style = MaterialTheme.typography.labelSmall, color = color, maxLines = 1)
+                }
+            }
         }
-    }
     }
 }
 

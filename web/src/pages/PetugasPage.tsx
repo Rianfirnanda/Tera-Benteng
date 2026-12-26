@@ -127,7 +127,7 @@ export default function PetugasPage() {
       </div>
       {error && <Notice tone="warning">Data gagal dimuat. Muat ulang halaman.</Notice>}
       {notice && <Notice tone="success">{notice}</Notice>}
-      <div className="card overflow-x-auto !p-0">
+      <div className="panel overflow-x-auto">
         <table className="table-flat sm:min-w-[620px]">
           <thead><tr><th>Nama</th><th className="hidden sm:table-cell">Peran</th><th className="hidden sm:table-cell">Unit</th><th>Status</th><th /></tr></thead>
           <tbody>

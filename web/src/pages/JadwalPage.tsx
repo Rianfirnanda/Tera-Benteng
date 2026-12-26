@@ -110,7 +110,7 @@ export default function JadwalPage() {
       </div>
       {(officers.error || shifts.error) && <Notice tone="warning">Jadwal gagal dimuat. Muat ulang halaman.</Notice>}
       {message && <Notice tone={message.ok ? "success" : "danger"}>{message.text}</Notice>}
-      <div className="card overflow-x-auto !p-0">
+      <div className="panel overflow-x-auto">
         <table className="table-flat min-w-[920px]">
           <thead>
             <tr>

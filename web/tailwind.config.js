@@ -8,6 +8,7 @@ export default {
     extend: {
       fontFamily: {
         sans: ["var(--font)", "system-ui", "-apple-system", "Segoe UI", "Roboto", "sans-serif"],
+        head: ["var(--font-head)", "system-ui", "sans-serif"],
       },
       colors: {
         canvas: color("canvas"),

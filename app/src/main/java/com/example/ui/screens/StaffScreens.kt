@@ -53,6 +53,13 @@ import com.example.ui.components.ChoiceList
 import com.example.ui.components.Choices
 import com.example.ui.components.EmptyText
 import com.example.ui.components.FlatCard
+import com.example.ui.components.StatusChip
+import com.example.ui.components.StatusTone
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material.icons.rounded.Campaign
+import androidx.compose.material.icons.rounded.CheckCircle
 import com.example.ui.components.FormField
 import com.example.ui.components.LocalPhotoPreview
 import com.example.ui.components.MessageBox
@@ -83,54 +90,60 @@ fun StaffHomeScreen(
     val toCheck = reports?.count { it.verificationStatus == VerificationStatus.PENDING }
     val open = incidents?.filter { !it.isResolved }
     val sosRed = SipantauThemeTokens.status.sosRed
-    Page {
-        item { Greeting(user.name, unread, onOpenNotifications) }
-        items(open.orEmpty().filter { it.priority == IncidentPriority.SOS }, key = { it.id }) { t ->
+    val (sos, others) = open.orEmpty().partition { it.priority == IncidentPriority.SOS }
+    val newAccounts = if (user.isManager) waitingAccounts else 0
+    Page(top = 0.dp) {
+        item {
+            HomeHeader(user.name, unread, onOpenNotifications) {
+                Row {
+                    HeaderFigure(
+                        "Petugas hadir", people?.let { p -> "${p.count { it.checkIn != null }} / ${p.size}" } ?: "–",
+                        Modifier.weight(1f).clickable(onClick = onOpenPeople)
+                    )
+                    HeaderFigure(
+                        "Titik dikerjakan", progress?.let { "${it.first} / ${it.second}" } ?: "–",
+                        Modifier.weight(1f).clickable(onClick = onOpenReports)
+                    )
+                }
+            }
+        }
+        items(sos, key = { it.id }) { t ->
             FlatCard(containerColor = sosRed, onClick = onOpenIncidents) {
-                Text("DARURAT: ${t.title}", color = Color.White, style = MaterialTheme.typography.titleLarge)
+                Text("Darurat: ${t.title}", color = Color.White, style = MaterialTheme.typography.titleLarge)
                 Text("${t.location}, ${t.reporterName}", color = Color.White)
             }
         }
-        if (user.isManager && waitingAccounts > 0) {
-            item { MessageBox("$waitingAccounts petugas baru menunggu persetujuan", danger = false, onClick = onOpenPeople) }
+        if (others.isNotEmpty()) item { WaitingRow(others.size, "kejadian belum selesai", "Tangani", onOpenIncidents) }
+        if (toCheck != null && toCheck > 0) item { WaitingRow(toCheck, "laporan perlu dicek", "Cek", onOpenReports) }
+        if (newAccounts > 0) item { WaitingRow(newAccounts, "petugas baru menunggu persetujuan", "Periksa", onOpenPeople) }
+        if (toCheck == 0 && open?.isEmpty() == true && newAccounts == 0) {
+            item { StatusChip("Tidak ada yang menunggu Anda", Icons.Rounded.CheckCircle, StatusTone.SUCCESS, Modifier.padding(vertical = 8.dp)) }
         }
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                NumberCard("Petugas hadir", people?.let { p -> "${p.count { it.checkIn != null }} / ${p.size}" }, Modifier.weight(1f), onOpenPeople)
-                NumberCard("Titik dikerjakan", progress?.let { "${it.first} / ${it.second}" }, Modifier.weight(1f), onOpenReports)
-            }
-        }
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                NumberCard("Perlu dicek", toCheck?.toString(), Modifier.weight(1f), onOpenReports)
-                NumberCard("Kejadian terbuka", open?.size?.toString(), Modifier.weight(1f), onOpenIncidents, alert = !open.isNullOrEmpty())
-            }
-        }
-        item { PrimaryFlatButton("Kirim pengumuman", onClick = onAnnounce, modifier = Modifier.testTag("announce")) }
         val latest = reports.orEmpty().filter { it.dateKey == WorkTime.dateKey() }.take(5)
         if (latest.isNotEmpty()) {
             item { SectionHeader("Laporan terbaru") }
             groupedItems(latest, key = { it.id }, onClick = { onOpenReports() }) { ReportRow(it) }
         }
+        item {
+            SecondaryFlatButton("Kirim pengumuman", onClick = onAnnounce, leadingIcon = Icons.Rounded.Campaign, modifier = Modifier.padding(top = 8.dp).testTag("announce"))
+        }
+    }
+}
+
+/** Satu hal yang menunggu keputusan pengawas. */
+@Composable
+private fun WaitingRow(count: Int, label: String, action: String, onClick: () -> Unit) {
+    FlatCard(containerColor = SipantauThemeTokens.status.warningContainer, onClick = onClick, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)) {
+        Row(Modifier.heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("$count", style = MaterialTheme.typography.headlineMedium)
+            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+            Text(action, style = MaterialTheme.typography.labelLarge)
+        }
     }
 }
 
 @Composable
-private fun NumberCard(label: String, value: String?, modifier: Modifier, onClick: () -> Unit, alert: Boolean = false) {
-    FlatCard(
-        modifier = modifier, onClick = onClick,
-        borderColor = if (alert) MaterialTheme.colorScheme.error else null
-    ) {
-        Text(label, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Text(
-            value ?: "–", style = MaterialTheme.typography.displaySmall,
-            color = if (alert) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
-        )
-    }
-}
-
-@Composable
-private fun RowScope.ReportRow(log: ExecutionLogItem) {
+private fun RowScope.ReportRow(log: ExecutionLogItem, showStatus: Boolean = true) {
             Column(Modifier.weight(1f)) {
                 Text(log.locationName, style = MaterialTheme.typography.titleMedium)
                 Text(
@@ -138,7 +151,7 @@ private fun RowScope.ReportRow(log: ExecutionLogItem) {
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-            VerificationStatusChip(log.verificationStatus)
+            if (showStatus) VerificationStatusChip(log.verificationStatus)
 }
 
 @Composable
@@ -168,7 +181,7 @@ fun StaffReportsScreen(
         when {
             list == null -> item { Loading() }
             list.isEmpty() -> item { EmptyText(if (onlyPending) "Semua laporan sudah dicek." else "Belum ada laporan.") }
-            else -> groupedItems(list, key = { it.id }, onClick = { selectedId = it.id }) { ReportRow(it) }
+            else -> groupedItems(list, key = { it.id }, onClick = { selectedId = it.id }) { ReportRow(it, showStatus = !onlyPending) }
         }
     }
 
@@ -206,7 +219,7 @@ fun StaffReportsScreen(
                     } else {
                         Text("Apa yang perlu diperbaiki?", style = MaterialTheme.typography.titleMedium)
                         askAgainReasons.forEach { SecondaryFlatButton(it, { reason = it }) }
-                        FormField("Alasan", reason, { reason = it }, maxLength = 300, minLines = 2, onSheet = true)
+                        FormField("Alasan", reason, { reason = it }, maxLength = 300, minLines = 2)
                         PrimaryFlatButton(
                             "Kirim ke petugas", { act("${log.userName} diminta mengulang") { onAskAgain(log, reason) } },
                             Modifier.testTag("send_reason"), enabled = !saving && reason.trim().length >= 3,

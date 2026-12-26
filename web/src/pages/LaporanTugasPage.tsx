@@ -9,6 +9,9 @@ import { errorText } from "../lib/errors";
 import { daysAgoKey, formatDateKey, millis } from "../utils/date";
 import { DIVISION_TABS, Empty, Notice, PageHeader, Photo, Tabs, VerificationChip } from "../components/ui";
 
+// Setinggi layar, supaya foto dan tombol terlihat bersamaan.
+const PHOTO_H = "h-[44vh] xl:h-[calc(100dvh-230px)]";
+
 const REASONS = ["Foto buram atau gelap", "Area belum bersih", "Foto tidak sesuai lokasi"];
 
 export default function LaporanTugasPage() {
@@ -113,8 +116,8 @@ export default function LaporanTugasPage() {
       </div>
       {(pending.error || recent.error) && <Notice tone="warning">Laporan gagal dimuat. Muat ulang halaman.</Notice>}
 
-      <div className="grid items-start gap-4 lg:grid-cols-[340px_1fr]">
-        <section className="card max-h-[38vh] overflow-y-auto !p-0 lg:max-h-[calc(100dvh-220px)]">
+      <div className="grid items-start gap-4 lg:grid-cols-[280px_minmax(0,1fr)] lg:gap-6">
+        <section className="panel max-h-[30vh] overflow-y-auto border-b border-outline lg:max-h-[calc(100dvh-220px)] lg:border-b-0">
           {loading ? <Empty>Memuat...</Empty> : list.length === 0 ? (
             <Empty>{status === "PENDING" ? "Semua laporan sudah dicek." : "Belum ada laporan."}</Empty>
           ) : (
@@ -125,10 +128,10 @@ export default function LaporanTugasPage() {
                     type="button"
                     aria-current={r.id === current?.id}
                     onClick={() => { setParams({ id: r.id }, { replace: true }); requestAnimationFrame(() => detailRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" })); }}
-                    className={`w-full px-4 py-3 text-left ${r.id === current?.id ? "bg-primary-container" : "hover:bg-canvas"}`}
+                    className={`row w-full text-left focus-visible:-outline-offset-2 ${r.id === current?.id ? "bg-primary-container" : "hover:bg-surface-2"}`}
                   >
                     <div className="truncate font-semibold">{r.locationName}</div>
-                    <div className="truncate text-xs text-muted">{r.userName}, {formatDateKey(r.dateKey)} {r.timeLabel}</div>
+                    <div className="truncate text-sm text-muted">{r.userName}, {formatDateKey(r.dateKey)} {r.timeLabel}</div>
                   </button>
                 </li>
               ))}
@@ -137,38 +140,39 @@ export default function LaporanTugasPage() {
         </section>
 
         {current && (list.length > 0 || wanted) && (
-          <section ref={detailRef} className="card card-pad-lg space-y-4">
-            <div className="flex flex-wrap items-start justify-between gap-3">
+          <section ref={detailRef} className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_300px] xl:grid-rows-[auto_auto_1fr]">
+            <div className="flex flex-wrap items-start justify-between gap-3 xl:order-2 xl:col-start-2 xl:flex-col">
               <div>
-                <h2 className="text-xl">{current.locationName}</h2>
+                <h2 className="text-xl leading-7">{current.locationName}</h2>
                 <p className="text-sm text-muted">{current.userName}, {formatDateKey(current.dateKey)} pukul {current.timeLabel}</p>
               </div>
               <VerificationChip status={current.verificationStatus} />
             </div>
 
-            <div className={current.beforePhotoRef ? "grid gap-3 sm:grid-cols-2" : ""}>
+            <div className={`xl:order-1 xl:row-span-3 xl:row-start-1 ${current.beforePhotoRef ? "grid gap-3 sm:grid-cols-2" : ""}`}>
               {current.beforePhotoRef && (
                 <figure>
-                  <Photo path={current.beforePhotoRef} alt="Sebelum" className="h-80" />
+                  <Photo path={current.beforePhotoRef} alt="Sebelum" className={PHOTO_H} />
                   <figcaption className="mt-1 text-center text-sm text-muted">Sebelum</figcaption>
                 </figure>
               )}
               <figure>
-                <Photo path={current.afterPhotoRef} alt="Sesudah" className={current.beforePhotoRef ? "h-80" : "h-[420px]"} />
+                <Photo path={current.afterPhotoRef} alt="Sesudah" className={PHOTO_H} />
                 {current.beforePhotoRef && <figcaption className="mt-1 text-center text-sm text-muted">Sesudah</figcaption>}
               </figure>
             </div>
 
-            <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[auto_1fr]">
+            <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-2 xl:order-3 xl:col-start-2 xl:grid-cols-1 xl:gap-y-0 xl:[&>dd]:mb-3">
               <dt className="text-muted">Checklist</dt><dd>{current.checklistDone} dari {current.checklistTotal} dikerjakan</dd>
               <dt className="text-muted">Catatan</dt><dd className="break-words">{current.summary || "–"}</dd>
               {current.rejectionReason && (<><dt className="text-muted">Diminta ulang karena</dt><dd className="text-danger-text">{current.rejectionReason}</dd></>)}
             </dl>
 
+            <div className="sticky -bottom-4 -mx-1 space-y-3 bg-canvas px-1 py-3 xl:static xl:order-4 xl:col-start-2 xl:py-0">
             {error && <Notice tone="danger">{error}</Notice>}
             {current.verificationStatus === "PENDING" && !asking && (
-              <div className="grid gap-3 sm:grid-cols-2">
-                <button type="button" disabled={saving} onClick={() => setAsking(true)} className="btn-secondary">Minta ulang</button>
+              <div className="grid grid-cols-2 gap-3 xl:grid-cols-1">
+                <button type="button" disabled={saving} onClick={() => setAsking(true)} className="btn-secondary xl:order-2">Minta ulang</button>
                 <button type="button" disabled={saving} onClick={() => decide("APPROVED")} className="btn-success">{saving ? "Menyimpan..." : "Terima"}</button>
               </div>
             )}
@@ -181,12 +185,13 @@ export default function LaporanTugasPage() {
                   ))}
                 </div>
                 <textarea id="reason" autoFocus rows={2} maxLength={300} value={reason} onChange={(e) => setReason(e.target.value)} className="input py-2" />
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid grid-cols-2 gap-3">
                   <button type="button" onClick={() => setAsking(false)} className="btn-secondary">Batal</button>
                   <button type="button" disabled={saving} onClick={() => decide("REJECTED")} className="btn-danger">{saving ? "Mengirim..." : "Kirim ke petugas"}</button>
                 </div>
               </div>
             )}
+            </div>
           </section>
         )}
       </div>

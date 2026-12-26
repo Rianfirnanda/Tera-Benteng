@@ -71,12 +71,18 @@ fun CheckInScreen(
     Page {
         item { ScreenTitle("Absen masuk", onBack = onBack) }
         item {
-            FlatCard {
+            FlatCard(
+                containerColor = when {
+                    searching -> status.surface2
+                    problem == null -> status.successContainer
+                    else -> MaterialTheme.colorScheme.errorContainer
+                }
+            ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     when {
                         searching -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
-                        problem == null -> Icon(Icons.Rounded.CheckCircle, null, tint = status.success, modifier = Modifier.size(28.dp))
-                        else -> Icon(Icons.Rounded.LocationOff, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(28.dp))
+                        problem == null -> Icon(Icons.Rounded.CheckCircle, null, tint = status.successText, modifier = Modifier.size(28.dp))
+                        else -> Icon(Icons.Rounded.LocationOff, null, tint = status.dangerText, modifier = Modifier.size(28.dp))
                     }
                     Spacer(Modifier.width(12.dp))
                     Text(
@@ -90,7 +96,7 @@ fun CheckInScreen(
                 }
                 if (!searching && problem != null) {
                     Spacer(Modifier.height(12.dp))
-                    SecondaryFlatButton("Cari lokasi lagi", onClick = locate)
+                    SecondaryFlatButton("Cari lokasi lagi", onClick = locate, contentColor = status.dangerText)
                 }
             }
         }

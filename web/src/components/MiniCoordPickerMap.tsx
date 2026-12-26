@@ -81,7 +81,7 @@ export function MiniCoordPickerMap({
           radius={office.geofenceRadiusMeters}
           pathOptions={{
             color: "#ffffff",
-            fillColor: "#0066DB",
+            fillColor: "#005A9C",
             fillOpacity: 0.08,
             weight: 1.5,
             dashArray: "5 4",
@@ -95,8 +95,8 @@ export function MiniCoordPickerMap({
               center={[lat as number, lng as number]}
               radius={radiusMeters}
               pathOptions={{
-                color: "#0066DB",
-                fillColor: "#0066DB",
+                color: "#005A9C",
+                fillColor: "#005A9C",
                 fillOpacity: 0.2,
                 weight: 2,
               }}
@@ -104,7 +104,7 @@ export function MiniCoordPickerMap({
             <DraggablePinMarker
               lat={lat as number}
               lng={lng as number}
-              color="#0066DB"
+              color="#005A9C"
               onMove={onPick}
             />
           </>

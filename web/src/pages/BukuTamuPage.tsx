@@ -44,7 +44,7 @@ export default function BukuTamuPage() {
         <span className="text-sm text-muted">{inside} tamu masih di dalam</span>
       </div>
       {error && <Notice tone="warning">Data gagal dimuat. Muat ulang halaman.</Notice>}
-      <div className="card overflow-x-auto !p-0">
+      <div className="panel overflow-x-auto">
         <table className="table-flat min-w-[640px]">
           <thead><tr><th>Tamu</th><th>Tanggal</th><th>Masuk</th><th>Keluar</th><th>Kartu</th><th>KTP</th></tr></thead>
           <tbody>
