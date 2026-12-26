@@ -2,7 +2,75 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Dua tema dengan isi halaman yang sama. Warna ditulis sebagai angka RGB agar opasitas Tailwind berfungsi. */
 @layer base {
+  :root {
+    --font: "Inter";
+    --radius: 12px;
+    --radius-md: 16px;
+    --radius-lg: 20px;
+    --card-border: transparent;
+    --canvas: 242 242 247;
+    --surface: 255 255 255;
+    --surface-2: 242 242 247;
+    --surface-high: 229 229 234;
+    --surface-highest: 216 216 221;
+    --ink: 28 28 30;
+    --muted: 99 99 102;
+    --outline: 216 216 221;
+    --outline-variant: 229 229 234;
+    --primary: 0 102 219;
+    --primary-container: 225 238 255;
+    --primary-on: 0 62 133;
+    --secondary: 43 122 140;
+    --secondary-container: 224 240 243;
+    --secondary-on: 17 64 75;
+    --success: 36 138 61;
+    --success-container: 226 246 231;
+    --success-text: 27 110 48;
+    --warning: 201 52 0;
+    --warning-container: 255 241 220;
+    --warning-text: 143 71 0;
+    --danger: 215 0 21;
+    --danger-container: 255 229 231;
+    --danger-text: 184 0 15;
+    --sos: 215 0 21;
+    --launcher: 0 85 184;
+  }
+  /* Tema Klasik: rancangan web awal, biru BPS dengan huruf Plus Jakarta Sans. */
+  :root[data-theme="klasik"] {
+    --font: "Plus Jakarta Sans";
+    --radius: 8px;
+    --radius-md: 12px;
+    --radius-lg: 16px;
+    --card-border: rgb(var(--outline));
+    --canvas: 246 248 251;
+    --surface: 255 255 255;
+    --surface-2: 238 242 247;
+    --surface-high: 231 236 242;
+    --surface-highest: 221 227 236;
+    --ink: 15 27 45;
+    --muted: 85 98 122;
+    --outline: 221 227 236;
+    --outline-variant: 231 236 242;
+    --primary: 30 75 143;
+    --primary-container: 227 236 248;
+    --primary-on: 15 43 86;
+    --secondary: 43 122 140;
+    --secondary-container: 224 240 243;
+    --secondary-on: 17 64 75;
+    --success: 46 125 91;
+    --success-container: 227 243 235;
+    --success-text: 30 107 74;
+    --warning: 183 121 31;
+    --warning-container: 251 241 220;
+    --warning-text: 138 90 18;
+    --danger: 194 65 59;
+    --danger-container: 251 231 229;
+    --danger-text: 163 47 42;
+    --sos: 194 65 59;
+    --launcher: 26 65 120;
+  }
   html,
   body,
   #root {
@@ -15,6 +83,9 @@
   }
   h1 {
     @apply text-[26px] font-bold leading-8 tracking-headline sm:text-[30px] sm:leading-9;
+  }
+  [data-theme="klasik"] h1 {
+    @apply text-[20px] font-semibold leading-7 sm:text-[22px];
   }
   h2 {
     @apply text-base font-semibold leading-[22px];
@@ -59,9 +130,10 @@
 }
 
 @layer components {
-  /* FlatCard: hairline 1px, radius 12, tanpa bayangan/gradient */
+  /* FlatCard: hairline 1px, tanpa bayangan */
   .card {
-    @apply min-w-0 rounded-md border border-transparent bg-surface p-3.5 sm:p-4;
+    @apply min-w-0 rounded-md border bg-surface p-3.5 sm:p-4;
+    border-color: var(--card-border);
   }
   .card-pad-lg {
     @apply p-4 sm:p-5;
@@ -120,6 +192,10 @@
   /* MetricCell */
   .metric {
     @apply flex flex-col items-center gap-0.5 rounded bg-surface-2 px-2 py-2.5 text-center;
+  }
+
+  [data-theme="klasik"] .btn-secondary {
+    @apply border border-outline bg-surface text-ink hover:bg-surface-2;
   }
 
   .table-flat {

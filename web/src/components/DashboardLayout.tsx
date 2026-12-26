@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import { collection, query, where } from "firebase/firestore";
 import { db } from "../lib/firebase";
 import { useAuth } from "../lib/AuthContext";
+import { useTheme } from "../lib/theme";
 import { useCollection } from "../lib/hooks/useCollection";
 import { COLLECTIONS, type ExecutionLogDoc, type IncidentTicketDoc } from "../lib/types";
 import { NAV_ITEMS } from "../nav";
@@ -94,26 +95,33 @@ export default function DashboardLayout() {
 
   useEffect(() => setOpen(false), [pathname]);
 
+  const [theme, setTheme] = useTheme();
+  const classic = theme === "klasik";
+  const line = classic ? "border-white/15" : "border-outline";
   const badges: Record<string, number> = { "/kejadian": incidentCount, "/laporan-tugas": pendingCount };
 
   const sidebar = (
-    <div className="flex h-full flex-col border-r border-outline bg-surface">
-      <Link to="/beranda" className="flex items-center gap-3 px-5 py-4">
+    <div className={`flex h-full flex-col ${classic ? "bg-bps-dark text-white" : "border-r border-outline bg-surface"}`}>
+      <Link to="/beranda" className={`flex items-center gap-3 px-5 py-4 ${classic ? "md:hidden" : ""}`}>
         <BpsLogo size={30} />
         <span className="leading-tight">
           <span className="block font-bold">Tera Benteng</span>
-          <span className="block text-xs text-muted">BPS Bengkulu Tengah</span>
+          <span className="block text-xs opacity-70">BPS Bengkulu Tengah</span>
         </span>
       </Link>
-      <nav className="flex-1 overflow-y-auto px-3" aria-label="Menu utama">
+      <nav className={`flex-1 overflow-y-auto px-3 ${classic ? "md:pt-3" : ""}`} aria-label="Menu utama">
         {(["Harian", "Kelola"] as const).map((group) => (
-          <div key={group} className={group === "Kelola" ? "mt-3 border-t border-outline pt-3" : ""}>
+          <div key={group} className={group === "Kelola" ? `mt-3 border-t pt-3 ${line}` : ""}>
             {items.filter((i) => i.group === group).map((i) => (
               <NavLink
                 key={i.path}
                 to={i.path}
                 className={({ isActive }) =>
-                  `mb-1 flex min-h-[44px] items-center gap-3 rounded px-3 ${isActive ? "bg-primary-container font-semibold text-primary" : "hover:bg-surface-2"}`
+                  `mb-1 flex min-h-[44px] items-center gap-3 rounded px-3 ${
+                    classic
+                      ? isActive ? "bg-primary font-semibold text-white" : "text-white/80 hover:bg-white/10 hover:text-white"
+                      : isActive ? "bg-primary-container font-semibold text-primary" : "hover:bg-surface-2"
+                  }`
                 }
               >
                 <Icon name={i.icon} size={20} />
@@ -128,12 +136,28 @@ export default function DashboardLayout() {
           </div>
         ))}
       </nav>
-      <div className="flex items-center gap-3 border-t border-outline px-5 py-3">
+      <div className={`border-t px-5 pt-3 ${line}`}>
+        <div className="mb-1 text-xs opacity-70">Tampilan</div>
+        <div className={`flex gap-1 rounded p-1 ${classic ? "bg-white/10" : "bg-surface-high"}`} role="group" aria-label="Tampilan">
+          {(["modern", "klasik"] as const).map((t) => (
+            <button
+              key={t}
+              type="button"
+              aria-pressed={t === theme}
+              onClick={() => setTheme(t)}
+              className={`min-h-[36px] flex-1 rounded-[6px] text-sm font-semibold ${t === theme ? "bg-white text-ink shadow-sm" : "opacity-80 hover:opacity-100"}`}
+            >
+              {t === "modern" ? "Modern" : "Klasik"}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="flex items-center gap-3 px-5 py-3">
         <div className="min-w-0 flex-1 text-sm">
           <div className="truncate font-semibold">{profile?.nama}</div>
-          <div className="text-xs text-muted">{role === "MANAGER" ? "Manajer" : "Supervisor"}</div>
+          <div className="text-xs opacity-70">{role === "MANAGER" ? "Manajer" : "Supervisor"}</div>
         </div>
-        <button type="button" onClick={() => window.confirm("Keluar dari akun ini?") && logout()} className="grid h-10 w-10 place-items-center rounded text-muted hover:bg-surface-2" aria-label="Keluar" title="Keluar">
+        <button type="button" onClick={() => window.confirm("Keluar dari akun ini?") && logout()} className="grid h-10 w-10 place-items-center rounded opacity-70 hover:opacity-100" aria-label="Keluar" title="Keluar">
           <Icon name="logout" size={20} />
         </button>
       </div>
@@ -141,7 +165,20 @@ export default function DashboardLayout() {
   );
 
   return (
-    <div className="print-unclip flex h-[100dvh] overflow-hidden bg-canvas">
+    <div className="print-unclip flex h-[100dvh] flex-col overflow-hidden bg-canvas">
+      {classic && (
+        <header className="no-print hidden shrink-0 items-center gap-3 bg-bps px-4 py-2.5 text-white md:flex">
+          <div className="flex items-center gap-2 rounded bg-white/10 px-2 py-1">
+            <BpsLogo size={24} />
+            <img src="/icon.png" alt="" className="h-6 w-6 rounded-[6px]" />
+          </div>
+          <div>
+            <div className="font-bold leading-tight">Badan Pusat Statistik Kabupaten Bengkulu Tengah</div>
+            <div className="text-xs text-white/80">Sistem Monitoring Cleaning Service &amp; Security · Tera Benteng</div>
+          </div>
+        </header>
+      )}
+      <div className="print-unclip flex min-h-0 flex-1">
       <aside className="no-print hidden w-60 shrink-0 md:block">{sidebar}</aside>
       {open && (
         <div className="fixed inset-0 z-30 md:hidden">
@@ -151,7 +188,7 @@ export default function DashboardLayout() {
       )}
 
       <div className="print-unclip flex min-w-0 flex-1 flex-col">
-        <header className="no-print flex shrink-0 items-center gap-2 border-b border-outline bg-surface px-2 py-2 md:hidden">
+        <header className={`no-print flex shrink-0 items-center gap-2 px-2 py-2 md:hidden ${classic ? "bg-bps text-white" : "border-b border-outline bg-surface"}`}>
           <button type="button" className="relative grid h-11 w-11 place-items-center rounded" onClick={() => setOpen(true)} aria-label="Buka menu">
             <Icon name="menu" size={24} />
             {incidentCount + pendingCount > 0 && <span className="absolute right-1.5 top-1.5 h-2.5 w-2.5 rounded-full bg-sos" />}
@@ -170,6 +207,7 @@ export default function DashboardLayout() {
             <Outlet />
           </div>
         </main>
+      </div>
       </div>
 
       {toast && (

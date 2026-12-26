@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { collection, query, where } from "firebase/firestore";
 import { db } from "../lib/firebase";
 import { useAuth } from "../lib/AuthContext";
+import { useTheme } from "../lib/theme";
 import { useCollection } from "../lib/hooks/useCollection";
 import {
   COLLECTIONS,
@@ -14,7 +15,16 @@ import {
 import { formatDateKey, millis, toDateKey } from "../utils/date";
 import { Empty, Notice, PageHeader, VerificationChip, divisionLabel } from "../components/ui";
 
-function Stat({ label, value, to, alert }: { label: string; value: string; to: string; alert?: boolean }) {
+function Stat({ label, value, to, alert, tint }: { label: string; value: string; to: string; alert?: boolean; tint: string }) {
+  const [theme] = useTheme();
+  if (theme === "klasik") {
+    return (
+      <Link to={to} className={`block rounded-md p-4 text-white hover:opacity-95 ${tint}`}>
+        <div className="text-xs font-medium text-white/85">{label}</div>
+        <div className="mt-1 text-[28px] font-bold leading-8 tabular-nums">{value}</div>
+      </Link>
+    );
+  }
   return (
     <Link to={to} className={`card block hover:border-primary ${alert ? "!border-danger" : ""}`}>
       <div className="text-sm text-muted">{label}</div>
@@ -78,10 +88,10 @@ export default function BerandaPage() {
       )}
 
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat label="Petugas hadir" value={n(`${officers.filter((o) => present.has(o.id)).length} / ${officers.length}`)} to={role === "MANAGER" ? "/petugas" : "/rekap"} />
-        <Stat label="Titik sudah dikerjakan" value={n(`${servedCount} / ${checkpoints.data.length}`)} to="/laporan-tugas" />
-        <Stat label="Laporan perlu dicek" value={n(String(pending.data.length))} to="/laporan-tugas" />
-        <Stat label="Kejadian belum selesai" value={n(String(incidents.data.length))} to="/kejadian" alert={incidents.data.length > 0} />
+        <Stat tint="bg-primary" label="Petugas hadir" value={n(`${officers.filter((o) => present.has(o.id)).length} / ${officers.length}`)} to={role === "MANAGER" ? "/petugas" : "/rekap"} />
+        <Stat tint="bg-success" label="Titik sudah dikerjakan" value={n(`${servedCount} / ${checkpoints.data.length}`)} to="/laporan-tugas" />
+        <Stat tint="bg-warning" label="Laporan perlu dicek" value={n(String(pending.data.length))} to="/laporan-tugas" />
+        <Stat tint="bg-danger" label="Kejadian belum selesai" value={n(String(incidents.data.length))} to="/kejadian" alert={incidents.data.length > 0} />
       </div>
 
       <div className="grid items-start gap-5 xl:grid-cols-2">
