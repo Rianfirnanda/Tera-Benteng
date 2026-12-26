@@ -128,12 +128,12 @@ jobs:
 
       - name: Run unit tests
         shell: bash
-        run: ./gradlew :app:testDebugUnitTest --max-workers=2 -Dorg.gradle.jvmargs="-Xmx3g -Dfile.encoding=UTF-8"
+        run: .github/scripts/gradle-retry.sh :app:testDebugUnitTest --max-workers=2 -Dorg.gradle.jvmargs="-Xmx3g -Dfile.encoding=UTF-8"
 
       - name: Build Debug APK (ready to install)
         shell: bash
         run: |
-          ./gradlew :app:assembleDebug \
+          .github/scripts/gradle-retry.sh :app:assembleDebug \
             --no-daemon \
             --max-workers=2 \
             -Dorg.gradle.jvmargs="-Xmx3g -Dfile.encoding=UTF-8" \
@@ -149,7 +149,7 @@ jobs:
         run: |
           if [ -n "$RELEASE_KEYSTORE_B64" ] && [ -n "$STORE_PASSWORD" ] && [ -n "$KEY_PASSWORD" ]; then
             printf '%s' "$RELEASE_KEYSTORE_B64" | tr -d '[:space:]' | base64 --decode > my-upload-key.jks
-            KEYSTORE_PATH="$GITHUB_WORKSPACE/my-upload-key.jks" ./gradlew :app:assembleRelease \
+            KEYSTORE_PATH="$GITHUB_WORKSPACE/my-upload-key.jks" .github/scripts/gradle-retry.sh :app:assembleRelease \
               --no-daemon \
               --max-workers=2 \
               -Dorg.gradle.jvmargs="-Xmx3g -Dfile.encoding=UTF-8" \
