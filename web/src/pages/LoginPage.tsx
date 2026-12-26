@@ -57,7 +57,7 @@ export default function LoginPage() {
             <p className="mt-3 text-lg md:text-xl">BPS Kabupaten Bengkulu Tengah</p>
           </div>
         </div>
-        <div className="flex items-start p-6 md:items-end md:p-12">
+        <div className="flex items-start p-6 md:items-center md:p-12">
           <div className="w-full max-w-[380px]">{actions}</div>
         </div>
       </div>

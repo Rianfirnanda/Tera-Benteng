@@ -169,13 +169,10 @@ export default function DashboardLayout() {
       )}
       {classic && (
         <header className="no-print hidden shrink-0 items-center gap-3 bg-bps px-4 py-2.5 text-white md:flex">
-          <div className="flex items-center gap-2 rounded bg-white/10 px-2 py-1">
-            <BpsLogo size={24} />
-            <img src="/icon.png" alt="" className="h-6 w-6 rounded-[6px]" />
-          </div>
+          <span className="grid h-10 w-10 place-items-center rounded bg-white"><BpsLogo size={26} /></span>
           <div>
             <div className="font-bold leading-tight">Badan Pusat Statistik Kabupaten Bengkulu Tengah</div>
-            <div className="text-xs text-white/80">Sistem Monitoring Cleaning Service &amp; Security · Tera Benteng</div>
+            <div className="text-xs text-white/80">Tera Benteng, monitoring Cleaning Service &amp; Security</div>
           </div>
         </header>
       )}
@@ -194,11 +191,11 @@ export default function DashboardLayout() {
             <Icon name="menu" size={24} />
             {incidentCount + pendingCount > 0 && <span className="absolute right-1.5 top-1.5 h-2.5 w-2.5 rounded-full bg-sos" />}
           </button>
-          <span className="font-bold">{items.find((i) => i.path === pathname)?.label ?? "Tera Benteng"}</span>
+          <span className="font-bold">Tera Benteng</span>
         </header>}
 
         <main className="print-unclip min-w-0 flex-1 overflow-y-auto overflow-x-hidden p-4 md:p-6">
-          <div className={`mx-auto w-full print:max-w-none ${classic ? "max-w-6xl" : "max-w-[1360px]"}`}>
+          <div className={`w-full print:max-w-none ${classic ? "max-w-[1240px]" : "mx-auto max-w-[1360px]"}`}>
             {notifPerm === "default" && (
               <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-3 rounded-md bg-primary-container px-4 py-3">
                 <span>Munculkan pemberitahuan di komputer ini saat ada kejadian?</span>
@@ -212,7 +209,7 @@ export default function DashboardLayout() {
       </div>
 
       {toast && (
-        <Link to={toast.to} onClick={() => setToast(null)} role="alert" className="no-print fixed bottom-20 right-4 z-50 md:bottom-4 w-[min(360px,calc(100vw-32px))] rounded-md bg-danger p-4 text-white">
+        <Link to={toast.to} onClick={() => setToast(null)} role="alert" className="no-print fixed bottom-20 right-4 z-50 lg:bottom-4 w-[min(360px,calc(100vw-32px))] rounded-md bg-danger p-4 text-white">
           <div className="font-bold">{toast.title}</div>
           <div className="mt-1 text-sm">{toast.body}</div>
         </Link>

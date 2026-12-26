@@ -6,6 +6,30 @@ Petugas bekerja lewat aplikasi Android. Supervisor dan Manajer memantau lewat ap
 
 **Dashboard web:** https://tera-benteng.web.app (masuk dengan akun Google)
 
+**Versi 11.0**
+
+## Tampilan
+
+Gambar memakai data contoh.
+
+### Dashboard web, tema Modern
+
+Beranda berbentuk lembar kontrol: baris titik, kolom jam, dan tanda untuk tiap laporan.
+
+![Beranda tema Modern](docs/web-modern.png)
+
+### Dashboard web, tema Klasik
+
+Tema diganti lewat menu nama di kanan atas (Modern) atau di bawah menu samping (Klasik).
+
+![Beranda tema Klasik](docs/web-klasik.png)
+
+### Aplikasi Android
+
+Masuk, beranda petugas, daftar tugas, isi laporan, dan beranda pengawas.
+
+![Layar aplikasi Android](docs/aplikasi.png)
+
 ## Fitur
 
 **Petugas (Android)**
@@ -47,7 +71,7 @@ Buka http://localhost:5173. Penjelasan variabel dan emulator ada di [web/README.
 
 ## Membangun aplikasi Android
 
-Versi kode saat ini **10.1**. APK di halaman Releases belum diperbarui ke versi ini, jadi bangun sendiri.
+APK di halaman Releases belum diperbarui ke versi 11.0, jadi bangun sendiri.
 
 Perlu JDK 21, Android SDK 37, dan berkas `app/google-services.json` dari Firebase Console (tidak disimpan di repositori).
 
@@ -70,7 +94,7 @@ Di Windows, buka folder ini dengan Android Studio. Untuk membuat `debug.keystore
 
 Ikuti [PRODUCTION_SETUP.md](PRODUCTION_SETUP.md). Di Windows, `deploy-web.bat` menjalankan deploy server dan web sekaligus.
 
-Aturan server versi 10.x tidak cocok dengan aplikasi versi lama, jadi perbarui server dan APK di semua HP secara berurutan.
+Aturan server sejak versi 10 tidak cocok dengan aplikasi versi lama, jadi perbarui server dan APK di semua HP secara berurutan.
 
 ## Isi repositori
 

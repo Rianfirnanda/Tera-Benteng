@@ -6,11 +6,12 @@ import { useAuth } from "../lib/AuthContext";
 import { useCollection } from "../lib/hooks/useCollection";
 import { COLLECTIONS, type Division, type ExecutionLogDoc, type VerificationStatus } from "../lib/types";
 import { errorText } from "../lib/errors";
-import { daysAgoKey, formatDateKey, millis } from "../utils/date";
-import { DIVISION_TABS, Empty, Notice, PageHeader, Photo, Tabs, VerificationChip } from "../components/ui";
+import { clock, daysAgoKey, formatDateKey, millis } from "../utils/date";
+import Icon from "../components/Icon";
+import { DivisionFilter, Empty, Notice, PageHeader, Photo, Tabs, VerificationChip } from "../components/ui";
 
-// Setinggi layar, supaya foto dan tombol terlihat bersamaan.
-const PHOTO_H = "h-[44vh] xl:h-[calc(100dvh-230px)]";
+// Paling tinggi setinggi layar, supaya foto dan tombol terlihat bersamaan.
+const PHOTO_H = "max-h-[52vh] xl:max-h-[calc(100dvh-270px)]";
 
 const REASONS = ["Foto buram atau gelap", "Area belum bersih", "Foto tidak sesuai lokasi"];
 
@@ -97,8 +98,8 @@ export default function LaporanTugasPage() {
 
   return (
     <div className="space-y-4">
-      <PageHeader title="Laporan tugas" />
-      <div className="flex flex-wrap items-center gap-3">
+      <div className={wanted ? "hidden lg:block" : ""}><PageHeader title="Laporan tugas" /></div>
+      <div className={`flex-wrap items-center gap-3 ${wanted ? "hidden lg:flex" : "flex"}`}>
         <Tabs
           value={status}
           onChange={(s) => { setStatus(s); setParams({}, { replace: true }); }}
@@ -108,16 +109,16 @@ export default function LaporanTugasPage() {
             { value: "APPROVED", label: "Diterima" },
           ]}
         />
-        <Tabs value={division} onChange={setDivision} options={DIVISION_TABS} />
+        <div className="flex w-full gap-3 sm:w-auto"><DivisionFilter value={division} onChange={setDivision} />
         <input
           type="search" aria-label="Cari lokasi atau petugas" placeholder="Cari lokasi atau petugas"
-          value={search} onChange={(e) => setSearch(e.target.value)} className="input !w-full sm:!w-64"
-        />
+          value={search} onChange={(e) => setSearch(e.target.value)} className="input min-w-0 flex-1 sm:!w-64"
+        /></div>
       </div>
       {(pending.error || recent.error) && <Notice tone="warning">Laporan gagal dimuat. Muat ulang halaman.</Notice>}
 
       <div className="grid items-start gap-4 lg:grid-cols-[280px_minmax(0,1fr)] lg:gap-6">
-        <section className="panel max-h-[30vh] overflow-y-auto border-b border-outline lg:max-h-[calc(100dvh-220px)] lg:border-b-0">
+        <section className={`panel overflow-y-auto lg:block lg:max-h-[calc(100dvh-220px)] ${wanted ? "hidden" : ""}`}>
           {loading ? <Empty>Memuat...</Empty> : list.length === 0 ? (
             <Empty>{status === "PENDING" ? "Semua laporan sudah dicek." : "Belum ada laporan."}</Empty>
           ) : (
@@ -128,10 +129,10 @@ export default function LaporanTugasPage() {
                     type="button"
                     aria-current={r.id === current?.id}
                     onClick={() => { setParams({ id: r.id }, { replace: true }); requestAnimationFrame(() => detailRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" })); }}
-                    className={`row w-full text-left focus-visible:-outline-offset-2 ${r.id === current?.id ? "bg-primary-container" : "hover:bg-surface-2"}`}
+                    className={`row w-full text-left lg:px-3 focus-visible:-outline-offset-2 ${r.id === current?.id ? "lg:bg-primary-container" : "hover:bg-surface-2"}`}
                   >
                     <div className="truncate font-semibold">{r.locationName}</div>
-                    <div className="truncate text-sm text-muted">{r.userName}, {formatDateKey(r.dateKey)} {r.timeLabel}</div>
+                    <div className="truncate text-sm text-muted">{r.userName}, {formatDateKey(r.dateKey)} {clock(r.timeLabel)}</div>
                   </button>
                 </li>
               ))}
@@ -140,24 +141,25 @@ export default function LaporanTugasPage() {
         </section>
 
         {current && (list.length > 0 || wanted) && (
-          <section ref={detailRef} className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_300px] xl:grid-rows-[auto_auto_1fr]">
+          <section ref={detailRef} className={`box items-start gap-5 lg:grid xl:grid-cols-[minmax(0,max-content)_300px] xl:gap-x-8 ${wanted ? "grid" : "hidden"} xl:grid-rows-[auto_auto_1fr]`}>
+            <button type="button" onClick={() => setParams({}, { replace: true })} className="-ml-2 flex min-h-[44px] items-center gap-1 justify-self-start font-semibold text-primary lg:hidden"><Icon name="chevron" size={22} className="rotate-90" />Semua laporan</button>
             <div className="flex flex-wrap items-start justify-between gap-3 xl:order-2 xl:col-start-2 xl:flex-col">
               <div>
                 <h2 className="text-xl leading-7">{current.locationName}</h2>
-                <p className="text-sm text-muted">{current.userName}, {formatDateKey(current.dateKey)} pukul {current.timeLabel}</p>
+                <p className="text-sm text-muted">{current.userName}, {formatDateKey(current.dateKey)} pukul {clock(current.timeLabel)}</p>
               </div>
               <VerificationChip status={current.verificationStatus} />
             </div>
 
-            <div className={`xl:order-1 xl:row-span-3 xl:row-start-1 ${current.beforePhotoRef ? "grid gap-3 sm:grid-cols-2" : ""}`}>
+            <div className={`xl:order-1 xl:row-span-3 xl:row-start-1 ${current.beforePhotoRef ? "grid grid-cols-2 gap-3" : ""}`}>
               {current.beforePhotoRef && (
                 <figure>
-                  <Photo path={current.beforePhotoRef} alt="Sebelum" className={PHOTO_H} />
+                  <Photo path={current.beforePhotoRef} alt="Sebelum" hug className={PHOTO_H} />
                   <figcaption className="mt-1 text-center text-sm text-muted">Sebelum</figcaption>
                 </figure>
               )}
               <figure>
-                <Photo path={current.afterPhotoRef} alt="Sesudah" className={PHOTO_H} />
+                <Photo path={current.afterPhotoRef} alt="Sesudah" hug className={PHOTO_H} />
                 {current.beforePhotoRef && <figcaption className="mt-1 text-center text-sm text-muted">Sesudah</figcaption>}
               </figure>
             </div>
@@ -168,7 +170,7 @@ export default function LaporanTugasPage() {
               {current.rejectionReason && (<><dt className="text-muted">Diminta ulang karena</dt><dd className="text-danger-text">{current.rejectionReason}</dd></>)}
             </dl>
 
-            <div className="sticky -bottom-4 -mx-1 space-y-3 bg-canvas px-1 py-3 xl:static xl:order-4 xl:col-start-2 xl:py-0">
+            <div className="sticky -bottom-4 -mx-1 space-y-3 bg-surface px-1 py-3 md:-bottom-6 xl:static xl:order-4 xl:col-start-2 xl:py-0">
             {error && <Notice tone="danger">{error}</Notice>}
             {current.verificationStatus === "PENDING" && !asking && (
               <div className="grid grid-cols-2 gap-3 xl:grid-cols-1">

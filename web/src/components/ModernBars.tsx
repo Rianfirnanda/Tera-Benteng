@@ -70,12 +70,13 @@ export function ModernBars({ items, badges, name, role, onTheme, onLogout }: Pro
 
   return (
     <>
-      <header className="no-print flex shrink-0 items-center gap-6 bg-primary px-4 text-white md:h-16 md:items-stretch md:px-6">
-        <Link to="/beranda" className="flex items-center gap-3 py-2 md:h-[52px] md:self-end">
+      <header className="no-print shrink-0 bg-primary px-4 text-white lg:px-6">
+        <div className="mx-auto flex w-full max-w-[1360px] items-center gap-6 lg:h-16 lg:items-stretch">
+        <Link to="/beranda" className="flex items-center gap-3 py-2 lg:h-[52px] lg:self-end">
           <span className="grid h-9 w-9 place-items-center rounded-sm bg-white"><BpsLogo size={24} /></span>
-          <span className="font-head font-medium md:hidden lg:inline">Tera Benteng</span>
+          <span className="font-head font-medium lg:hidden xl:inline">Tera Benteng</span>
         </Link>
-        <nav aria-label="Menu utama" className="hidden flex-1 items-end gap-1 md:flex">
+        <nav aria-label="Menu utama" className="hidden flex-1 items-end gap-1 lg:flex">
           {daily.map((i) => (
             <NavLink key={i.path} to={i.path} className={({ isActive }) => `top-tab ${isActive ? "top-tab-on" : ""}`}>
               {i.label}<Count n={badges[i.path]} urgent={i.path === "/kejadian"} />
@@ -83,16 +84,17 @@ export function ModernBars({ items, badges, name, role, onTheme, onLogout }: Pro
           ))}
           <Dropdown label="Kelola" active={manage.some((i) => i.path === pathname)}>{manage.map(row)}</Dropdown>
         </nav>
-        <div className="hidden items-end md:flex">
+        <div className="hidden items-end lg:flex">
           <Dropdown label={name.split(" ")[0] || role}>
             <div className="border-b border-outline-variant px-4 py-2"><div className="font-semibold">{name}</div><div className="text-sm text-muted">{role}</div></div>
             {account}
           </Dropdown>
         </div>
+        </div>
       </header>
 
       {more && (
-        <div className="fixed inset-0 z-30 flex flex-col justify-end md:hidden">
+        <div className="fixed inset-0 z-30 flex flex-col justify-end lg:hidden">
           <button type="button" aria-label="Tutup menu" className="flex-1 bg-ink/50" onClick={() => setMore(false)} />
           <div className="max-h-[75dvh] overflow-y-auto rounded-t-lg bg-surface pb-[72px] pt-2">
             {rest.map(row)}
@@ -100,7 +102,7 @@ export function ModernBars({ items, badges, name, role, onTheme, onLogout }: Pro
           </div>
         </div>
       )}
-      <nav aria-label="Menu" className="no-print relative z-40 order-last flex shrink-0 border-t border-outline bg-surface pb-[env(safe-area-inset-bottom)] md:hidden">
+      <nav aria-label="Menu" className="no-print relative z-40 order-last flex shrink-0 border-t border-outline bg-surface pb-[env(safe-area-inset-bottom)] lg:hidden">
         {onPhone.map((i) => (
           <NavLink key={i.path} to={i.path} className={({ isActive }) => `phone-tab ${isActive && !more ? "phone-tab-on" : ""}`}>
             <span className="relative"><Icon name={i.icon} size={24} /><span className="absolute -right-4 -top-2"><Count n={badges[i.path]} urgent={i.path === "/kejadian"} /></span></span>

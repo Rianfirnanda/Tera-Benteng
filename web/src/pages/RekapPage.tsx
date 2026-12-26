@@ -9,7 +9,7 @@ import {
 import { downloadCsv } from "../utils/csv";
 import { addDaysKey, toDateKey } from "../utils/date";
 import { officerRows } from "../utils/sla";
-import { DIVISION_TABS, Empty, Notice, PageHeader, Tabs, divisionLabel } from "../components/ui";
+import { DivisionFilter, Empty, Notice, PageHeader, divisionLabel } from "../components/ui";
 
 const monthEnd = (ym: string) => {
   const [y, m] = ym.split("-").map(Number);
@@ -63,11 +63,11 @@ export default function RekapPage() {
       </PageHeader>
       <div className="flex flex-wrap items-center gap-3">
         <input type="month" aria-label="Bulan" max={today.slice(0, 7)} value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} className="input !w-auto" />
-        <div className="no-print"><Tabs value={division} onChange={setDivision} options={DIVISION_TABS} /></div>
+        <div className="no-print"><DivisionFilter value={division} onChange={setDivision} /></div>
       </div>
       {all.some((c) => c.error) && <Notice tone="warning">Sebagian data gagal dimuat. Muat ulang halaman.</Notice>}
       <div className="panel overflow-x-auto">
-        <table className="table-flat min-w-[680px]">
+        <table className="table-flat hidden sm:table print:table">
           <thead>
             <tr><th>Nama</th><th className="text-right">Hadir</th><th className="text-right">Laporan</th><th className="text-right">Diterima</th><th className="text-right">Diminta ulang</th><th className="text-right">Nilai</th></tr>
           </thead>
@@ -84,6 +84,18 @@ export default function RekapPage() {
             ))}
           </tbody>
         </table>
+        <ul className="divide-y divide-outline-variant sm:hidden print:hidden">
+          {!loading && rows.map((r) => (
+            <li key={r.user.id} className="row flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="font-semibold">{r.user.nama}</div>
+                <div className="text-sm text-muted">Hadir {r.present} dari {r.expected} hari</div>
+                <div className="text-sm text-muted">{r.sent} laporan, {r.rejected} diminta ulang</div>
+              </div>
+              <div className="text-right"><div className="text-sm text-muted">Nilai</div><div className="font-head text-2xl font-semibold tabular-nums">{r.score}</div></div>
+            </li>
+          ))}
+        </ul>
         {loading ? <Empty>Memuat...</Empty> : rows.length === 0 && <Empty>Belum ada data.</Empty>}
       </div>
       <p className="text-sm text-muted">Nilai: kehadiran 25%, checklist tugas 35%, laporan diterima 25%, kejadian terselesaikan 15%.</p>

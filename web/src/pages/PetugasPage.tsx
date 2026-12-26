@@ -5,7 +5,7 @@ import { useAuth } from "../lib/AuthContext";
 import { useCollection } from "../lib/hooks/useCollection";
 import { COLLECTIONS, type Division, type UserProfileDoc, type UserRole, type UserStatus, type WithId } from "../lib/types";
 import { errorText } from "../lib/errors";
-import { DIVISION_TABS, Empty, Modal, Notice, PageHeader, StatusChip, Tabs, divisionLabel } from "../components/ui";
+import { DivisionFilter, Empty, Modal, Notice, PageHeader, StatusChip, divisionLabel } from "../components/ui";
 
 type User = WithId<UserProfileDoc>;
 type Editable = Pick<UserProfileDoc, "nama" | "nip" | "divisi" | "role" | "zoneName">;
@@ -121,22 +121,22 @@ export default function PetugasPage() {
     <div className="space-y-4">
       <PageHeader title="Petugas" />
       <p className="text-muted">Petugas baru cukup masuk dengan akun Google di aplikasi, lalu Anda setujui di sini.</p>
-      <div className="flex flex-wrap gap-3">
-        <Tabs value={division} onChange={setDivision} options={DIVISION_TABS} />
-        <input type="search" aria-label="Cari petugas" placeholder="Cari nama atau NIP" value={search} onChange={(e) => setSearch(e.target.value)} className="input !w-full sm:!w-72" />
+      <div className="flex gap-3">
+        <DivisionFilter value={division} onChange={setDivision} />
+        <input type="search" aria-label="Cari petugas" placeholder="Cari nama atau NIP" value={search} onChange={(e) => setSearch(e.target.value)} className="input min-w-0 flex-1 sm:!w-72 sm:flex-none" />
       </div>
       {error && <Notice tone="warning">Data gagal dimuat. Muat ulang halaman.</Notice>}
       {notice && <Notice tone="success">{notice}</Notice>}
       <div className="panel overflow-x-auto">
-        <table className="table-flat sm:min-w-[620px]">
-          <thead><tr><th>Nama</th><th className="hidden sm:table-cell">Peran</th><th className="hidden sm:table-cell">Unit</th><th>Status</th><th /></tr></thead>
+        <table className="table-flat">
+          <thead className="hidden sm:table-header-group"><tr><th>Nama</th><th className="hidden sm:table-cell">Peran</th><th className="hidden sm:table-cell">Unit</th><th className="hidden sm:table-cell">Status</th><th /></tr></thead>
           <tbody>
             {list.map((u) => (
               <tr key={u.id}>
-                <td><div className="font-semibold">{u.nama}</div><div className="text-xs text-muted">{u.nip}</div></td>
+                <td><div className="font-semibold">{u.nama}</div><div className="text-xs text-muted">{u.nip}<span className="sm:hidden">, {divisionLabel(u.divisi)}</span></div><div className="mt-1 sm:hidden"><StatusLabel status={u.status} /></div></td>
                 <td className="hidden sm:table-cell">{ROLE_LABEL[u.role]}</td>
                 <td className="hidden sm:table-cell">{divisionLabel(u.divisi)}</td>
-                <td><StatusLabel status={u.status} /></td>
+                <td className="hidden sm:table-cell"><StatusLabel status={u.status} /></td>
                 <td className="text-right">
                   <button type="button" onClick={() => { setNotice(null); setEditing(u); }} className={`${u.status === "PENDING" ? "btn-primary" : "btn-secondary"} btn-sm`}>
                     {u.status === "PENDING" ? "Periksa" : "Ubah"}

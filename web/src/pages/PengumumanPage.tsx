@@ -62,7 +62,7 @@ export default function PengumumanPage() {
     <div className="space-y-4">
       <PageHeader title="Pengumuman" />
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,520px)_1fr] lg:gap-10">
-        <form onSubmit={send} className="card card-pad-lg space-y-4">
+        <form onSubmit={send} className="box space-y-4">
           <div>
             <span className="label">Kirim ke</span>
             <Tabs value={target} onChange={setTarget} options={[{ value: "ALL", label: "Semua petugas" }, { value: "CLEANING", label: "Cleaning" }, { value: "SECURITY", label: "Security" }]} />

@@ -12,7 +12,7 @@ import {
   type IncidentTicketDoc,
   type UserProfileDoc,
 } from "../lib/types";
-import { formatDateKey, millis, toDateKey } from "../utils/date";
+import { clock, formatDateKey, millis, toDateKey } from "../utils/date";
 import Icon from "../components/Icon";
 import ControlSheet from "../components/ControlSheet";
 import { Empty, Notice, PageHeader, VerificationChip, divisionLabel } from "../components/ui";
@@ -68,7 +68,7 @@ export default function BerandaPage() {
   const present = new Map(attendance.data.map((a) => [a.userId, a]));
   const served = new Set(reports.data.filter((r) => r.verificationStatus !== "REJECTED").map((r) => r.checkpointId));
   const servedCount = checkpoints.data.filter((c) => served.has(c.id)).length;
-  const latest = [...reports.data].sort((a, b) => millis(b.createdAt) - millis(a.createdAt)).slice(0, 8);
+  const latest = [...reports.data].sort((a, b) => millis(b.createdAt) - millis(a.createdAt)).slice(0, 6);
   const sos = incidents.data.filter((i) => i.priority === "SOS");
   const all = [users, checkpoints, attendance, reports, pending, incidents];
   const loading = all.some((c) => c.loading);
@@ -77,7 +77,6 @@ export default function BerandaPage() {
   if (theme === "modern") {
     const here = officers.filter((o) => present.has(o.id)).length;
     const nothing = !loading && incidents.data.length + pending.data.length + (role === "MANAGER" ? waiting.length : 0) === 0;
-    const clock = (t?: string) => t?.replace(/\s*WIB$/, "") ?? "–";
     return (
       <div className="space-y-8">
         <div className="space-y-4">
@@ -107,22 +106,22 @@ export default function BerandaPage() {
           <section>
             <h2 className="panel-title">{loading ? "Kehadiran" : `${here} dari ${officers.length} petugas hadir`}</h2>
             <table className="sheet">
-              <thead><tr><th scope="col">Nama</th><th scope="col" className="w-16 text-right">Masuk</th><th scope="col" className="w-16 pr-2 text-right">Pulang</th></tr></thead>
+              <thead><tr><th scope="col">Nama</th><th scope="col" className="w-16 text-right">Masuk</th><th scope="col" className="w-16 text-right">Pulang</th></tr></thead>
               <tbody>
                 {officers.map((o) => {
                   const a = present.get(o.id);
                   return (
                     <tr key={o.id}>
-                      <th scope="row" className="py-1.5 pl-2 font-normal">
+                      <th scope="row" className="py-1.5 font-normal">
                         <span className="block font-semibold leading-5">{o.nama}</span>
                         <span className="block text-muted">{divisionLabel(o.divisi)}</span>
                       </th>
                       {a ? (
                         <>
                           <td className="text-right tabular-nums">{clock(a.checkInTimeLabel)}</td>
-                          <td className="pr-2 text-right tabular-nums">{clock(a.checkOutTimeLabel)}</td>
+                          <td className="text-right tabular-nums">{clock(a.checkOutTimeLabel)}</td>
                         </>
-                      ) : <td colSpan={2} className="pr-2 text-right font-semibold text-warning-text">{loading ? "" : "Belum absen"}</td>}
+                      ) : <td colSpan={2} className="text-right font-semibold text-warning-text">{loading ? "" : "Belum absen"}</td>}
                     </tr>
                   );
                 })}
@@ -166,7 +165,7 @@ export default function BerandaPage() {
           <h2 className="panel-title">Kehadiran</h2>
           <table className="table-flat">
             <thead>
-              <tr><th>Nama</th><th>Masuk</th><th>Pulang</th><th className="text-right">Tugas dikirim</th></tr>
+              <tr><th>Nama</th><th>Masuk</th><th>Pulang</th><th className="hidden text-right sm:table-cell">Tugas</th></tr>
             </thead>
             <tbody>
               {officers.map((o) => {
@@ -177,9 +176,9 @@ export default function BerandaPage() {
                       <div className="font-semibold">{o.nama}</div>
                       <div className="text-xs text-muted">{divisionLabel(o.divisi)}</div>
                     </td>
-                    <td className="tabular-nums">{a ? a.checkInTimeLabel : <span className="text-muted">Belum absen</span>}</td>
-                    <td className="tabular-nums">{a?.checkOutTimeLabel ?? "–"}</td>
-                    <td className="text-right tabular-nums">{reports.data.filter((r) => r.userId === o.id).length}</td>
+                    <td className="whitespace-nowrap tabular-nums">{a ? clock(a.checkInTimeLabel) : <span className="text-muted">Belum absen</span>}</td>
+                    <td className="tabular-nums">{clock(a?.checkOutTimeLabel)}</td>
+                    <td className="hidden text-right tabular-nums sm:table-cell">{reports.data.filter((r) => r.userId === o.id).length}</td>
                   </tr>
                 );
               })}
@@ -196,7 +195,7 @@ export default function BerandaPage() {
                 <Link to={`/laporan-tugas?id=${r.id}`} className="flex items-center justify-between gap-3 row hover:bg-surface-2">
                   <div className="min-w-0">
                     <div className="truncate font-semibold">{r.locationName}</div>
-                    <div className="truncate text-xs text-muted">{r.userName}, {r.timeLabel}</div>
+                    <div className="truncate text-xs text-muted">{r.userName}, {clock(r.timeLabel)}</div>
                   </div>
                   <VerificationChip status={r.verificationStatus} />
                 </Link>

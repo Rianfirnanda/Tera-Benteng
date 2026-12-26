@@ -50,3 +50,6 @@ export function normalizeDateLabel(label: string): string | null {
 export function millis(t?: { toMillis?: () => number } | null): number {
   return t?.toMillis?.() ?? Number.MAX_SAFE_INTEGER;
 }
+
+/** "07.10 WIB" menjadi "07.10"; semua jam di aplikasi ini WIB. */
+export const clock = (label?: string | null) => label?.replace(/\s*WIB$/, "") ?? "–";

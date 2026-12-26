@@ -85,7 +85,19 @@ export function Tabs<T extends string>({
   );
 }
 
-export const DIVISION_TABS = [
+/** Saringan unit: tab di laptop, pilihan ringkas di HP. */
+export function DivisionFilter({ value, onChange }: { value: "ALL" | Division; onChange: (v: "ALL" | Division) => void }) {
+  return (
+    <>
+      <div className="hidden sm:block"><Tabs value={value} onChange={onChange} options={DIVISION_TABS} /></div>
+      <select aria-label="Unit" value={value} onChange={(e) => onChange(e.target.value as "ALL" | Division)} className="input !w-auto shrink-0 sm:hidden">
+        {DIVISION_TABS.map((o) => <option key={o.value} value={o.value}>{o.value === "ALL" ? "Semua unit" : o.label}</option>)}
+      </select>
+    </>
+  );
+}
+
+const DIVISION_TABS = [
   { value: "ALL", label: "Semua" },
   { value: "CLEANING", label: "Cleaning" },
   { value: "SECURITY", label: "Security" },
@@ -122,21 +134,21 @@ export function Modal({
   );
 }
 
-/** Foto bukti; klik untuk memperbesar. */
-export function Photo({ path, alt, className = "h-64" }: { path?: string | null; alt: string; className?: string }) {
+/** Foto bukti; klik untuk memperbesar. [hug] = selebar fotonya, tanpa bidang kosong di samping. */
+export function Photo({ path, alt, className = "h-64", hug = false }: { path?: string | null; alt: string; className?: string; hug?: boolean }) {
   const { url, loading, error } = useStorageUrl(path);
   const [zoom, setZoom] = useState(false);
   if (!url) {
     return (
-      <div className={`grid w-full place-items-center rounded-md bg-surface-2 px-4 text-center text-sm text-muted ${className}`}>
+      <div className={`grid min-h-[128px] w-full place-items-center rounded-md bg-surface-2 px-4 text-center text-sm text-muted ${className}`}>
         {loading ? "Memuat foto..." : error ? "Foto tidak dapat dimuat" : "Tidak ada foto"}
       </div>
     );
   }
   return (
     <>
-      <button type="button" onClick={() => setZoom(true)} className="block w-full" title="Perbesar">
-        <img src={url} alt={alt} className={`w-full rounded-md bg-surface-2 object-contain ${className}`} />
+      <button type="button" onClick={() => setZoom(true)} className={hug ? "block max-w-full" : "block w-full"} title="Perbesar">
+        <img src={url} alt={alt} className={`rounded-md object-contain ${hug ? "w-auto max-w-full" : "w-full bg-surface-2"} ${className}`} />
       </button>
       {zoom && (
         <button

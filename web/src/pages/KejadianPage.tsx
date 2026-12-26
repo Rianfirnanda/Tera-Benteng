@@ -55,7 +55,7 @@ export default function KejadianPage() {
       {loading ? <Empty>Memuat...</Empty> : list.length === 0 ? (
         <Empty>{view === "OPEN" ? "Tidak ada kejadian yang perlu ditangani." : "Belum ada kejadian."}</Empty>
       ) : (
-        <ul className="panel divide-y divide-outline border-t border-outline">
+        <ul className="panel divide-y divide-outline-variant border-t border-outline">
           {list.map((t) => {
             const at = t.gpsLabel ? parseCoordPair(t.gpsLabel.split("(")[0]!) : null;
             return (

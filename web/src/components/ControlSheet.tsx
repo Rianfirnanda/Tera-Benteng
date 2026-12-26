@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import type { CheckpointDoc, ExecutionLogDoc, VerificationStatus, WithId } from "../lib/types";
+import { clock } from "../utils/date";
 import Icon, { type IconName } from "./Icon";
 import { divisionLabel } from "./ui";
 
@@ -14,7 +15,6 @@ const MARK: Record<VerificationStatus, { label: string; icon: IconName; cls: str
 };
 
 const hourOf = (r: Report) => Number(r.timeLabel.slice(0, 2));
-const clock = (label: string) => label.replace(/\s*WIB$/, "");
 
 function Mark({ report }: { report: Report }) {
   const m = MARK[report.verificationStatus];
@@ -55,15 +55,15 @@ export default function ControlSheet({ points, reports }: { points: Point[]; rep
               {hours.map((h) => (
                 <th key={h} scope="col" className={`slot ${h === now ? "slot-now" : ""}`}>{String(h).padStart(2, "0")}</th>
               ))}
-              <th scope="col" className="w-24 border-l pr-2 text-right">Terakhir</th>
+              <th scope="col" className="w-20 border-l text-right">Terakhir</th>
             </tr>
           </thead>
           {groups.map(({ d, list }) => (
             <tbody key={d}>
-              <tr><th scope="rowgroup" colSpan={hours.length + 2} className="bg-surface-2 px-2 py-1.5 font-semibold">{divisionLabel(d)}</th></tr>
+              <tr><th scope="rowgroup" colSpan={hours.length + 2} className="pb-1.5 pt-4 font-semibold text-primary">{divisionLabel(d)}</th></tr>
               {list.map((p) => (
                 <tr key={p.id}>
-                  <th scope="row" className="py-1.5 pl-2 pr-3 font-normal">
+                  <th scope="row" className="py-1.5 pr-3 font-normal">
                     <span className="block font-semibold leading-5">{p.title}</span>
                     <span className="block text-muted">{p.area}</span>
                   </th>
@@ -74,7 +74,7 @@ export default function ControlSheet({ points, reports }: { points: Point[]; rep
                       </div>
                     </td>
                   ))}
-                  <td className="border-l pl-3 pr-2 text-right">{lastTime(p)}</td>
+                  <td className="border-l pl-3 text-right">{lastTime(p)}</td>
                 </tr>
               ))}
             </tbody>
@@ -85,10 +85,10 @@ export default function ControlSheet({ points, reports }: { points: Point[]; rep
       <div className="md:hidden">
         {groups.map(({ d, list }) => (
           <section key={d}>
-            <h3 className="bg-surface-2 px-2 py-1.5 text-sm font-semibold">{divisionLabel(d)}</h3>
+            <h3 className="border-b border-outline pb-1.5 pt-4 text-sm font-semibold text-primary">{divisionLabel(d)}</h3>
             <ul className="divide-y divide-outline-variant">
               {list.map((p) => (
-                <li key={p.id} className="flex items-center justify-between gap-3 px-2 py-2.5">
+                <li key={p.id} className="flex items-center justify-between gap-3 py-2.5">
                   <div className="min-w-0">
                     <div className="truncate font-semibold">{p.title}</div>
                     <div className="truncate text-sm text-muted">{p.area}</div>

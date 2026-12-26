@@ -157,7 +157,14 @@
     @apply px-4 pt-4;
   }
   .row {
-    @apply px-2 py-3;
+    @apply py-3;
+  }
+  /* Kotak isian dan rincian: tanpa garis di Modern. */
+  .box {
+    @apply min-w-0;
+  }
+  [data-theme="klasik"] .box {
+    @apply rounded-md border border-outline bg-surface p-4 sm:p-5;
   }
   [data-theme="klasik"] .row {
     @apply px-4;
@@ -168,26 +175,26 @@
 
   /* Tombol: tinggi minimal 44–48 px, tanpa bayangan */
   .btn {
-    @apply inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded px-4 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-[48px];
+    @apply inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded px-4 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60;
   }
   .btn-primary {
-    @apply inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded bg-primary px-4 text-sm font-semibold text-white transition-colors hover:bg-launcher disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-[48px];
+    @apply inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded bg-primary px-4 text-sm font-semibold text-white transition-colors hover:bg-launcher disabled:cursor-not-allowed disabled:opacity-60;
   }
   .btn-success {
-    @apply inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded bg-success px-4 text-sm font-semibold text-white transition-colors hover:bg-success-text disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-[48px];
+    @apply inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded bg-success px-4 text-sm font-semibold text-white transition-colors hover:bg-success-text disabled:cursor-not-allowed disabled:opacity-60;
   }
   .btn-danger {
-    @apply inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded bg-danger px-4 text-sm font-semibold text-white transition-colors hover:bg-danger-text disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-[48px];
+    @apply inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded bg-danger px-4 text-sm font-semibold text-white transition-colors hover:bg-danger-text disabled:cursor-not-allowed disabled:opacity-60;
   }
   .btn-secondary {
-    @apply inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded border border-primary/45 bg-surface px-4 text-sm font-semibold text-primary transition-colors hover:bg-primary-container disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-[48px];
+    @apply inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded border border-primary/45 bg-surface px-4 text-sm font-semibold text-primary transition-colors hover:bg-primary-container disabled:cursor-not-allowed disabled:opacity-60;
   }
   .btn-sm {
-    @apply min-h-[40px] w-auto px-4 text-sm sm:min-h-[40px];
+    @apply w-auto whitespace-nowrap;
   }
 
   .input {
-    @apply min-h-[44px] w-full rounded border border-outline bg-surface px-3 text-sm text-ink placeholder:text-muted focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary sm:min-h-[48px];
+    @apply min-h-[44px] w-full rounded border border-outline bg-surface px-3 text-sm text-ink placeholder:text-muted focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary;
   }
   .label {
     @apply mb-1 block text-sm font-medium text-ink;
@@ -215,16 +222,16 @@
     @apply flex w-fit max-w-full overflow-x-auto rounded border border-outline bg-surface;
   }
   .tab {
-    @apply min-h-[44px] whitespace-nowrap border-r border-outline px-4 text-sm font-semibold text-ink last:border-r-0 hover:bg-surface-2 focus-visible:-outline-offset-2 sm:min-h-[46px];
+    @apply min-h-[44px] whitespace-nowrap border-r border-outline px-4 text-sm font-semibold text-ink last:border-r-0 hover:bg-surface-2 focus-visible:-outline-offset-2;
   }
   .tab[aria-pressed="true"] {
     @apply bg-primary text-white;
   }
   [data-theme="klasik"] .tabs {
-    @apply gap-1 border-0 bg-surface-high p-1;
+    @apply gap-1 border-0 bg-surface-high p-[3px];
   }
   [data-theme="klasik"] .tab {
-    @apply min-h-[36px] rounded-[6px] border-0 px-3 text-muted hover:text-ink;
+    @apply min-h-[38px] rounded-[6px] border-0 px-3 text-muted hover:text-ink;
   }
   [data-theme="klasik"] .tab[aria-pressed="true"] {
     @apply bg-surface text-ink shadow-sm;
@@ -255,9 +262,6 @@
   .sheet thead th {
     @apply h-9 border-outline font-semibold text-muted;
   }
-  .sheet thead th:first-child {
-    @apply pl-2;
-  }
   .sheet .slot {
     @apply w-12 min-w-[40px] border-l p-0 text-center tabular-nums;
   }
@@ -283,10 +287,10 @@
     line-height: 20px;
   }
   .table-flat tr > :first-child {
-    @apply pl-2;
+    @apply pl-0;
   }
   .table-flat tr > :last-child {
-    @apply pr-2;
+    @apply pr-0;
   }
   [data-theme="klasik"] .table-flat th {
     @apply py-3 text-xs;

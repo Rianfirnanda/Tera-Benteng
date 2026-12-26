@@ -173,7 +173,7 @@ export default function LokasiPage() {
           <DraggablePinMarker lat={mapLat} lng={mapLng} color="#005A9C" onMove={pick} />
         </MapContainer>
       </div>
-      <form onSubmit={handleSave} className="card card-pad-lg space-y-4">
+      <form onSubmit={handleSave} className="box space-y-4">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div>
             <label htmlFor="cfg-radius" className="label">Jarak absen maksimal (m)</label>
