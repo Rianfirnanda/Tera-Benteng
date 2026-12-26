@@ -46,12 +46,13 @@ private sealed interface PhotoLoadState {
 @Composable
 fun LocalPhotoPreview(
     photoPath: String?,
-    contentDescription: String,
+    contentDescription: String = "Foto",
     placeholderText: String = "Belum ada foto",
     height: Dp = 180.dp,
+    contentScale: ContentScale = ContentScale.Crop,
     modifier: Modifier = Modifier
 ) {
-    val loadState by produceState<PhotoLoadState>(initialValue = PhotoLoadState.Empty, key1 = photoPath) {
+    val loadState by produceState<PhotoLoadState>(initialValue = if (photoPath.isNullOrBlank()) PhotoLoadState.Empty else PhotoLoadState.Loading, key1 = photoPath) {
         val clean = photoPath?.trim().orEmpty()
         if (clean.isEmpty()) {
             value = PhotoLoadState.Empty
@@ -90,7 +91,7 @@ fun LocalPhotoPreview(
                 runCatching {
                     val file = File(clean.removePrefix("file://"))
                     if (!file.exists()) return@runCatching null
-                    val opts = BitmapFactory.Options().apply { inSampleSize = 2 }
+                    val opts = BitmapFactory.Options()
                     BitmapFactory.decodeFile(file.absolutePath, opts)?.asImageBitmap()
                 }.getOrNull()
             }
@@ -112,7 +113,7 @@ fun LocalPhotoPreview(
                 Image(
                     bitmap = state.bitmap,
                     contentDescription = contentDescription,
-                    contentScale = ContentScale.Crop,
+                    contentScale = contentScale,
                     modifier = Modifier.fillMaxSize()
                 )
             }
@@ -135,7 +136,7 @@ fun LocalPhotoPreview(
                         modifier = Modifier.size(28.dp)
                     )
                     Text(
-                        text = "Foto cloud tidak dapat dimuat",
+                        text = "Foto tidak dapat dimuat",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

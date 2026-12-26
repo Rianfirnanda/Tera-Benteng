@@ -6,20 +6,22 @@ import com.example.data.Division
 import com.example.data.IncidentPriority
 import com.example.data.ProofMode
 import com.example.data.TaskFrequency
+import com.example.data.UserProfile
+import com.example.data.WorkTime
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.snapshots
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.tasks.await
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
+import kotlinx.coroutines.withTimeoutOrNull
 
 class SipantauFirestoreRepository(
     private val db: FirebaseFirestore,
@@ -38,14 +40,9 @@ class SipantauFirestoreRepository(
         return current
     }
 
-    fun todayDateKey(): String =
-        SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
-
-    fun todayDateLabel(): String =
-        SimpleDateFormat("dd MMM yyyy", Locale("id", "ID")).format(Date())
-
-    fun currentTimeWib(): String =
-        "${SimpleDateFormat("HH.mm", Locale("id", "ID")).format(Date())} WIB"
+    fun todayDateKey(): String = WorkTime.dateKey()
+    fun todayDateLabel(): String = WorkTime.dateLabel()
+    fun currentTimeWib(): String = WorkTime.timeLabel()
 
     // -------------------------------------------------------------------------
     // Real-time snapshot observers (using ServerTimestampBehavior.ESTIMATE)
@@ -70,6 +67,8 @@ class SipantauFirestoreRepository(
     fun observeUserProfile(userId: String): Flow<UserProfileDoc?> =
         db.collection("users").document(userId)
             .snapshots()
+            // Saat offline tanpa cache, "tidak ada" berarti belum tahu, bukan belum terdaftar.
+            .filter { it.exists() || !it.metadata.isFromCache }
             .map { snapshot ->
                 if (snapshot.exists()) {
                     runCatching {
@@ -128,9 +127,11 @@ class SipantauFirestoreRepository(
                 }.sortedByDescending { it.createdAt?.seconds ?: 0L }
             }
 
-    fun observeGuestLogs(userId: String): Flow<List<GuestLogDoc>> =
+    /** Buku tamu dipakai bersama semua petugas Security. */
+    fun observeGuestLogs(): Flow<List<GuestLogDoc>> =
         db.collection("guest_logs")
-            .whereEqualTo("createdByUid", userId)
+            .orderBy("createdAt", Query.Direction.DESCENDING)
+            .limit(100)
             .snapshots()
             .map { snap ->
                 snap.documents.mapNotNull { doc ->
@@ -226,43 +227,11 @@ class SipantauFirestoreRepository(
             "zoneName" to zoneName.trim().ifBlank { "Area Kantor BPS" },
             "supervisorName" to supervisorName.trim().ifBlank { "Supervisor BPS" },
             "deviceId" to deviceId.trim().ifBlank { "ANDROID" },
-            "status" to "ACTIVE",
+            "status" to "PENDING",
             "createdAt" to FieldValue.serverTimestamp(),
             "updatedAt" to FieldValue.serverTimestamp()
         )
         db.collection("users").document(userId).set(payload).await()
-    }
-
-    suspend fun updateUserProfile(
-        userId: String,
-        nip: String,
-        nama: String,
-        division: Division,
-        shiftCode: String,
-        shiftTimeRange: String,
-        zoneName: String,
-        supervisorName: String,
-        deviceId: String
-    ): Result<Unit> = runFirestoreWrite(OperationType.UPDATE, "users/$userId") {
-        requireUid(userId)
-        val jabatan = if (division == Division.SECURITY) {
-            "Petugas Security"
-        } else {
-            "Petugas Cleaning Service"
-        }
-        val updates = mapOf<String, Any>(
-            "nip" to nip.trim(),
-            "nama" to nama.trim(),
-            "divisi" to division.name,
-            "jabatan" to jabatan,
-            "shiftCode" to shiftCode.trim().ifBlank { "Pagi" },
-            "shiftTimeRange" to shiftTimeRange.trim().ifBlank { "07.00 - 15.00 WIB" },
-            "zoneName" to zoneName.trim().ifBlank { "Area Kantor BPS" },
-            "supervisorName" to supervisorName.trim().ifBlank { "Supervisor BPS" },
-            "deviceId" to deviceId.trim().ifBlank { "ANDROID" },
-            "updatedAt" to FieldValue.serverTimestamp()
-        )
-        db.collection("users").document(userId).update(updates).await()
     }
 
     suspend fun bindDeviceId(
@@ -334,7 +303,8 @@ class SipantauFirestoreRepository(
     ): Result<Unit> = runFirestoreWrite(OperationType.CREATE, "attendance_logs") {
         requireUid(userId)
         val dateKey = todayDateKey()
-        val docRef = db.collection("attendance_logs").document()
+        // Satu absensi per orang per hari; aturan server mewajibkan pola ID ini.
+        val docRef = db.collection("attendance_logs").document("${userId}_$dateKey")
         val raw = mapOf<String, Any?>(
             "userId" to userId,
             "userName" to userName,
@@ -491,37 +461,6 @@ class SipantauFirestoreRepository(
         docRef.set(raw as Map<String, Any>).await()
     }
 
-    suspend fun addShiftSchedule(
-        userId: String,
-        dayLabel: String,
-        dateLabel: String,
-        timeRange: String,
-        shiftName: String,
-        division: Division
-    ): Result<Unit> = runFirestoreWrite(OperationType.CREATE, "shift_schedules") {
-        requireUid(userId)
-        val docRef = db.collection("shift_schedules").document()
-        val payload = mapOf<String, Any>(
-            "userId" to userId,
-            "dayLabel" to dayLabel.trim(),
-            "dateLabel" to dateLabel.trim(),
-            "timeRange" to timeRange.trim(),
-            "shiftName" to shiftName.trim(),
-            "division" to division.name,
-            "createdAt" to FieldValue.serverTimestamp(),
-            "updatedAt" to FieldValue.serverTimestamp()
-        )
-        docRef.set(payload).await()
-    }
-
-    suspend fun deleteShiftSchedule(
-        userId: String,
-        scheduleId: String
-    ): Result<Unit> = runFirestoreWrite(OperationType.DELETE, "shift_schedules/$scheduleId") {
-        requireUid(userId)
-        db.collection("shift_schedules").document(scheduleId).delete().await()
-    }
-
     suspend fun updateExecutionPhotoRefs(
         userId: String,
         execDocId: String,
@@ -585,17 +524,113 @@ class SipantauFirestoreRepository(
         ).await()
     }
 
-    private suspend inline fun runFirestoreWrite(
+    // -------------------------------------------------------------------------
+    // Pemantauan & tindakan Supervisor / Manajer
+    // -------------------------------------------------------------------------
+
+    private inline fun <reified T : Any> Query.docs(): Flow<List<T>> = snapshots().map { snap ->
+        snap.documents.mapNotNull { doc ->
+            runCatching { doc.toObject(T::class.java, DocumentSnapshot.ServerTimestampBehavior.ESTIMATE) }.getOrNull()
+        }
+    }
+
+    fun observeUsers(): Flow<List<UserProfileDoc>> = db.collection("users").docs()
+
+    fun observeAllCheckpoints(): Flow<List<CheckpointDoc>> = db.collection("checkpoints").docs()
+
+    fun observeAttendanceSince(dateKey: String): Flow<List<AttendanceLogDoc>> =
+        db.collection("attendance_logs").whereGreaterThanOrEqualTo("dateKey", dateKey).docs()
+
+    fun observeReportsSince(dateKey: String): Flow<List<ExecutionLogDoc>> =
+        db.collection("execution_logs").whereGreaterThanOrEqualTo("dateKey", dateKey).docs()
+
+    fun observePendingReports(): Flow<List<ExecutionLogDoc>> =
+        db.collection("execution_logs").whereEqualTo("verificationStatus", "PENDING").docs()
+
+    fun observeAllIncidents(): Flow<List<IncidentTicketDoc>> =
+        db.collection("incident_tickets").orderBy("createdAt", Query.Direction.DESCENDING).limit(100).docs()
+
+    suspend fun verifyReport(staffId: String, reportId: String, rejectionReason: String?): Result<Unit> =
+        runFirestoreWrite(OperationType.UPDATE, "execution_logs/$reportId") {
+            requireUid(staffId)
+            db.collection("execution_logs").document(reportId).update(
+                mapOf(
+                    "verificationStatus" to if (rejectionReason == null) "APPROVED" else "REJECTED",
+                    "verifiedBy" to staffId,
+                    "verifiedAt" to currentTimeWib(),
+                    "rejectionReason" to (rejectionReason?.trim()?.take(300) ?: FieldValue.delete()),
+                    "updatedAt" to FieldValue.serverTimestamp()
+                )
+            ).await()
+        }
+
+    suspend fun resolveIncident(ticketId: String): Result<Unit> =
+        runFirestoreWrite(OperationType.UPDATE, "incident_tickets/$ticketId") {
+            db.collection("incident_tickets").document(ticketId)
+                .update(mapOf("resolved" to true, "updatedAt" to FieldValue.serverTimestamp())).await()
+        }
+
+    suspend fun sendAnnouncement(
+        sender: UserProfile,
+        title: String,
+        body: String,
+        division: Division?,
+        urgent: Boolean
+    ): Result<Unit> = runFirestoreWrite(OperationType.CREATE, "broadcast_notifications") {
+        requireUid(sender.userId)
+        db.collection("broadcast_notifications").document().set(
+            mapOf(
+                "title" to title.trim().take(100),
+                "body" to body.trim().take(500),
+                "targetDivision" to (division?.name ?: "ALL"),
+                "priority" to if (urgent) "URGENT" else "NORMAL",
+                "senderUid" to sender.userId,
+                "senderName" to sender.name.take(100),
+                "senderRole" to sender.role,
+                "createdAt" to FieldValue.serverTimestamp()
+            )
+        ).await()
+    }
+
+    /** Khusus Manajer: setujui, nonaktifkan, atau lepas ikatan HP. */
+    suspend fun updateAccount(userId: String, status: String? = null, resetDevice: Boolean = false): Result<Unit> =
+        runFirestoreWrite(OperationType.UPDATE, "users/$userId") {
+            val updates = mutableMapOf<String, Any>("updatedAt" to FieldValue.serverTimestamp())
+            if (status != null) updates["status"] = status
+            if (resetDevice) updates["deviceId"] = ""
+            db.collection("users").document(userId).update(updates).await()
+        }
+
+    suspend fun saveDeviceToken(userId: String, installId: String, token: String): Result<Unit> =
+        runFirestoreWrite(OperationType.WRITE, "device_tokens") {
+            requireUid(userId)
+            db.collection("device_tokens").document(installId).set(
+                mapOf("uid" to userId, "token" to token, "updatedAt" to FieldValue.serverTimestamp())
+            ).await()
+        }
+
+    suspend fun removeDeviceToken(installId: String): Result<Unit> =
+        runFirestoreWrite(OperationType.DELETE, "device_tokens") {
+            db.collection("device_tokens").document(installId).delete().await()
+        }
+
+    private suspend fun runFirestoreWrite(
         operationType: OperationType,
         path: String,
         block: suspend () -> Unit
     ): Result<Unit> = try {
-        block()
+        // Tanpa sinyal, Firestore menyimpan data di HP dan mengirimnya sendiri nanti,
+        // jadi jangan biarkan pengguna menunggu balasan server tanpa akhir.
+        withTimeoutOrNull(WRITE_WAIT_MILLIS) { block() }
         Result.success(Unit)
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
         FirestoreErrorHandler.handleFirestoreError(e, operationType, path)
         Result.failure(e)
+    }
+
+    private companion object {
+        const val WRITE_WAIT_MILLIS = 15_000L
     }
 }

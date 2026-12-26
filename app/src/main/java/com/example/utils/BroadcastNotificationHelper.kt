@@ -41,6 +41,7 @@ object BroadcastNotificationHelper {
 
     const val EXTRA_OPEN_BROADCAST_INBOX = "open_broadcast_inbox"
     const val EXTRA_BROADCAST_ID = "broadcast_id"
+    const val EXTRA_OPEN_ROUTE = "open_route"
 
     private fun stableNotificationId(id: String): Int {
         val raw = id.hashCode() and 0x7FFFFFFF
@@ -75,10 +76,10 @@ object BroadcastNotificationHelper {
 
             val normalChannel = NotificationChannel(
                 CHANNEL_NORMAL_ID,
-                "Pengumuman Operasional",
+                "Pengumuman",
                 NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
-                description = "Pesan broadcast dan pengingat rutin dari Supervisor/Manajer."
+                description = "Pengumuman dari Supervisor atau Manajer."
                 setShowBadge(true)
                 enableLights(true)
                 lightColor = BADGE_ACCENT_COLOR
@@ -86,10 +87,10 @@ object BroadcastNotificationHelper {
 
             val urgentChannel = NotificationChannel(
                 CHANNEL_URGENT_ID,
-                "Pengumuman Penting & Mendesak",
+                "Penting dan darurat",
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = "Instruksi mendesak dari pimpinan yang muncul di atas layar."
+                description = "Kejadian darurat dan pengumuman penting."
                 setShowBadge(true)
                 enableLights(true)
                 lightColor = BADGE_ACCENT_COLOR
@@ -218,6 +219,22 @@ object BroadcastNotificationHelper {
         }
     }
 
+    /**
+     * Pesan dari FCM. ID notifikasi berasal dari ID dokumen, jadi pesan yang sama lewat
+     * listener Firestore tidak muncul dua kali.
+     */
+    @Synchronized
+    fun showPush(context: Context, notif: BroadcastNotification, route: String?): Boolean {
+        ensureChannels(context)
+        if (route != null) return showSystemNotification(context, notif, route = route)
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val delivered = prefs.getStringSet(KEY_DELIVERED_IDS, emptySet()).orEmpty()
+        if (notif.id in delivered) return false
+        val shown = showSystemNotification(context, notif)
+        if (shown) prefs.edit().putStringSet(KEY_DELIVERED_IDS, delivered + notif.id).apply()
+        return shown
+    }
+
     fun getReadIds(context: Context): Set<String> = try {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs.getStringSet(KEY_READ_IDS, emptySet())?.toSet() ?: emptySet()
@@ -264,11 +281,12 @@ object BroadcastNotificationHelper {
     private fun buildOpenInboxPendingIntent(
         context: Context,
         requestCode: Int,
-        broadcastId: String? = null
+        broadcastId: String? = null,
+        route: String? = null
     ): PendingIntent? = try {
         val intent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            putExtra(EXTRA_OPEN_BROADCAST_INBOX, true)
+            if (route != null) putExtra(EXTRA_OPEN_ROUTE, route) else putExtra(EXTRA_OPEN_BROADCAST_INBOX, true)
             if (!broadcastId.isNullOrBlank()) {
                 putExtra(EXTRA_BROADCAST_ID, broadcastId)
             }
@@ -294,8 +312,7 @@ object BroadcastNotificationHelper {
             val hasUrgent = unreadItems.any { it.isUrgent }
             val channelId = if (hasUrgent) CHANNEL_URGENT_ID else CHANNEL_NORMAL_ID
             val inboxStyle = NotificationCompat.InboxStyle()
-                .setBigContentTitle("$unreadCount notifikasi belum dibaca")
-                .setSummaryText("Tera Benteng · Pengumuman")
+                .setBigContentTitle("$unreadCount pengumuman belum dibaca")
             unreadItems.take(5).forEach { item ->
                 val prefix = if (item.isUrgent) "[PENTING] " else ""
                 val safeTitle = item.title.take(100)
@@ -341,7 +358,8 @@ object BroadcastNotificationHelper {
     fun showSystemNotification(
         context: Context,
         notif: BroadcastNotification,
-        badgeCount: Int = 1
+        badgeCount: Int = 1,
+        route: String? = null
     ): Boolean {
         if (!canPostNotifications(context)) return false
         return try {
@@ -354,7 +372,6 @@ object BroadcastNotificationHelper {
             val notifId = stableNotificationId(notif.id)
             val safeTitle = notif.title.take(100)
             val safeBody = notif.body.take(500)
-            val safeSender = notif.senderName.take(60).ifBlank { "Admin" }
             val safeDefaults = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O && notif.isUrgent) {
                 if (hasVibratePermission(context)) {
                     NotificationCompat.DEFAULT_SOUND or
@@ -370,10 +387,10 @@ object BroadcastNotificationHelper {
             val builder = NotificationCompat.Builder(context, channelId)
                 .setSmallIcon(R.drawable.ic_notification_bell)
                 .setColor(BADGE_ACCENT_COLOR)
-                .setContentTitle(if (notif.isUrgent) "PENTING: $safeTitle" else safeTitle)
+                .setContentTitle(safeTitle)
                 .setContentText(safeBody)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(safeBody))
-                .setSubText("Dari $safeSender")
+                .setSubText(notif.senderName.take(60).ifBlank { null })
                 .setPriority(priority)
                 .setGroup(GROUP_KEY)
                 .setNumber(badgeCount.coerceAtLeast(1))
@@ -384,7 +401,7 @@ object BroadcastNotificationHelper {
                 builder.setDefaults(safeDefaults)
             }
 
-            buildOpenInboxPendingIntent(context, notifId, notif.id)?.let {
+            buildOpenInboxPendingIntent(context, notifId, notif.id, route)?.let {
                 builder.setContentIntent(it)
             }
 

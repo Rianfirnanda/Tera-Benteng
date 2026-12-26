@@ -1,4 +1,24 @@
-# Panduan Aktivasi Produksi 100% — Tera Benteng
+# Panduan Aktivasi Produksi — Tera Benteng
+
+## 0. Memperbarui ke versi 10.0
+
+Aturan server versi ini **tidak cocok dengan aplikasi versi lama** (absen dan pendaftaran dari versi lama ditolak).
+Lakukan berurutan, sebaiknya di luar jam kerja:
+
+1. Deploy server dari root repo (sekali `firebase login` dengan akun pemilik proyek):
+   ```bash
+   (cd functions && npm ci)
+   firebase deploy --project tera-benteng --only firestore:rules,firestore:indexes,storage,functions
+   ```
+2. Deploy web (bagian 3).
+3. Pasang APK 10.0 di semua HP. Buka aplikasi sekali dan izinkan notifikasi supaya HP terdaftar menerima push.
+
+### Notifikasi push
+Dikirim oleh Cloud Functions di folder `functions/` untuk pengumuman, kejadian, laporan yang diminta ulang, dan pendaftar baru.
+Perlu paket **Blaze**. Jika deploy lewat GitHub Actions, Service Account perlu peran: *Cloud Functions Admin*,
+*Service Account User*, *Cloud Build Editor*, *Artifact Registry Administrator*, *Eventarc Admin*, *Service Usage Consumer*, *Firebase Rules Admin*.
+
+Push tidak sampai kalau aplikasi dimatikan lewat **Paksa berhenti**. Pada HP Xiaomi, Oppo, Vivo, dan Realme, nyalakan **Mulai otomatis** untuk Tera Benteng.
 
 Seluruh kode Android, Dashboard Web, pemindai QR kamera (ML Kit), unggah foto ke Firebase Storage, indeks Firestore, aturan keamanan, dan alur otomatis GitHub Actions **sudah siap di repositori ini**. Aturan Firestore (`firestore.rules`) juga sudah di-deploy ke proyek `tera-benteng`.
 
@@ -42,6 +62,6 @@ firebase deploy --project tera-benteng --only hosting --config web/firebase.host
 
 ## 4. Uji Akhir Lapangan (HP Fisik)
 1. Login Google di Android & Web dengan akun yang sama.
-2. Buat 1 titik QR baru di Dashboard Web (`QR Checkpoint`), cetak/tampilkan di layar, lalu pindai dari menu **Scan QR** (Cleaning) atau **Patroli QR** (Security) di Android.
-3. Lakukan Check-in GPS di kantor BPS, unggah foto bukti, lalu pastikan foto muncul di menu **Audit Foto** Dashboard Web.
-4. Uji tombol **Tolak / Minta Perbaikan** di Web dan pastikan kartu di Android otomatis menampilkan alasan penolakan serta bisa dikirim ulang.
+2. Buat 1 titik QR baru di Dashboard Web (`Titik QR`), cetak/tampilkan di layar, lalu pindai dari menu **Scan QR** di Android.
+3. Absen di kantor, kirim satu laporan, lalu pastikan fotonya muncul di menu **Laporan Tugas** di web.
+4. Tekan **Minta ulang** di web atau aplikasi Supervisor; petugas harus menerima notifikasi walau aplikasinya ditutup.

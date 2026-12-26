@@ -18,12 +18,11 @@ import com.example.data.TaskFrequency
 import com.example.data.TaskStatus
 import com.example.data.UserProfile
 import com.example.data.VerificationStatus
+import com.example.data.WorkTime
 import com.google.firebase.Timestamp
 import com.google.firebase.firestore.DocumentId
 import com.google.firebase.firestore.IgnoreExtraProperties
 import com.google.firebase.firestore.ServerTimestamp
-import java.text.SimpleDateFormat
-import java.util.Locale
 
 @Keep
 @IgnoreExtraProperties
@@ -58,12 +57,17 @@ data class UserProfileDoc(
             roleLabel = jabatan.ifBlank {
                 if (division == Division.SECURITY) "Petugas Security" else "Petugas Cleaning Service"
             },
+            email = email,
             siteName = siteName.ifBlank { OfficeConfig.OFFICE_NAME },
             shiftCode = shiftCode,
             shiftTimeRange = shiftTimeRange,
             zoneName = zoneName.ifBlank { "Area Kantor BPS" },
             supervisorName = supervisorName.ifBlank { "Supervisor BPS" },
-            statusLabel = if (status == "ACTIVE") "Aktif" else "Nonaktif",
+            statusLabel = when (status) {
+                "ACTIVE" -> "Aktif"
+                "PENDING" -> "Menunggu persetujuan"
+                else -> "Nonaktif"
+            },
             deviceId = deviceId.trim(),
             status = status.ifBlank { "ACTIVE" }.uppercase()
         )
@@ -92,17 +96,15 @@ data class CheckpointDoc(
     @ServerTimestamp val updatedAt: Timestamp? = null
 ) {
     fun toDomain(
-        completedTodayLog: ExecutionLogDoc? = null,
+        currentLog: ExecutionLogDoc? = null,
         draftCheckedIds: Set<String> = emptySet(),
-        draftProofMode: ProofMode? = null,
         draftBeforePath: String? = null,
         draftAfterPath: String? = null
     ): CheckpointTask {
         val div = runCatching { Division.valueOf(division) }.getOrDefault(Division.CLEANING)
         val freq = runCatching { TaskFrequency.valueOf(frequency) }.getOrDefault(TaskFrequency.DAILY)
         val baseProof = runCatching { ProofMode.valueOf(proofMode) }.getOrDefault(ProofMode.AFTER_ONLY)
-        val effectiveProof = draftProofMode ?: baseProof
-        val status = when (completedTodayLog?.verificationStatus) {
+        val status = when (currentLog?.verificationStatus) {
             "APPROVED" -> TaskStatus.DONE
             "REJECTED" -> TaskStatus.REJECTED
             "PENDING" -> TaskStatus.DONE
@@ -117,7 +119,7 @@ data class CheckpointDoc(
             ChecklistItem(
                 id = itemId,
                 label = label,
-                isChecked = status == TaskStatus.DONE || itemId in draftCheckedIds
+                isChecked = itemId in draftCheckedIds
             )
         }
         return CheckpointTask(
@@ -130,15 +132,15 @@ data class CheckpointDoc(
             scheduleWindow = scheduleWindow,
             slaMinutes = slaMinutes.toInt(),
             status = status,
-            completedAt = completedTodayLog?.timeLabel,
+            completedAt = currentLog?.timeLabel,
             checklist = items,
-            note = completedTodayLog?.summary,
-            rejectionReason = completedTodayLog?.rejectionReason?.takeIf { it.isNotBlank() },
-            verifiedBy = completedTodayLog?.verifiedBy?.takeIf { it.isNotBlank() },
-            verifiedAt = completedTodayLog?.verifiedAt?.takeIf { it.isNotBlank() },
-            proofMode = effectiveProof,
-            beforePhotoPath = draftBeforePath ?: completedTodayLog?.beforePhotoRef,
-            afterPhotoPath = draftAfterPath ?: completedTodayLog?.afterPhotoRef,
+            note = currentLog?.summary,
+            rejectionReason = currentLog?.rejectionReason?.takeIf { it.isNotBlank() },
+            verifiedBy = currentLog?.verifiedBy?.takeIf { it.isNotBlank() },
+            verifiedAt = currentLog?.verifiedAt?.takeIf { it.isNotBlank() },
+            proofMode = baseProof,
+            beforePhotoPath = draftBeforePath ?: currentLog?.beforePhotoRef.takeIf { status == TaskStatus.DONE },
+            afterPhotoPath = draftAfterPath ?: currentLog?.afterPhotoRef.takeIf { status == TaskStatus.DONE },
             routeOrder = routeOrder.toInt(),
             latitude = latitude,
             longitude = longitude,
@@ -160,13 +162,13 @@ data class ShiftScheduleDoc(
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 ) {
-    fun toDomain(todayDateLabel: String): ShiftScheduleItem = ShiftScheduleItem(
+    fun toDomain(todayDateKey: String): ShiftScheduleItem = ShiftScheduleItem(
         id = id,
         dayLabel = dayLabel,
         dateLabel = dateLabel,
         timeRange = timeRange,
         shiftName = shiftName,
-        isToday = dateLabel.equals(todayDateLabel, ignoreCase = true)
+        isToday = WorkTime.normalizeDateLabel(dateLabel) == todayDateKey
     )
 }
 
@@ -255,7 +257,12 @@ data class ExecutionLogDoc(
             rejectionReason = rejectionReason,
             beforePhotoPath = beforePhotoRef,
             afterPhotoPath = afterPhotoRef,
-            gpsLabel = gpsLabel
+            gpsLabel = gpsLabel,
+            userId = userId,
+            userName = userName,
+            dateKey = dateKey,
+            checkpointId = checkpointId,
+            createdAtMillis = createdAt?.toDate()?.time ?: 0L
         )
     }
 }
@@ -313,9 +320,11 @@ data class IncidentTicketDoc(
             location = location,
             priority = prio,
             description = description,
-            reportedAt = reportedAt,
+            reportedAt = createdAt?.toDate()?.time?.let(WorkTime::dateTime) ?: reportedAt,
             isResolved = resolved,
-            photoPath = photoRef
+            photoPath = photoRef,
+            reporterName = pelaporNama,
+            gpsLabel = gpsLabel
         )
     }
 }
@@ -348,11 +357,6 @@ data class BroadcastNotificationDoc(
 ) {
     fun toDomain(): BroadcastNotification {
         val date = createdAt?.toDate()
-        val label = if (date != null) {
-            SimpleDateFormat("dd MMM yyyy · HH.mm 'WIB'", Locale.forLanguageTag("id-ID")).format(date)
-        } else {
-            "Baru saja"
-        }
         return BroadcastNotification(
             id = id,
             title = title,
@@ -362,7 +366,7 @@ data class BroadcastNotificationDoc(
             senderName = senderName.ifBlank { "Admin" },
             senderRole = senderRole.ifBlank { "SUPERVISOR" }.uppercase(),
             createdAtMillis = date?.time ?: 0L,
-            sentAtLabel = label
+            sentAtLabel = WorkTime.dateTime(date?.time ?: 0L)
         )
     }
 }

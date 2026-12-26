@@ -83,25 +83,25 @@ class SyncAndQrUnitTest {
             afterPhotoRef = "executions/u1/2026-12-21/proof.jpg"
         )
 
-        val mapped = cp.toDomain(completedTodayLog = rejectedLog)
+        val mapped = cp.toDomain(currentLog = rejectedLog)
         assertEquals(TaskStatus.REJECTED, mapped.status)
         assertEquals("Sudah dibersihkan pagi ini.", mapped.note)
         assertEquals("Minta Perbaikan: sudut dekat wastafel masih basah", mapped.rejectionReason)
         assertEquals("sup_uid_123", mapped.verifiedBy)
         assertEquals("2026-12-21T08:30:00Z", mapped.verifiedAt)
-        assertEquals("executions/u1/2026-12-21/proof.jpg", mapped.afterPhotoPath)
+        assertNull(mapped.afterPhotoPath) // foto yang ditolak harus diambil ulang
         assertNotNull(mapped.rejectionReason)
     }
 
     @Test
-    fun `user profile role controls checkpoint management permission`() {
+    fun `user profile role controls staff access`() {
         val officer = UserProfileDoc(id = "u1", nama = "Budi", role = "OFFICER").toDomain()
         val supervisor = UserProfileDoc(id = "u2", nama = "Ani", role = "SUPERVISOR").toDomain()
         val manager = UserProfileDoc(id = "u3", nama = "Rian", role = "MANAGER").toDomain()
 
-        assertFalse(officer.canManageCheckpoints)
-        assertTrue(supervisor.canManageCheckpoints)
-        assertTrue(manager.canManageCheckpoints)
+        assertFalse(officer.isStaff)
+        assertTrue(supervisor.isStaff)
+        assertTrue(manager.isStaff)
     }
 
     @Test
@@ -307,10 +307,10 @@ class SyncAndQrUnitTest {
             id = "b1",
             title = "Apel pagi",
             body = "Kumpul di lobi",
-            createdAt = Timestamp(Date(0L))
+            createdAt = Timestamp(Date(1_797_800_000_000L))
         ).toDomain()
 
-        assertEquals(0L, item.createdAtMillis)
-        assertTrue(item.sentAtLabel, item.sentAtLabel.endsWith(" WIB"))
+        assertEquals(1_797_800_000_000L, item.createdAtMillis)
+        assertTrue(item.sentAtLabel, Regex("""\d{1,2} \S+, \d{2}\.\d{2}""").matches(item.sentAtLabel))
     }
 }

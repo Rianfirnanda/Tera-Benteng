@@ -65,19 +65,19 @@ object QrMatcher {
 
         if (!gps.isPermissionGranted) {
             return RoomGeofenceCheck.Blocked(
-                message = "Izin lokasi GPS wajib aktif untuk memvalidasi posisi di ${checkpoint.title}.",
+                message = "Izinkan akses lokasi dulu untuk memindai QR ini.",
                 radiusMeters = maxRadius
             )
         }
         if (gps.isMockDetected) {
             return RoomGeofenceCheck.Blocked(
-                message = "Mock location / Fake GPS terdeteksi. Nonaktifkan terlebih dahulu sebelum memindai QR.",
+                message = "Matikan aplikasi lokasi palsu dulu.",
                 radiusMeters = maxRadius
             )
         }
         if (!gps.hasFix) {
             return RoomGeofenceCheck.Blocked(
-                message = "Sinyal GPS belum terbaca. Aktifkan GPS lalu tekan Segarkan Lokasi sebelum memindai ${checkpoint.title}.",
+                message = "Lokasi belum ketemu. Nyalakan GPS, lalu pindai lagi.",
                 radiusMeters = maxRadius
             )
         }
@@ -93,7 +93,7 @@ object QrMatcher {
             RoomGeofenceCheck.Allowed(distanceMeters = distance, radiusMeters = maxRadius)
         } else {
             RoomGeofenceCheck.Blocked(
-                message = "Jarak Anda $distance m dari ${checkpoint.title} (maks. $maxRadius m). Dekati pintu ruangan lalu pindai ulang.",
+                message = "Anda $distance m dari ${checkpoint.title}. Dekati lokasinya, lalu pindai lagi.",
                 distanceMeters = distance,
                 radiusMeters = maxRadius
             )

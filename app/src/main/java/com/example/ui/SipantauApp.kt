@@ -1,283 +1,195 @@
 package com.example.ui
 
 import android.Manifest
-import android.annotation.SuppressLint
 import android.app.Application
-import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.content.ContextCompat
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Assignment
 import androidx.compose.material.icons.automirrored.rounded.Assignment
-import androidx.compose.material.icons.outlined.Groups
-import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.QrCodeScanner
-import androidx.compose.material.icons.outlined.Shield
-import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.People
 import androidx.compose.material.icons.rounded.Person
-import androidx.compose.material.icons.rounded.PhonelinkLock
 import androidx.compose.material.icons.rounded.QrCodeScanner
-import androidx.compose.material.icons.rounded.Shield
+import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.NavigationRail
-import androidx.compose.material3.NavigationRailItem
-import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.NavGraph.Companion.findStartDestination
-import androidx.navigation.NavType
+import androidx.navigation.NavGraphBuilder
+import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import androidx.navigation.navArgument
-import com.example.R
 import com.example.data.DeviceBindingGuard
 import com.example.data.DeviceBindingStatus
 import com.example.data.Division
+import com.example.data.TaskStatus
 import com.example.data.ThemePreferences
 import com.example.data.UserProfile
+import com.example.data.VerificationStatus
 import com.example.data.firebase.AuthHelper
 import com.example.data.firebase.AuthHelper.authStateFlow
 import com.example.data.firebase.SipantauFirestoreRepository
+import com.example.push.PushMessage
+import com.example.push.PushTokens
 import com.example.ui.components.BroadcastInboxSheet
-import com.example.ui.components.FlatCard
-import com.example.utils.BroadcastNotificationHelper
-import com.example.ui.components.LogoLoadingIndicator
-import com.example.ui.components.PrimaryFlatButton
-import com.example.ui.components.SecondaryFlatButton
-import com.example.ui.components.SplashLaunchScreen
-import com.example.ui.theme.SipantauThemeTokens
-import com.example.ui.theme.tabular
-import com.example.ui.screens.cleaning.CleaningChecklistScreen
-import com.example.ui.screens.cleaning.CleaningHomeScreen
-import com.example.ui.screens.cleaning.CleaningQrScanScreen
-import com.example.ui.screens.cleaning.CleaningTasksScreen
-import com.example.ui.screens.cleaning.ExecutionHistoryScreen
-import com.example.ui.screens.cleaning.SmartCheckInScreen
-import com.example.ui.screens.login.LoginScreen
-import com.example.ui.screens.login.ProfileOnboardingScreen
-import com.example.ui.screens.profile.ProfileScreen
-import com.example.ui.screens.security.SecurityGuestLogScreen
-import com.example.ui.screens.security.SecurityHomeScreen
-import com.example.ui.screens.security.SecurityPatrolScreen
-import com.example.ui.screens.security.SecurityScheduleScreen
-import com.example.ui.screens.security.SosIncidentScreen
+import com.example.ui.screens.AddCheckpointScreen
+import com.example.ui.screens.AddGuestScreen
+import com.example.ui.screens.AnnounceScreen
+import com.example.ui.screens.BlockedScreen
+import com.example.ui.screens.CenteredPage
+import com.example.ui.screens.CheckInScreen
+import com.example.ui.screens.CheckpointListScreen
+import com.example.ui.screens.GuestListScreen
+import com.example.ui.screens.HistoryScreen
+import com.example.ui.screens.LoginScreen
+import com.example.ui.screens.OfficerHomeScreen
+import com.example.ui.screens.ProfileLink
+import com.example.ui.screens.ProfileScreen
+import com.example.ui.screens.RegisterScreen
+import com.example.ui.screens.ReportIncidentScreen
+import com.example.ui.screens.ScanScreen
+import com.example.ui.screens.ScheduleScreen
+import com.example.ui.screens.StaffHomeScreen
+import com.example.ui.screens.StaffIncidentsScreen
+import com.example.ui.screens.StaffPeopleScreen
+import com.example.ui.screens.StaffReportsScreen
+import com.example.ui.screens.TaskDetailScreen
+import com.example.ui.screens.TaskListScreen
 import com.example.ui.theme.SipantauTheme
 import com.example.ui.theme.ThemeMode
+import com.example.utils.BroadcastNotificationHelper
 import com.google.firebase.Firebase
-import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.auth.auth
-import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 
+/** Layar yang diminta saat notifikasi diketuk. [serial] membedakan ketukan yang berurutan. */
+data class OpenRequest(val serial: Int = 0, val route: String? = null)
+
 private object Routes {
     const val HOME = "home"
-    const val SCAN_QR = "scan_qr"
-    const val TASKS = "tasks"
-    const val PATROL = "patrol"
+    const val TASKS = PushMessage.ROUTE_TASKS
+    const val TASK = "task/{id}"
+    const val SCAN = "scan"
     const val GUESTS = "guests"
+    const val ADD_GUEST = "add_guest"
     const val HISTORY = "history"
     const val PROFILE = "profile"
-    const val SMART_CHECK_IN = "smart_check_in"
-    const val CHECKLIST = "checklist/{taskId}"
-    const val SOS_REPORT = "sos_report"
+    const val CHECK_IN = "check_in"
+    const val REPORT_INCIDENT = "report_incident"
     const val SCHEDULE = "schedule"
-
-    fun checklistRoute(taskId: String): String = "checklist/$taskId"
+    const val REPORTS = "reports"
+    const val PEOPLE = PushMessage.ROUTE_PEOPLE
+    const val INCIDENTS = PushMessage.ROUTE_INCIDENTS
+    const val ANNOUNCE = "announce"
+    const val CHECKPOINTS = "checkpoints"
+    const val ADD_CHECKPOINT = "add_checkpoint"
 }
 
-private data class NavTabItem(
-    val route: String,
-    val label: String,
-    val selectedIcon: ImageVector,
-    val unselectedIcon: ImageVector,
-    val testTag: String,
-    val isPrimaryCenterAction: Boolean = false
-)
-
-private val cleaningTabs = listOf(
-    NavTabItem(Routes.HOME, "Beranda", Icons.Rounded.Home, Icons.Outlined.Home, "nav_cs_home"),
-    NavTabItem(Routes.TASKS, "Tugas", Icons.AutoMirrored.Rounded.Assignment, Icons.AutoMirrored.Outlined.Assignment, "nav_cs_tasks"),
-    NavTabItem(Routes.SCAN_QR, "Scan QR", Icons.Rounded.QrCodeScanner, Icons.Outlined.QrCodeScanner, "nav_cs_scan_qr", isPrimaryCenterAction = true),
-    NavTabItem(Routes.HISTORY, "Riwayat", Icons.Rounded.History, Icons.Outlined.History, "nav_cs_history"),
-    NavTabItem(Routes.PROFILE, "Profil", Icons.Rounded.Person, Icons.Outlined.Person, "nav_cs_profile")
-)
-
-private val securityTabs = listOf(
-    NavTabItem(Routes.HOME, "Beranda", Icons.Rounded.Home, Icons.Outlined.Home, "nav_sec_home"),
-    NavTabItem(Routes.PATROL, "Patroli", Icons.Rounded.Shield, Icons.Outlined.Shield, "nav_sec_patrol"),
-    NavTabItem(Routes.GUESTS, "Tamu", Icons.Rounded.Groups, Icons.Outlined.Groups, "nav_sec_guests"),
-    NavTabItem(Routes.HISTORY, "Riwayat", Icons.Rounded.History, Icons.Outlined.History, "nav_sec_history"),
-    NavTabItem(Routes.PROFILE, "Profil", Icons.Rounded.Person, Icons.Outlined.Person, "nav_sec_profile")
-)
-
-@SuppressLint("HardwareIds")
-private fun resolveAndroidId(context: Context): String {
-    val raw = runCatching {
-        Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID)
-    }.getOrNull()
-    return if (!raw.isNullOrBlank()) raw.uppercase() else "ANDROID-DEVICE"
-}
+private data class Tab(val route: String, val label: String, val icon: ImageVector, val badge: Int = 0)
 
 @Composable
-fun SipantauApp(openBroadcastInboxSignal: Int = 0) {
+fun SipantauApp(openRequest: OpenRequest = OpenRequest()) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val themePrefs = remember { ThemePreferences(context.applicationContext) }
     val themeMode by themePrefs.themeModeFlow.collectAsStateWithLifecycle(initialValue = ThemeMode.LIGHT)
-
-    val auth = remember(context) {
-        if (FirebaseApp.getApps(context.applicationContext).isEmpty()) {
-            runCatching { FirebaseApp.initializeApp(context.applicationContext) }
-        }
-        runCatching { Firebase.auth }
-            .onFailure { e -> Log.e("SipantauAuth", "FirebaseAuth unavailable at launch", e) }
-            .getOrNull()
+    val auth = remember {
+        runCatching { Firebase.auth }.onFailure { Log.e("SipantauApp", "Firebase belum siap", it) }.getOrNull()
     }
     val authState = remember(auth) { auth?.authStateFlow() ?: flowOf(null) }
-    val currentUser by authState.collectAsStateWithLifecycle(initialValue = auth?.currentUser)
-
-    var isSigningIn by remember { mutableStateOf(false) }
+    val user by authState.collectAsStateWithLifecycle(initialValue = auth?.currentUser)
+    var signingIn by remember { mutableStateOf(false) }
     var authError by remember { mutableStateOf<String?>(null) }
-    var showSplash by rememberSaveable { mutableStateOf(true) }
 
     SipantauTheme(themeMode = themeMode) {
-        AnimatedContent(
-            targetState = showSplash,
-            transitionSpec = {
-                (fadeIn(animationSpec = tween(320)) + scaleIn(initialScale = 0.98f, animationSpec = tween(320))) togetherWith
-                    fadeOut(animationSpec = tween(260))
-            },
-            label = "launch_transition"
-        ) { splashVisible ->
-            if (splashVisible) {
-                SplashLaunchScreen(onFinished = { showSplash = false })
-            } else {
-                val user = currentUser
-                if (user == null || auth == null) {
-                    LoginScreen(
-                        isLoading = isSigningIn,
-                        errorMessage = authError,
-                        onGoogleIdToken = { idToken ->
-                            val firebaseAuth = auth
-                            if (firebaseAuth == null) {
-                                authError = "Konfigurasi Firebase belum tersedia pada build ini."
-                                return@LoginScreen
-                            }
-                            isSigningIn = true
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            val current = user
+            if (current == null || auth == null) {
+                LoginScreen(
+                    isLoading = signingIn,
+                    errorMessage = authError,
+                    onGoogleIdToken = { token ->
+                        if (auth == null) {
+                            authError = "Aplikasi ini belum lengkap. Pasang versi terbaru."
+                        } else {
+                            signingIn = true
                             authError = null
-                            val cred = GoogleAuthProvider.getCredential(idToken, null)
-                            firebaseAuth.signInWithCredential(cred)
-                                .addOnSuccessListener {
-                                    isSigningIn = false
+                            auth.signInWithCredential(GoogleAuthProvider.getCredential(token, null))
+                                .addOnCompleteListener {
+                                    signingIn = false
+                                    if (!it.isSuccessful) {
+                                        Log.e("SipantauApp", "Login gagal", it.exception)
+                                        authError = "Gagal masuk. Periksa internet, lalu coba lagi."
+                                    }
                                 }
-                                .addOnFailureListener { e ->
-                                    Log.e("SipantauAuth", "Firebase signInWithCredential failed", e)
-                                    isSigningIn = false
-                                    authError = e.localizedMessage ?: "Gagal memverifikasi sesi Firebase."
-                                }
-                        },
-                        onAuthError = { message -> authError = message },
-                        onClearError = { authError = null }
-                    )
-                } else {
-                    key(user.uid) {
-                        AuthenticatedSessionRoot(
-                            firebaseUser = user,
-                            themeMode = themeMode,
-                            openBroadcastInboxSignal = openBroadcastInboxSignal,
-                            onToggleTheme = { mode ->
-                                scope.launch { themePrefs.setThemeMode(mode) }
-                            },
-                            onSignOut = {
-                                scope.launch {
-                                    AuthHelper.signOutFully(context, auth)
-                                }
+                        }
+                    },
+                    onAuthError = { authError = it },
+                    onClearError = { authError = null }
+                )
+            } else {
+                key(current.uid) {
+                    Session(
+                        firebaseUser = current,
+                        themeMode = themeMode,
+                        openRequest = openRequest,
+                        onToggleTheme = { scope.launch { themePrefs.setThemeMode(it) } },
+                        onSignOut = {
+                            scope.launch {
+                                PushTokens.unregister(context.applicationContext)
+                                AuthHelper.signOutFully(context, auth)
                             }
-                        )
-                    }
+                        }
+                    )
                 }
             }
         }
@@ -285,803 +197,349 @@ fun SipantauApp(openBroadcastInboxSignal: Int = 0) {
 }
 
 @Composable
-private fun AuthenticatedSessionRoot(
+private fun Session(
     firebaseUser: FirebaseUser,
     themeMode: ThemeMode,
-    openBroadcastInboxSignal: Int,
+    openRequest: OpenRequest,
     onToggleTheme: (ThemeMode) -> Unit,
     onSignOut: () -> Unit
 ) {
     val context = LocalContext.current
-    val deviceId = remember { resolveAndroidId(context.applicationContext) }
-
-    val databaseId = stringResource(R.string.firestore_database_id)
-    val dbInitResult = remember(firebaseUser.uid, databaseId) {
-        runCatching {
-            FirebaseFirestore.getInstance(databaseId)
-        }.onFailure { err ->
-            Log.e("SipantauApp", "Gagal menginisialisasi Firestore", err)
-        }
-    }
-    val firestoreDb = dbInitResult.getOrNull()
-    if (firestoreDb == null) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
-                .padding(24.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.widthIn(max = 420.dp)
-            ) {
-                Text(
-                    text = "Database belum siap",
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    text = dbInitResult.exceptionOrNull()?.localizedMessage
-                        ?: "Koneksi Firebase Firestore gagal dibuka. Coba tutup dan buka ulang aplikasi.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                    textAlign = TextAlign.Center
-                )
-                PrimaryFlatButton(
-                    text = "Keluar & masuk ulang",
-                    onClick = onSignOut
-                )
-            }
-        }
-        return
-    }
-
+    val app = context.applicationContext
+    val repository = remember { SipantauFirestoreRepository(app as Application) }
+    val deviceId = remember { PushTokens.installId(app) }
     val viewModel: SipantauSessionViewModel = viewModel(
         key = firebaseUser.uid,
         factory = viewModelFactory {
             initializer {
-                val app = this[APPLICATION_KEY] ?: (context.applicationContext as? Application)
-                SipantauSessionViewModel(
-                    repository = SipantauFirestoreRepository(firestoreDb),
-                    appContext = (app ?: context).applicationContext,
-                    currentUserId = firebaseUser.uid,
-                    userEmail = firebaseUser.email.orEmpty(),
-                    deviceId = deviceId
-                )
+                SipantauSessionViewModel(repository, app, firebaseUser.uid, firebaseUser.email.orEmpty(), deviceId)
             }
         }
     )
-
     val profileState by viewModel.profileState.collectAsStateWithLifecycle()
-    val isSavingProfile by viewModel.isSavingProfile.collectAsStateWithLifecycle()
-    val profileFormError by viewModel.profileFormError.collectAsStateWithLifecycle()
-    val feedbackMessage by viewModel.feedbackMessage.collectAsStateWithLifecycle()
+    val saving by viewModel.isSavingProfile.collectAsStateWithLifecycle()
+    val formError by viewModel.profileFormError.collectAsStateWithLifecycle()
 
     when (val state = profileState) {
-        ProfileSessionState.Loading -> {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.background),
-                contentAlignment = Alignment.Center
-            ) {
-                LogoLoadingIndicator(label = "Memuat profil petugas...")
-            }
-        }
-        ProfileSessionState.NeedsOnboarding -> {
-            ProfileOnboardingScreen(
-                email = firebaseUser.email ?: "Akun Google",
-                initialName = firebaseUser.displayName.orEmpty(),
-                deviceId = deviceId,
-                isSaving = isSavingProfile,
-                errorMessage = profileFormError,
-                onSubmit = viewModel::saveInitialProfile,
-                onSignOut = onSignOut
-            )
-        }
-        is ProfileSessionState.Error -> {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(MaterialTheme.colorScheme.background)
-                    .padding(24.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    modifier = Modifier.widthIn(max = 420.dp)
-                ) {
-                    Text(
-                        text = "Gagal memuat profil",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = state.message,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.error
-                    )
-                    PrimaryFlatButton(
-                        text = "Keluar & masuk ulang",
-                        onClick = onSignOut
-                    )
-                }
-            }
-        }
+        ProfileSessionState.Loading -> CenteredPage { CircularProgressIndicator() }
+        is ProfileSessionState.Error -> BlockedScreen("Data akun gagal dimuat", state.message, onSignOut)
+        ProfileSessionState.NeedsOnboarding -> RegisterScreen(
+            email = firebaseUser.email.orEmpty(),
+            initialName = firebaseUser.displayName.orEmpty(),
+            isSaving = saving,
+            errorMessage = formError,
+            onSubmit = viewModel::saveInitialProfile,
+            onSignOut = onSignOut
+        )
         is ProfileSessionState.Ready -> {
-            val bindingStatus = DeviceBindingGuard.evaluate(state.profile, deviceId)
-            if (bindingStatus == DeviceBindingStatus.UNBOUND_NEEDS_PAIRING) {
-                LaunchedEffect(state.profile.userId, deviceId) {
-                    viewModel.bindCurrentDevice()
+            val profile = state.profile
+            val binding = DeviceBindingGuard.evaluate(profile, deviceId)
+            when {
+                profile.isPending ->
+                    BlockedScreen("Menunggu persetujuan", "Pendaftaran ${profile.name} sudah terkirim. Halaman ini terbuka sendiri setelah disetujui Manajer.", onSignOut)
+                !profile.isActive -> BlockedScreen("Akun nonaktif", "Hubungi Manajer untuk mengaktifkan akun ini.", onSignOut)
+                binding == DeviceBindingStatus.MISMATCH_BLOCKED ->
+                    BlockedScreen("Akun ini terdaftar di HP lain", "Kalau Anda ganti HP, minta Manajer menekan \"Izinkan ganti HP\".", onSignOut)
+                else -> {
+                    if (binding == DeviceBindingStatus.UNBOUND_NEEDS_PAIRING) {
+                        LaunchedEffect(profile.userId) { viewModel.bindCurrentDevice() }
+                    }
+                    Shell(profile, viewModel, repository, themeMode, openRequest, onToggleTheme, onSignOut)
                 }
-            }
-            if (bindingStatus == DeviceBindingStatus.MISMATCH_BLOCKED) {
-                DeviceMismatchBlockedScreen(
-                    user = state.profile,
-                    currentDeviceId = deviceId,
-                    onSignOut = onSignOut
-                )
-            } else {
-                AuthenticatedShell(
-                    user = state.profile,
-                    viewModel = viewModel,
-                    themeMode = themeMode,
-                    feedbackMessage = feedbackMessage,
-                    openBroadcastInboxSignal = openBroadcastInboxSignal,
-                    onToggleTheme = onToggleTheme,
-                    onLogout = onSignOut
-                )
             }
         }
     }
 }
 
 @Composable
-private fun DeviceMismatchBlockedScreen(
-    user: UserProfile,
-    currentDeviceId: String,
-    onSignOut: () -> Unit
-) {
-    val clipboard = LocalClipboardManager.current
-    val statusColors = SipantauThemeTokens.status
-    var copied by remember { mutableStateOf(false) }
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .padding(24.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            modifier = Modifier.widthIn(max = 420.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(64.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(MaterialTheme.colorScheme.errorContainer),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.PhonelinkLock,
-                    contentDescription = "Perangkat tidak terdaftar",
-                    tint = statusColors.dangerText,
-                    modifier = Modifier.size(34.dp)
-                )
-            }
-            Text(
-                text = "Perangkat tidak sesuai",
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onSurface,
-                textAlign = TextAlign.Center
-            )
-            Text(
-                text = "Akun ${user.name} (${user.roleLabel}) sudah terikat ke perangkat lain. Minta Manager menekan tombol Reset Device di Dashboard Web agar Anda dapat masuk dari perangkat ini.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
-            FlatCard {
-                Text(
-                    text = "Android ID perangkat ini",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(modifier = Modifier.height(2.dp))
-                Text(
-                    text = currentDeviceId,
-                    style = MaterialTheme.typography.titleMedium.tabular().copy(fontWeight = FontWeight.SemiBold),
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                if (user.deviceId.isNotBlank()) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = "Android ID terdaftar di akun",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = user.deviceId,
-                        style = MaterialTheme.typography.bodySmall.tabular(),
-                        color = statusColors.dangerText
-                    )
-                }
-            }
-            SecondaryFlatButton(
-                text = if (copied) "Android ID disalin" else "Salin Android ID perangkat",
-                leadingIcon = Icons.Rounded.ContentCopy,
-                onClick = {
-                    clipboard.setText(AnnotatedString(currentDeviceId))
-                    copied = true
-                },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("device_blocked_copy_id")
-            )
-            PrimaryFlatButton(
-                text = "Keluar & ganti akun",
-                onClick = onSignOut,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .testTag("device_blocked_sign_out")
-            )
-        }
-    }
-}
-
-@Composable
-private fun AuthenticatedShell(
+internal fun Shell(
     user: UserProfile,
     viewModel: SipantauSessionViewModel,
+    repository: SipantauFirestoreRepository,
     themeMode: ThemeMode,
-    feedbackMessage: String?,
-    openBroadcastInboxSignal: Int,
+    openRequest: OpenRequest,
     onToggleTheme: (ThemeMode) -> Unit,
     onLogout: () -> Unit
 ) {
-    val navController = rememberNavController()
-    val backStackEntry by navController.currentBackStackEntryAsState()
-    val currentRoute = backStackEntry?.destination?.route ?: Routes.HOME
-    val snackbarHostState = remember { SnackbarHostState() }
-    val coroutineScope = rememberCoroutineScope()
-
-    val attendance by viewModel.attendanceState.collectAsStateWithLifecycle()
-    val tasks by viewModel.checkpointTasks.collectAsStateWithLifecycle()
-    val executionLogs by viewModel.executionLogs.collectAsStateWithLifecycle()
-    val guestLogs by viewModel.guestLogs.collectAsStateWithLifecycle()
-    val incidentTickets by viewModel.incidentTickets.collectAsStateWithLifecycle()
-    val shiftSchedules by viewModel.shiftSchedules.collectAsStateWithLifecycle()
-    val gpsReading by viewModel.liveGpsReading.collectAsStateWithLifecycle()
-    val kpi by viewModel.kpiMetrics.collectAsStateWithLifecycle()
-    val uploadProgress by viewModel.uploadProgress.collectAsStateWithLifecycle()
-    val uploadStatusText by viewModel.uploadStatusText.collectAsStateWithLifecycle()
-    val broadcasts by viewModel.broadcastNotifications.collectAsStateWithLifecycle()
-    val unreadBroadcastCount by viewModel.unreadBroadcastCount.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val nav = rememberNavController()
+    val route = nav.currentBackStackEntryAsState().value?.destination?.route ?: Routes.HOME
+    val snackbar = remember { SnackbarHostState() }
+    val feedback by viewModel.feedbackMessage.collectAsStateWithLifecycle()
+    val broadcasts by viewModel.broadcastNotifications.collectAsStateWithLifecycle()
+    var showInbox by remember { mutableStateOf(false) }
+    var canNotify by remember { mutableStateOf(BroadcastNotificationHelper.canPostNotifications(context)) }
 
-    var showBroadcastSheet by remember { mutableStateOf(false) }
-    var notificationsEnabled by remember {
-        mutableStateOf(BroadcastNotificationHelper.canPostNotifications(context))
+    val askNotification = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        canNotify = granted
+        if (granted) viewModel.retryUndeliveredBroadcasts()
     }
-
-    val notificationPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        notificationsEnabled = granted && BroadcastNotificationHelper.canPostNotifications(context)
-        if (notificationsEnabled) {
-            viewModel.retryUndeliveredBroadcasts()
-        }
-    }
-
     LaunchedEffect(Unit) {
         BroadcastNotificationHelper.ensureChannels(context)
-        val allowed = BroadcastNotificationHelper.canPostNotifications(context)
-        notificationsEnabled = allowed
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            val runtimeGranted = ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.POST_NOTIFICATIONS
-            ) == PackageManager.PERMISSION_GRANTED
-            if (!runtimeGranted) {
-                runCatching {
-                    notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                }.onFailure {
-                    Log.w("SipantauApp", "Gagal meminta izin notifikasi", it)
-                }
-            } else if (allowed) {
-                viewModel.retryUndeliveredBroadcasts()
-            }
-        } else if (allowed) {
-            viewModel.retryUndeliveredBroadcasts()
+        if (!canNotify && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            runCatching { askNotification.launch(Manifest.permission.POST_NOTIFICATIONS) }
+        }
+    }
+    LifecycleResumeEffect(Unit) {
+        canNotify = BroadcastNotificationHelper.canPostNotifications(context)
+        onPauseOrDispose {}
+    }
+    LaunchedEffect(feedback) {
+        feedback?.let {
+            // Dihapus dulu supaya pesan sama yang datang lagi tetap tampil.
+            viewModel.clearFeedback()
+            launch { snackbar.currentSnackbarData?.dismiss() }
+            snackbar.showSnackbar(it)
         }
     }
 
-    LaunchedEffect(openBroadcastInboxSignal) {
-        if (openBroadcastInboxSignal > 0) {
-            viewModel.markAllBroadcastsRead()
-            notificationsEnabled = BroadcastNotificationHelper.canPostNotifications(context)
-            showBroadcastSheet = true
-        }
+    fun openTab(target: String) = nav.navigate(target) {
+        popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
     }
-
-    val openBroadcastInbox: () -> Unit = {
+    val openInbox = {
         viewModel.markAllBroadcastsRead()
-        notificationsEnabled = BroadcastNotificationHelper.canPostNotifications(context)
-        showBroadcastSheet = true
+        showInbox = true
     }
 
-    val openNotificationSettings: () -> Unit = {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(
-                context,
-                Manifest.permission.POST_NOTIFICATIONS
-            ) != PackageManager.PERMISSION_GRANTED
+    val staff: MonitorViewModel? = if (!user.isStaff) null else viewModel(
+        key = "monitor_${user.userId}_${user.role}",
+        factory = viewModelFactory { initializer { MonitorViewModel(repository, user) } }
+    )
+    val tabs = if (staff != null) {
+        val reports by staff.reports.collectAsStateWithLifecycle()
+        val incidents by staff.incidents.collectAsStateWithLifecycle()
+        listOf(
+            Tab(Routes.HOME, "Beranda", Icons.Rounded.Home),
+            Tab(Routes.REPORTS, "Laporan", Icons.AutoMirrored.Rounded.Assignment, reports.orEmpty().count { it.verificationStatus == VerificationStatus.PENDING }),
+            Tab(Routes.PEOPLE, "Petugas", Icons.Rounded.People),
+            Tab(Routes.INCIDENTS, "Kejadian", Icons.Rounded.Warning, incidents.orEmpty().count { !it.isResolved }),
+            Tab(Routes.PROFILE, "Profil", Icons.Rounded.Person)
+        )
+    } else {
+        val tasks by viewModel.checkpointTasks.collectAsStateWithLifecycle()
+        listOf(
+            Tab(Routes.HOME, "Beranda", Icons.Rounded.Home),
+            Tab(Routes.TASKS, "Tugas", Icons.AutoMirrored.Rounded.Assignment, tasks.count { it.status == TaskStatus.REJECTED }),
+            Tab(Routes.SCAN, "Scan QR", Icons.Rounded.QrCodeScanner),
+            if (user.division == Division.SECURITY) Tab(Routes.GUESTS, "Tamu", Icons.Rounded.Groups)
+            else Tab(Routes.HISTORY, "Riwayat", Icons.Rounded.History),
+            Tab(Routes.PROFILE, "Profil", Icons.Rounded.Person)
+        )
+    }
+
+    LaunchedEffect(openRequest.serial) {
+        if (openRequest.serial == 0) return@LaunchedEffect
+        // Saat aplikasi baru dibuka dari notifikasi, navigasi belum siap pada saat ini.
+        nav.currentBackStackEntryFlow.first()
+        if (openRequest.route == null) openInbox()
+        else if (tabs.any { it.route == openRequest.route }) openTab(openRequest.route)
+    }
+
+    Scaffold(
+        contentWindowInsets = WindowInsets.safeDrawing,
+        containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = { SnackbarHost(snackbar) },
+        bottomBar = { if (tabs.any { it.route == route }) BottomTabs(tabs, route, ::openTab) }
+    ) { inner ->
+        Box(
+            Modifier.fillMaxSize().padding(inner).consumeWindowInsets(inner).imePadding(),
+            contentAlignment = Alignment.TopCenter
         ) {
-            runCatching {
-                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }.onFailure {
-                Log.w("SipantauApp", "Gagal meminta izin notifikasi dari pengaturan", it)
-            }
-        } else {
-            runCatching {
-                val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
-                        putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    }
-                } else {
-                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                        data = Uri.fromParts("package", context.packageName, null)
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    }
-                }
-                context.startActivity(intent)
-            }
-        }
-    }
-
-    val tabs = if (user.division == Division.CLEANING) cleaningTabs else securityTabs
-    val showBottomChrome = tabs.any { it.route == currentRoute }
-
-    LaunchedEffect(feedbackMessage) {
-        val message = feedbackMessage
-        if (!message.isNullOrBlank()) {
-            try {
-                snackbarHostState.showSnackbar(message.take(160))
-            } catch (e: kotlinx.coroutines.CancellationException) {
-                throw e
-            } catch (t: Throwable) {
-                Log.w("SipantauApp", "Gagal menampilkan snackbar", t)
-            } finally {
-                viewModel.clearFeedback()
-            }
-        }
-    }
-
-    fun navigateToTab(route: String) {
-        navController.navigate(route) {
-            popUpTo(navController.graph.findStartDestination().id) {
-                saveState = true
-            }
-            launchSingleTop = true
-            restoreState = true
-        }
-    }
-
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-    ) {
-        val useRail = maxWidth >= 840.dp && showBottomChrome
-
-        Scaffold(
-            modifier = Modifier.fillMaxSize(),
-            containerColor = MaterialTheme.colorScheme.background,
-            contentWindowInsets = WindowInsets.safeDrawing,
-            snackbarHost = {
-                SnackbarHost(hostState = snackbarHostState) { data ->
-                    Snackbar(
-                        snackbarData = data,
-                        containerColor = MaterialTheme.colorScheme.onSurface,
-                        contentColor = MaterialTheme.colorScheme.surface,
-                        shape = MaterialTheme.shapes.small
+            NavHost(nav, startDestination = Routes.HOME, modifier = Modifier.widthIn(max = 640.dp).fillMaxSize()) {
+                if (staff != null) staffRoutes(user, viewModel, staff, nav, openInbox, ::openTab)
+                else officerRoutes(user, viewModel, nav, openInbox, ::openTab)
+                composable(Routes.PROFILE) {
+                    val links = if (staff != null) listOf(
+                        ProfileLink("Buku tamu") { nav.navigate(Routes.GUESTS) },
+                        ProfileLink("Titik QR") { nav.navigate(Routes.CHECKPOINTS) }
+                    ) else listOfNotNull(
+                        ProfileLink("Jadwal") { nav.navigate(Routes.SCHEDULE) },
+                        if (user.division == Division.SECURITY) ProfileLink("Riwayat") { nav.navigate(Routes.HISTORY) } else null
                     )
-                }
-            },
-            bottomBar = {
-                if (!useRail && showBottomChrome) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        HorizontalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outline)
-                        NavigationBar(
-                            containerColor = MaterialTheme.colorScheme.surface,
-                            tonalElevation = 0.dp,
-                            windowInsets = WindowInsets.navigationBars
-                        ) {
-                            tabs.forEach { tab ->
-                                val selected = currentRoute == tab.route
-                                if (tab.isPrimaryCenterAction) {
-                                    Surface(
-                                        onClick = { navigateToTab(tab.route) },
-                                        color = MaterialTheme.colorScheme.surface,
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .align(Alignment.CenterVertically)
-                                            .testTag(tab.testTag)
-                                    ) {
-                                        Column(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(vertical = 8.dp),
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalArrangement = Arrangement.Center
-                                        ) {
-                                            Box(
-                                                contentAlignment = Alignment.Center,
-                                                modifier = Modifier
-                                                    .size(44.dp)
-                                                    .clip(CircleShape)
-                                                    .background(MaterialTheme.colorScheme.primary)
-                                                    .then(
-                                                        if (selected) {
-                                                            Modifier.border(3.dp, MaterialTheme.colorScheme.primaryContainer, CircleShape)
-                                                        } else {
-                                                            Modifier
-                                                        }
-                                                    )
-                                            ) {
-                                                Icon(
-                                                    imageVector = tab.selectedIcon,
-                                                    contentDescription = tab.label,
-                                                    tint = MaterialTheme.colorScheme.onPrimary,
-                                                    modifier = Modifier.size(22.dp)
-                                                )
-                                            }
-                                            Spacer(modifier = Modifier.height(2.dp))
-                                            Text(
-                                                text = tab.label,
-                                                style = MaterialTheme.typography.labelSmall.copy(
-                                                    fontWeight = FontWeight.SemiBold
-                                                ),
-                                                color = MaterialTheme.colorScheme.primary,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        }
-                                    }
-                                } else {
-                                    NavigationBarItem(
-                                        selected = selected,
-                                        onClick = { navigateToTab(tab.route) },
-                                        icon = {
-                                            Icon(
-                                                imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                                contentDescription = tab.label,
-                                                modifier = Modifier.size(22.dp)
-                                            )
-                                        },
-                                        label = {
-                                            Text(
-                                                text = tab.label,
-                                                style = MaterialTheme.typography.labelSmall.copy(
-                                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
-                                                ),
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
-                                            )
-                                        },
-                                        colors = NavigationBarItemDefaults.colors(
-                                            selectedIconColor = MaterialTheme.colorScheme.primary,
-                                            selectedTextColor = MaterialTheme.colorScheme.primary,
-                                            indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                                            unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                        ),
-                                        modifier = Modifier.testTag(tab.testTag)
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        ) { innerPadding ->
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-            ) {
-                if (useRail) {
-                    NavigationRail(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        modifier = Modifier
-                            .fillMaxHeight()
-                            .width(84.dp)
-                    ) {
-                        tabs.forEach { tab ->
-                            val selected = currentRoute == tab.route
-                            NavigationRailItem(
-                                selected = selected,
-                                onClick = { navigateToTab(tab.route) },
-                                icon = {
-                                    Icon(
-                                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                                        contentDescription = tab.label
-                                    )
-                                },
-                                label = {
-                                    Text(
-                                        text = tab.label,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        maxLines = 1
-                                    )
-                                },
-                                colors = NavigationRailItemDefaults.colors(
-                                    selectedIconColor = MaterialTheme.colorScheme.primary,
-                                    selectedTextColor = MaterialTheme.colorScheme.primary,
-                                    indicatorColor = MaterialTheme.colorScheme.primaryContainer,
-                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant
-                                ),
-                                modifier = Modifier.testTag(tab.testTag)
-                            )
-                        }
-                    }
-                    VerticalDivider(thickness = 1.dp, color = MaterialTheme.colorScheme.outline)
-                }
-
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.TopCenter
-                ) {
-                    NavHost(
-                        navController = navController,
-                        startDestination = Routes.HOME,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .widthIn(max = 720.dp)
-                    ) {
-                        composable(Routes.HOME) {
-                            if (user.division == Division.CLEANING) {
-                                CleaningHomeScreen(
-                                    user = user,
-                                    attendance = attendance,
-                                    tasks = tasks,
-                                    onOpenSmartCheckIn = { navController.navigate(Routes.SMART_CHECK_IN) },
-                                    onNavigateToScanQr = { navigateToTab(Routes.SCAN_QR) },
-                                    onNavigateToTasks = { navigateToTab(Routes.TASKS) },
-                                    onNavigateToHistory = { navigateToTab(Routes.HISTORY) },
-                                    onOpenTaskChecklist = { task ->
-                                        navController.navigate(Routes.checklistRoute(task.id))
-                                    },
-                                    unreadBroadcastCount = unreadBroadcastCount,
-                                    onOpenNotifications = openBroadcastInbox
-                                )
-                            } else {
-                                SecurityHomeScreen(
-                                    user = user,
-                                    patrols = tasks,
-                                    onNavigateToPatrol = { navigateToTab(Routes.PATROL) },
-                                    onNavigateToGuests = { navigateToTab(Routes.GUESTS) },
-                                    onNavigateToSchedule = { navController.navigate(Routes.SCHEDULE) },
-                                    onOpenSosReport = { navController.navigate(Routes.SOS_REPORT) },
-                                    unreadBroadcastCount = unreadBroadcastCount,
-                                    onOpenNotifications = openBroadcastInbox
-                                )
-                            }
-                        }
-
-                        composable(Routes.SMART_CHECK_IN) {
-                            SmartCheckInScreen(
-                                attendance = attendance,
-                                gpsReading = gpsReading,
-                                uploadProgress = uploadProgress,
-                                uploadStatusText = uploadStatusText,
-                                onRefreshGps = viewModel::refreshLiveGps,
-                                onCaptureSelfie = viewModel::watermarkSelfie,
-                                onConfirmCheckIn = viewModel::completeSmartCheckIn,
-                                onCheckOut = viewModel::checkOutToday,
-                                onBack = { navController.popBackStack() }
-                            )
-                        }
-
-                        composable(Routes.SCAN_QR) {
-                            CleaningQrScanScreen(
-                                tasks = tasks,
-                                canManageCheckpoints = user.canManageCheckpoints,
-                                gpsReading = gpsReading,
-                                onRefreshGps = {
-                                    viewModel.refreshLiveGps()
-                                    viewModel.liveGpsReading.value
-                                },
-                                onSelectRoomQr = { task ->
-                                    navController.navigate(Routes.checklistRoute(task.id))
-                                },
-                                onCreateCheckpoint = { qr, title, area, freq, window, proof, order, items, lat, lng, radius ->
-                                    viewModel.createCheckpoint(
-                                        qrCode = qr,
-                                        title = title,
-                                        area = area,
-                                        division = Division.CLEANING,
-                                        frequency = freq,
-                                        scheduleWindow = window,
-                                        proofMode = proof,
-                                        routeOrder = order,
-                                        checklistItems = items,
-                                        latitude = lat,
-                                        longitude = lng,
-                                        radiusMeters = radius
-                                    )
-                                }
-                            )
-                        }
-
-                        composable(Routes.TASKS) {
-                            CleaningTasksScreen(
-                                tasks = tasks,
-                                onOpenChecklist = { task ->
-                                    navController.navigate(Routes.checklistRoute(task.id))
-                                }
-                            )
-                        }
-
-                        composable(
-                            route = Routes.CHECKLIST,
-                            arguments = listOf(navArgument("taskId") { type = NavType.StringType })
-                        ) { entry ->
-                            val taskId = entry.arguments?.getString("taskId")
-                            val task = tasks.firstOrNull { it.id == taskId }
-                            if (task != null) {
-                                CleaningChecklistScreen(
-                                    task = task,
-                                    uploadProgress = uploadProgress,
-                                    uploadStatusText = uploadStatusText,
-                                    onToggleItem = viewModel::toggleChecklistItem,
-                                    onChangeProofMode = viewModel::setTaskProofMode,
-                                    onSavePhoto = viewModel::saveWatermarkedTaskPhoto,
-                                    onSubmitComplete = viewModel::completeCleaningTask,
-                                    onBack = { navController.popBackStack() }
-                                )
-                            }
-                        }
-
-                        composable(Routes.PATROL) {
-                            SecurityPatrolScreen(
-                                patrols = tasks,
-                                canManageCheckpoints = user.canManageCheckpoints,
-                                gpsReading = gpsReading,
-                                onRefreshGps = {
-                                    viewModel.refreshLiveGps()
-                                    viewModel.liveGpsReading.value
-                                },
-                                uploadProgress = uploadProgress,
-                                uploadStatusText = uploadStatusText,
-                                onCapturePatrolPhoto = { patrol, file ->
-                                    viewModel.watermarkRealPhoto(
-                                        badgeLabel = "PATROLI QR",
-                                        locationTitle = patrol.title,
-                                        tag = patrol.qrCode,
-                                        sourceFile = file
-                                    )
-                                },
-                                onCompletePatrol = viewModel::completePatrolPoint,
-                                onCreateCheckpoint = { qr, title, area, freq, window, proof, order, items, lat, lng, radius ->
-                                    viewModel.createCheckpoint(
-                                        qrCode = qr,
-                                        title = title,
-                                        area = area,
-                                        division = Division.SECURITY,
-                                        frequency = freq,
-                                        scheduleWindow = window,
-                                        proofMode = proof,
-                                        routeOrder = order,
-                                        checklistItems = items,
-                                        latitude = lat,
-                                        longitude = lng,
-                                        radiusMeters = radius
-                                    )
-                                }
-                            )
-                        }
-
-                        composable(Routes.GUESTS) {
-                            SecurityGuestLogScreen(
-                                guests = guestLogs,
-                                uploadProgress = uploadProgress,
-                                uploadStatusText = uploadStatusText,
-                                onCaptureIdPhoto = { visitorName, file ->
-                                    viewModel.watermarkRealPhoto(
-                                        badgeLabel = "FOTO KTP TAMU",
-                                        locationTitle = visitorName,
-                                        tag = "LOG-TAMU",
-                                        sourceFile = file
-                                    )
-                                },
-                                onAddGuest = viewModel::addGuestEntry,
-                                onCheckOutGuest = viewModel::checkOutGuest
-                            )
-                        }
-
-                        composable(Routes.SOS_REPORT) {
-                            SosIncidentScreen(
-                                tickets = incidentTickets,
-                                uploadProgress = uploadProgress,
-                                uploadStatusText = uploadStatusText,
-                                onCaptureIncidentPhoto = { title, file ->
-                                    viewModel.watermarkRealPhoto(
-                                        badgeLabel = "BUKTI INSIDEN",
-                                        locationTitle = title,
-                                        tag = "SOS-SEC",
-                                        sourceFile = file
-                                    )
-                                },
-                                onSubmitIncident = viewModel::submitIncident,
-                                onBack = { navController.popBackStack() }
-                            )
-                        }
-
-                        composable(Routes.SCHEDULE) {
-                            SecurityScheduleScreen(
-                                user = user,
-                                shifts = shiftSchedules,
-                                onAddShift = viewModel::addShiftSchedule,
-                                onDeleteShift = viewModel::deleteShiftSchedule,
-                                onBack = { navController.popBackStack() }
-                            )
-                        }
-
-                        composable(Routes.HISTORY) {
-                            ExecutionHistoryScreen(
-                                division = user.division,
-                                logs = executionLogs
-                            )
-                        }
-
-                        composable(Routes.PROFILE) {
-                            ProfileScreen(
-                                user = user,
-                                deviceId = viewModel.deviceId,
-                                kpi = kpi,
-                                themeMode = themeMode,
-                                onToggleTheme = { mode ->
-                                    onToggleTheme(mode)
-                                    coroutineScope.launch {
-                                        snackbarHostState.showSnackbar(
-                                            if (mode == ThemeMode.DARK) {
-                                                "Tema gelap diaktifkan dan disimpan."
-                                            } else {
-                                                "Tema terang diaktifkan dan disimpan."
-                                            }
-                                        )
-                                    }
-                                },
-                                onDeviceIdCopied = {
-                                    coroutineScope.launch {
-                                        snackbarHostState.showSnackbar("Android ID disalin ke papan klip.")
-                                    }
-                                },
-                                onLogout = onLogout
-                            )
-                        }
-                    }
+                    ProfileScreen(user, links, themeMode, onToggleTheme, onLogout)
                 }
             }
         }
+    }
 
-        if (showBroadcastSheet) {
-            BroadcastInboxSheet(
-                notifications = broadcasts,
-                notificationsEnabled = notificationsEnabled,
-                onOpenNotificationSettings = openNotificationSettings,
-                onDismiss = { showBroadcastSheet = false }
+    if (showInbox) {
+        BroadcastInboxSheet(
+            notifications = broadcasts,
+            notificationsEnabled = canNotify,
+            onOpenNotificationSettings = {
+                val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                } else {
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
+                }
+                runCatching { context.startActivity(intent) }
+            },
+            onDismiss = { showInbox = false }
+        )
+    }
+}
+
+@Composable
+private fun BottomTabs(tabs: List<Tab>, current: String, onOpen: (String) -> Unit) {
+    NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+        tabs.forEach { tab ->
+            NavigationBarItem(
+                selected = current == tab.route,
+                onClick = { onOpen(tab.route) },
+                icon = {
+                    BadgedBox(badge = { if (tab.badge > 0) Badge { Text("${tab.badge}") } }) {
+                        Icon(tab.icon, contentDescription = null)
+                    }
+                },
+                label = { Text(tab.label, maxLines = 1) },
+                modifier = Modifier.testTag("tab_${tab.route}")
             )
         }
+    }
+}
+
+private fun NavGraphBuilder.officerRoutes(
+    user: UserProfile,
+    vm: SipantauSessionViewModel,
+    nav: NavHostController,
+    openInbox: () -> Unit,
+    openTab: (String) -> Unit
+) {
+    val back: () -> Unit = { nav.popBackStack() }
+    composable(Routes.HOME) {
+        val attendance by vm.attendanceState.collectAsStateWithLifecycle()
+        val tasks by vm.checkpointTasks.collectAsStateWithLifecycle()
+        val unread by vm.unreadBroadcastCount.collectAsStateWithLifecycle()
+        OfficerHomeScreen(
+            user, attendance, tasks, unread,
+            onOpenNotifications = openInbox,
+            onOpenCheckIn = { nav.navigate(Routes.CHECK_IN) },
+            onCheckOut = vm::checkOut,
+            onScan = { openTab(Routes.SCAN) },
+            onOpenTask = { nav.navigate("task/${it.id}") },
+            onOpenTasks = { openTab(Routes.TASKS) },
+            onReportIncident = { nav.navigate(Routes.REPORT_INCIDENT) }
+        )
+    }
+    composable(Routes.TASKS) {
+        val tasks by vm.checkpointTasks.collectAsStateWithLifecycle()
+        TaskListScreen(tasks) { nav.navigate("task/${it.id}") }
+    }
+    composable(Routes.TASK) { entry ->
+        val id = entry.arguments?.getString("id").orEmpty()
+        val tasks by vm.checkpointTasks.collectAsStateWithLifecycle()
+        val drafts by vm.drafts.collectAsStateWithLifecycle()
+        val progress by vm.uploadProgress.collectAsStateWithLifecycle()
+        tasks.firstOrNull { it.id == id }?.let { task ->
+            TaskDetailScreen(
+                task = task,
+                unlocked = drafts[id]?.isUnlocked() == true,
+                uploadProgress = progress,
+                onScan = { openTab(Routes.SCAN) },
+                onToggleItem = { vm.toggleChecklistItem(id, it) },
+                onPhoto = { before, file -> vm.saveTaskPhoto(task, before, file) },
+                onSubmit = { vm.submitTask(id, it) },
+                onBack = back
+            )
+        }
+    }
+    composable(Routes.SCAN) {
+        val tasks by vm.checkpointTasks.collectAsStateWithLifecycle()
+        ScanScreen(tasks, onRefreshGps = vm::refreshLiveGps) { task ->
+            vm.unlockTask(task.id)
+            // Kembali dari tugas menuju Beranda, bukan ke kamera.
+            nav.navigate("task/${task.id}") { popUpTo(Routes.HOME) }
+        }
+    }
+    composable(Routes.CHECK_IN) {
+        val gps by vm.liveGpsReading.collectAsStateWithLifecycle()
+        val progress by vm.uploadProgress.collectAsStateWithLifecycle()
+        CheckInScreen(
+            gps, progress,
+            onRefreshGps = { vm.refreshLiveGps() },
+            onSelfie = { vm.watermark("ABSEN MASUK", user.name, user.nip, it) },
+            onSubmit = vm::checkIn,
+            onError = vm::showMessage,
+            onBack = back
+        )
+    }
+    composable(Routes.GUESTS) {
+        val guests by vm.guestLogs.collectAsStateWithLifecycle()
+        GuestListScreen(guests, onAdd = { nav.navigate(Routes.ADD_GUEST) }, onCheckOut = vm::checkOutGuest)
+    }
+    composable(Routes.ADD_GUEST) {
+        val progress by vm.uploadProgress.collectAsStateWithLifecycle()
+        AddGuestScreen(progress, { name, file -> vm.watermark("TAMU", name.ifBlank { "Tamu" }, "KTP", file) }, vm::addGuest, back)
+    }
+    composable(Routes.HISTORY) {
+        val logs by vm.executionLogs.collectAsStateWithLifecycle()
+        HistoryScreen(logs, onBack = if (user.division == Division.SECURITY) back else null)
+    }
+    composable(Routes.REPORT_INCIDENT) {
+        val tickets by vm.incidentTickets.collectAsStateWithLifecycle()
+        val progress by vm.uploadProgress.collectAsStateWithLifecycle()
+        ReportIncidentScreen(tickets, progress, { title, file -> vm.watermark("KEJADIAN", title, "LAPORAN", file) }, vm::reportIncident, back)
+    }
+    composable(Routes.SCHEDULE) {
+        val shifts by vm.shiftSchedules.collectAsStateWithLifecycle()
+        ScheduleScreen(user, shifts, back)
+    }
+}
+
+private fun NavGraphBuilder.staffRoutes(
+    user: UserProfile,
+    vm: SipantauSessionViewModel,
+    staff: MonitorViewModel,
+    nav: NavHostController,
+    openInbox: () -> Unit,
+    openTab: (String) -> Unit
+) {
+    val back: () -> Unit = { nav.popBackStack() }
+    composable(Routes.HOME) {
+        val people by staff.people.collectAsStateWithLifecycle()
+        val progress by staff.progress.collectAsStateWithLifecycle()
+        val reports by staff.reports.collectAsStateWithLifecycle()
+        val incidents by staff.incidents.collectAsStateWithLifecycle()
+        val others by staff.otherAccounts.collectAsStateWithLifecycle()
+        val unread by vm.unreadBroadcastCount.collectAsStateWithLifecycle()
+        StaffHomeScreen(
+            user, people, progress, reports, incidents,
+            waitingAccounts = others.count { it.isPending }, unread = unread,
+            onOpenNotifications = openInbox,
+            onOpenReports = { openTab(Routes.REPORTS) },
+            onOpenPeople = { openTab(Routes.PEOPLE) },
+            onOpenIncidents = { openTab(Routes.INCIDENTS) },
+            onAnnounce = { nav.navigate(Routes.ANNOUNCE) }
+        )
+    }
+    composable(Routes.REPORTS) {
+        val reports by staff.reports.collectAsStateWithLifecycle()
+        StaffReportsScreen(reports, staff::accept, staff::askAgain, vm::showMessage)
+    }
+    composable(Routes.PEOPLE) {
+        val people by staff.people.collectAsStateWithLifecycle()
+        val others by staff.otherAccounts.collectAsStateWithLifecycle()
+        val reports by staff.reports.collectAsStateWithLifecycle()
+        StaffPeopleScreen(user.isManager, people, others, reports.orEmpty(), staff::setStatus, staff::resetDevice, vm::showMessage)
+    }
+    composable(Routes.INCIDENTS) {
+        val incidents by staff.incidents.collectAsStateWithLifecycle()
+        StaffIncidentsScreen(incidents, staff::resolve, vm::showMessage)
+    }
+    composable(Routes.ANNOUNCE) {
+        AnnounceScreen(staff::announce, onSent = { vm.showMessage("Pengumuman terkirim"); back() }, onBack = back)
+    }
+    composable(Routes.GUESTS) {
+        val guests by staff.guests.collectAsStateWithLifecycle()
+        GuestListScreen(guests.orEmpty(), onAdd = null, onCheckOut = null, onBack = back)
+    }
+    composable(Routes.CHECKPOINTS) {
+        val list by staff.checkpoints.collectAsStateWithLifecycle()
+        CheckpointListScreen(list, onAdd = { nav.navigate(Routes.ADD_CHECKPOINT) }, onBack = back)
+    }
+    composable(Routes.ADD_CHECKPOINT) {
+        AddCheckpointScreen(vm::refreshLiveGps, staff::addCheckpoint, onSaved = { vm.showMessage("Titik QR disimpan"); back() }, onBack = back)
     }
 }

@@ -1,0 +1,148 @@
+package com.example
+
+import com.example.data.CheckpointTask
+import com.example.data.Division
+import com.example.data.TaskDraft
+import com.example.data.TaskFrequency
+import com.example.data.TaskStatus
+import com.example.data.WorkTime
+import com.example.data.firebase.AttendanceLogDoc
+import com.example.data.firebase.CheckpointDoc
+import com.example.data.firebase.ExecutionLogDoc
+import com.example.data.firebase.ShiftScheduleDoc
+import com.example.data.firebase.UserProfileDoc
+import com.example.push.PushMessage
+import com.example.ui.MonitorViewModel
+import com.example.ui.buildPeopleToday
+import com.example.ui.buildTasks
+import com.example.ui.currentAttendance
+import com.example.ui.screens.ScanResult
+import com.example.ui.screens.checkScan
+import com.google.firebase.Timestamp
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.OffsetDateTime
+import java.util.Date
+
+class WorkRulesTest {
+    private fun wib(text: String): Long = OffsetDateTime.parse("$text+07:00").toInstant().toEpochMilli()
+    private fun ts(text: String) = Timestamp(Date(wib(text)))
+
+    private fun report(cp: String, at: String, status: String = "PENDING") =
+        ExecutionLogDoc(id = "$cp$at", checkpointId = cp, verificationStatus = status, createdAt = ts(at), dateKey = at.take(10), userId = "u1")
+
+    private fun statusAt(frequency: String, log: ExecutionLogDoc, now: String) =
+        buildTasks(listOf(CheckpointDoc(id = "cp", frequency = frequency)), listOf(log), emptyMap(), wib(now)).single().status
+
+    @Test
+    fun `tugas per jam terbuka lagi setelah satu jam`() {
+        val log = report("cp", "2026-12-21T08:00:00")
+        assertEquals(TaskStatus.DONE, statusAt("HOURLY", log, "2026-12-21T08:59:00"))
+        assertEquals(TaskStatus.PENDING, statusAt("HOURLY", log, "2026-12-21T09:01:00"))
+        assertEquals(TaskStatus.DONE, statusAt("PATROL_2H", log, "2026-12-21T09:59:00"))
+        assertEquals(TaskStatus.PENDING, statusAt("PATROL_2H", log, "2026-12-21T10:01:00"))
+    }
+
+    @Test
+    fun `tugas harian dan mingguan mengikuti kalender WIB`() {
+        val log = report("cp", "2026-12-21T06:30:00") // Senin; masih hari Minggu menurut UTC
+        assertEquals(TaskStatus.DONE, statusAt("DAILY", log, "2026-12-21T23:59:00"))
+        assertEquals(TaskStatus.PENDING, statusAt("DAILY", log, "2026-12-22T00:01:00"))
+        assertEquals(TaskStatus.DONE, statusAt("WEEKLY", log, "2026-12-27T23:00:00"))
+        assertEquals(TaskStatus.PENDING, statusAt("WEEKLY", log, "2026-12-28T00:01:00"))
+    }
+
+    @Test
+    fun `laporan yang ditolak tetap terlihat sampai dikirim ulang`() {
+        val rejected = report("cp", "2026-12-21T08:00:00", "REJECTED")
+        assertEquals(TaskStatus.REJECTED, statusAt("HOURLY", rejected, "2026-12-21T11:00:00"))
+        val again = report("cp", "2026-12-21T11:05:00")
+        val task = buildTasks(listOf(CheckpointDoc(id = "cp")), listOf(rejected, again), emptyMap(), wib("2026-12-21T11:10:00")).single()
+        assertEquals(TaskStatus.DONE, task.status)
+    }
+
+    @Test
+    fun `foto lama tidak ikut terpakai saat tugas diulang`() {
+        val old = report("cp", "2026-12-21T08:00:00", "REJECTED").copy(afterPhotoRef = "executions/u1/lama.jpg")
+        val now = wib("2026-12-21T09:00:00")
+        assertNull(buildTasks(listOf(CheckpointDoc(id = "cp")), listOf(old), emptyMap(), now).single().afterPhotoPath)
+        val draft = mapOf("cp" to TaskDraft(afterPhotoPath = "/data/baru.jpg"))
+        assertEquals("/data/baru.jpg", buildTasks(listOf(CheckpointDoc(id = "cp")), listOf(old), draft, now).single().afterPhotoPath)
+    }
+
+    @Test
+    fun `shift malam tetap bisa absen pulang setelah tengah malam`() {
+        val night = AttendanceLogDoc(id = "a", dateKey = "2026-12-21", status = "CHECKED_IN", createdAt = ts("2026-12-21T22:50:00"))
+        assertEquals("a", currentAttendance(listOf(night), wib("2026-12-22T07:05:00"))?.id)
+        assertNull(currentAttendance(listOf(night.copy(status = "CHECKED_OUT")), wib("2026-12-22T07:05:00")))
+        // Lupa absen pulang kemarin pagi tidak boleh menghalangi absen hari ini.
+        val forgot = night.copy(createdAt = ts("2026-12-21T07:00:00"))
+        assertNull(currentAttendance(listOf(forgot), wib("2026-12-22T06:50:00")))
+    }
+
+    @Test
+    fun `scan menolak qr asing, tugas selesai, dan patroli di luar urutan`() {
+        fun task(id: String, order: Int, status: TaskStatus, division: Division = Division.SECURITY) = CheckpointTask(
+            id = id, qrCode = "QR-$id", title = id, area = "", division = division, frequency = TaskFrequency.PATROL_2H,
+            scheduleWindow = "", slaMinutes = 30, status = status, routeOrder = order
+        )
+        val patrol = listOf(task("A", 1, TaskStatus.DONE), task("B", 2, TaskStatus.PENDING), task("C", 3, TaskStatus.PENDING))
+        assertTrue(checkScan("QR-X", patrol) is ScanResult.Refused)
+        assertTrue(checkScan("QR-A", patrol) is ScanResult.Refused)
+        assertEquals(ScanResult.Refused("Patroli B dulu."), checkScan("QR-C", patrol))
+        assertEquals("B", (checkScan("qr-b", patrol) as ScanResult.Open).task.id)
+        val cleaning = patrol.map { it.copy(division = Division.CLEANING) }
+        assertEquals("C", (checkScan("QR-C", cleaning) as ScanResult.Open).task.id)
+    }
+
+    @Test
+    fun `kunci scan berakhir setelah satu jam`() {
+        val now = wib("2026-12-21T08:00:00")
+        assertFalse(TaskDraft().isUnlocked(now))
+        assertTrue(TaskDraft(scannedAtMillis = now - 59 * 60_000L).isUnlocked(now))
+        assertFalse(TaskDraft(scannedAtMillis = now - 61 * 60_000L).isUnlocked(now))
+    }
+
+    @Test
+    fun `jadwal dari web dikenali sebagai hari ini`() {
+        assertTrue(ShiftScheduleDoc(dateLabel = "2026-12-21").toDomain("2026-12-21").isToday)
+        assertTrue(ShiftScheduleDoc(dateLabel = "21 Des 2026").toDomain("2026-12-21").isToday)
+        assertNull(WorkTime.normalizeDateLabel("besok"))
+    }
+
+    @Test
+    fun `ringkasan petugas hanya memuat petugas aktif`() {
+        val users = listOf(
+            UserProfileDoc(id = "u1", nama = "Budi", role = "OFFICER", status = "ACTIVE"),
+            UserProfileDoc(id = "u2", nama = "Ani", role = "OFFICER", status = "PENDING"),
+            UserProfileDoc(id = "u3", nama = "Cici", role = "MANAGER", status = "ACTIVE")
+        )
+        val att = listOf(AttendanceLogDoc(userId = "u1", dateKey = "2026-12-21", checkInTimeLabel = "06.52 WIB"))
+        val logs = listOf(report("cp", "2026-12-21T08:00:00"), report("cp", "2026-12-20T08:00:00"))
+        val person = buildPeopleToday(users, att, logs, wib("2026-12-21T09:00:00")).single()
+        assertEquals("06.52 WIB", person.checkIn)
+        assertEquals(1, person.reportCount)
+    }
+
+    @Test
+    fun `push dipetakan ke layar yang tepat`() {
+        fun parse(type: String) = PushMessage.parse(mapOf("type" to type, "id" to "x", "title" to "T", "body" to "B", "priority" to "URGENT"))
+        assertNull(parse("broadcast")!!.route)
+        assertTrue(parse("broadcast")!!.notification.isUrgent)
+        assertEquals("incidents", parse("incident")!!.route)
+        assertEquals("tasks", parse("rejected")!!.route)
+        assertEquals("people", parse("new_user")!!.route)
+        assertNull(parse("lain"))
+        assertNull(PushMessage.parse(emptyMap()))
+    }
+
+    @Test
+    fun `kode qr otomatis selalu unik`() {
+        val first = MonitorViewModel.autoQrCode(Division.CLEANING, "Ruang Rapat 2", emptyList())
+        assertEquals("BPS-CLN-RUANG-RAPAT-2-01", first)
+        assertEquals("BPS-CLN-RUANG-RAPAT-2-02", MonitorViewModel.autoQrCode(Division.CLEANING, "Ruang Rapat 2", listOf(first)))
+    }
+}

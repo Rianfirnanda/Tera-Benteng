@@ -1,9 +1,22 @@
 package com.example.ui.components
 
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextAlign
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,10 +37,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -41,7 +52,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
@@ -53,7 +63,6 @@ import com.example.R
 import com.example.data.TaskStatus
 import com.example.data.VerificationStatus
 import com.example.ui.theme.SipantauThemeTokens
-import com.example.ui.theme.tabular
 
 /**
  * Flat container card separated by a crisp 1.dp hairline border and 12.dp corner radius.
@@ -148,25 +157,6 @@ fun StatusChip(
 }
 
 @Composable
-fun TaskStatusChip(status: TaskStatus, modifier: Modifier = Modifier) {
-    when (status) {
-        TaskStatus.DONE -> StatusChip("Selesai", Icons.Rounded.CheckCircle, StatusTone.SUCCESS, modifier)
-        TaskStatus.IN_PROGRESS -> StatusChip("Proses", Icons.Rounded.Schedule, StatusTone.PRIMARY, modifier)
-        TaskStatus.PENDING -> StatusChip("Menunggu", Icons.Rounded.Info, StatusTone.NEUTRAL, modifier)
-        TaskStatus.REJECTED -> StatusChip("Ditolak", Icons.Rounded.ErrorOutline, StatusTone.DANGER, modifier)
-    }
-}
-
-@Composable
-fun VerificationStatusChip(status: VerificationStatus, modifier: Modifier = Modifier) {
-    when (status) {
-        VerificationStatus.APPROVED -> StatusChip("Disetujui", Icons.Rounded.CheckCircle, StatusTone.SUCCESS, modifier)
-        VerificationStatus.PENDING -> StatusChip("Menunggu audit", Icons.Rounded.Schedule, StatusTone.WARNING, modifier)
-        VerificationStatus.REJECTED -> StatusChip("Ditolak", Icons.Rounded.ErrorOutline, StatusTone.DANGER, modifier)
-    }
-}
-
-@Composable
 fun PrimaryFlatButton(
     text: String,
     onClick: () -> Unit,
@@ -181,7 +171,7 @@ fun PrimaryFlatButton(
         enabled = enabled,
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 48.dp),
+            .heightIn(min = 52.dp),
         shape = RoundedCornerShape(8.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = containerColor,
@@ -220,7 +210,7 @@ fun SecondaryFlatButton(
         enabled = enabled,
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 48.dp),
+            .heightIn(min = 52.dp),
         shape = RoundedCornerShape(8.dp),
         border = BorderStroke(1.dp, if (enabled) borderColor else MaterialTheme.colorScheme.outline.copy(alpha = 0.5f)),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = contentColor)
@@ -303,146 +293,6 @@ fun FlatProgressBar(
 }
 
 @Composable
-fun BrandMark(modifier: Modifier = Modifier, sizeDp: Int = 36) {
-    val cornerRadius = (sizeDp * 0.24f).dp
-    Box(
-        modifier = modifier
-            .size(sizeDp.dp)
-            .clip(RoundedCornerShape(cornerRadius)),
-        contentAlignment = Alignment.Center
-    ) {
-        Image(
-            painter = painterResource(id = R.drawable.tera_benteng_icon_1797789204343),
-            contentDescription = "Logo Tera Benteng",
-            contentScale = ContentScale.Crop,
-            modifier = Modifier
-                .matchParentSize()
-                .graphicsLayer(scaleX = 1.42f, scaleY = 1.42f)
-        )
-    }
-}
-
-@Composable
-fun OfficerTopHeader(
-    officerName: String,
-    roleAndNip: String,
-    shiftLabel: String,
-    statusLabel: String,
-    modifier: Modifier = Modifier
-) {
-    val initials = officerName
-        .split(" ")
-        .filter { it.isNotBlank() }
-        .take(2)
-        .joinToString("") { it.first().uppercase() }
-
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surface)
-            .border(
-                width = 1.dp,
-                color = MaterialTheme.colorScheme.outline
-            )
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .size(44.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primaryContainer),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = initials,
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                color = MaterialTheme.colorScheme.primary
-            )
-        }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = officerName,
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = roleAndNip,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                StatusChip(
-                    label = statusLabel,
-                    icon = Icons.Rounded.CheckCircle,
-                    tone = StatusTone.SUCCESS
-                )
-                Text(
-                    text = shiftLabel,
-                    style = MaterialTheme.typography.labelSmall.tabular(),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1
-                )
-            }
-        }
-    }
-}
-
-@Composable
-fun MetricCell(
-    value: String,
-    label: String,
-    valueColor: Color = MaterialTheme.colorScheme.onSurface,
-    icon: ImageVector? = null,
-    modifier: Modifier = Modifier
-) {
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(SipantauThemeTokens.status.surface2)
-            .padding(horizontal = 8.dp, vertical = 10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp)
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            if (icon != null) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = valueColor,
-                    modifier = Modifier.size(14.dp)
-                )
-            }
-            Text(
-                text = value,
-                style = MaterialTheme.typography.titleMedium.tabular(),
-                color = valueColor,
-                maxLines = 1
-            )
-        }
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-    }
-}
-
-@Composable
 fun BpsLogo(modifier: Modifier = Modifier, heightDp: Int = 32) {
     Image(
         painter = painterResource(id = R.drawable.logo_bps),
@@ -452,156 +302,151 @@ fun BpsLogo(modifier: Modifier = Modifier, heightDp: Int = 32) {
     )
 }
 
-val BpsNavyHeader = Color(0xFF0D3B7A)
-
-/**
- * Header biru institusional BPS Kabupaten Bengkulu Tengah mengikuti desain PDF Hal. 1–2.
- */
 @Composable
-fun BpsInstitutionalHeader(
-    badgeCount: Int = 0,
-    onBack: (() -> Unit)? = null,
-    onNotificationsClick: (() -> Unit)? = null,
-    modifier: Modifier = Modifier
-) {
-    val status = SipantauThemeTokens.status
+fun TaskStatusChip(status: TaskStatus, modifier: Modifier = Modifier) {
+    val (icon, tone) = when (status) {
+        TaskStatus.DONE -> Icons.Rounded.CheckCircle to StatusTone.SUCCESS
+        TaskStatus.IN_PROGRESS -> Icons.Rounded.Schedule to StatusTone.PRIMARY
+        TaskStatus.PENDING -> Icons.Rounded.Schedule to StatusTone.NEUTRAL
+        TaskStatus.REJECTED -> Icons.Rounded.ErrorOutline to StatusTone.DANGER
+    }
+    StatusChip(status.label, icon, tone, modifier)
+}
+
+@Composable
+fun VerificationStatusChip(status: VerificationStatus, modifier: Modifier = Modifier) {
+    val (icon, tone) = when (status) {
+        VerificationStatus.APPROVED -> Icons.Rounded.CheckCircle to StatusTone.SUCCESS
+        VerificationStatus.PENDING -> Icons.Rounded.Schedule to StatusTone.WARNING
+        VerificationStatus.REJECTED -> Icons.Rounded.ErrorOutline to StatusTone.DANGER
+    }
+    StatusChip(status.label, icon, tone, modifier)
+}
+
+/** Judul layar. Dengan [onBack] menjadi layar turunan. */
+@Composable
+fun ScreenTitle(title: String, onBack: (() -> Unit)? = null, action: (@Composable () -> Unit)? = null) {
     Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(BpsNavyHeader)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
         if (onBack != null) {
-            IconButton(onClick = onBack, modifier = Modifier.size(36.dp)) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                    contentDescription = "Kembali",
-                    tint = Color.White
-                )
+            IconButton(onClick = onBack, modifier = Modifier.testTag("back")) {
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Kembali")
             }
         }
-        BpsLogo(heightDp = 30)
-        BrandMark(sizeDp = 30)
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = "Badan Pusat Statistik",
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                color = Color.White,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                text = "Kabupaten Bengkulu Tengah",
-                style = MaterialTheme.typography.labelSmall,
-                color = Color.White.copy(alpha = 0.85f),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+        Text(title, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+        action?.invoke()
+    }
+}
+
+@Composable
+fun NotificationBell(count: Int, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.testTag("header_notifications_button")) {
+        BadgedBox(badge = { if (count > 0) Badge { Text(if (count > 99) "99+" else "$count") } }) {
+            Icon(
+                Icons.Rounded.Notifications,
+                contentDescription = if (count > 0) "Pengumuman, $count belum dibaca" else "Pengumuman"
             )
         }
-        if (onBack == null) {
-            val bellContent: @Composable () -> Unit = {
-                Box(
-                    modifier = Modifier.size(36.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Notifications,
-                        contentDescription = if (badgeCount > 0) "Notifikasi, $badgeCount belum dibaca" else "Notifikasi",
-                        tint = Color.White,
-                        modifier = Modifier.size(22.dp)
-                    )
-                    if (badgeCount > 0) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .clip(CircleShape)
-                                .background(status.sosRed)
-                                .padding(horizontal = 5.dp, vertical = 1.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = if (badgeCount > 99) "99+" else badgeCount.toString(),
-                                style = MaterialTheme.typography.labelSmall.tabular().copy(fontWeight = FontWeight.Bold),
-                                color = Color.White
-                            )
-                        }
-                    }
+    }
+}
+
+@Composable
+fun EmptyText(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = TextAlign.Center,
+        modifier = Modifier.fillMaxWidth().padding(vertical = 40.dp, horizontal = 16.dp)
+    )
+}
+
+/** Kotak pesan. [danger] untuk masalah yang harus diperbaiki pengguna. */
+@Composable
+fun MessageBox(text: String, danger: Boolean = true, onClick: (() -> Unit)? = null) {
+    val status = SipantauThemeTokens.status
+    val bg = if (danger) MaterialTheme.colorScheme.errorContainer else status.warningContainer
+    FlatCard(containerColor = bg, borderColor = bg, onClick = onClick, contentPadding = PaddingValues(14.dp)) {
+        Text(text, style = MaterialTheme.typography.bodyMedium, color = if (danger) status.dangerText else status.warningText)
+    }
+}
+
+/** Pilihan tunggal dalam satu baris. */
+@Composable
+fun <T> Choices(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        options.forEach { (value, label) ->
+            val on = value == selected
+            Surface(
+                onClick = { onSelect(value) },
+                shape = RoundedCornerShape(8.dp),
+                color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
+                contentColor = if (on) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                border = BorderStroke(1.dp, if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline),
+                modifier = Modifier.weight(1f).semantics { this.selected = on }
+            ) {
+                Box(Modifier.heightIn(min = 48.dp).padding(horizontal = 4.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
+                    Text(label, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
                 }
-            }
-            if (onNotificationsClick != null) {
-                IconButton(
-                    onClick = onNotificationsClick,
-                    modifier = Modifier
-                        .size(48.dp)
-                        .testTag("header_notifications_button")
-                ) {
-                    bellContent()
-                }
-            } else {
-                bellContent()
             }
         }
     }
 }
 
-/**
- * Strip header biru BPS di bagian atas kartu section (Progress / Daftar Tugas / Checklist).
- */
 @Composable
-fun CardSectionBanner(
-    title: String,
-    trailing: String? = null,
-    icon: ImageVector? = null,
-    onTrailingClick: (() -> Unit)? = null,
-    modifier: Modifier = Modifier
+fun FormField(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    maxLength: Int = 100,
+    minLines: Int = 1
 ) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .background(BpsNavyHeader)
-            .padding(horizontal = 12.dp, vertical = 9.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        if (icon != null) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(16.dp)
-            )
-        }
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-            color = Color.White,
-            modifier = Modifier.weight(1f),
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        if (!trailing.isNullOrBlank()) {
-            if (onTrailingClick != null) {
-                Surface(
-                    onClick = onTrailingClick,
-                    color = Color.Transparent,
-                    shape = RoundedCornerShape(6.dp)
-                ) {
-                    Text(
-                        text = trailing,
-                        style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
-                        color = Color.White.copy(alpha = 0.92f),
-                        modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp)
-                    )
+    OutlinedTextField(
+        value = value,
+        onValueChange = { onValueChange(it.take(maxLength)) },
+        label = { Text(label) },
+        singleLine = minLines == 1,
+        minLines = minLines,
+        shape = RoundedCornerShape(8.dp),
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
+        modifier = modifier.fillMaxWidth()
+    )
+}
+
+/** Tombol kirim dengan progres unggah dan pesan gagal di atasnya. */
+@Composable
+fun SubmitButton(
+    text: String,
+    enabled: Boolean,
+    uploadProgress: Float?,
+    onSubmit: suspend () -> Result<Unit>,
+    onSuccess: () -> Unit,
+    modifier: Modifier = Modifier,
+    containerColor: Color = MaterialTheme.colorScheme.primary
+) {
+    val scope = rememberCoroutineScope()
+    var sending by remember { mutableStateOf(false) }
+    var error by remember { mutableStateOf<String?>(null) }
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        error?.let { MessageBox(it) }
+        if (sending && uploadProgress != null) FlatProgressBar(uploadProgress, indicatorColor = MaterialTheme.colorScheme.primary)
+        PrimaryFlatButton(
+            text = if (sending) "Mengirim..." else text,
+            enabled = enabled && !sending,
+            containerColor = containerColor,
+            contentColor = if (containerColor == MaterialTheme.colorScheme.primary) MaterialTheme.colorScheme.onPrimary else Color.White,
+            modifier = Modifier.testTag("submit"),
+            onClick = {
+                scope.launch {
+                    sending = true
+                    error = null
+                    onSubmit().onSuccess { onSuccess() }.onFailure { error = it.message ?: "Gagal mengirim. Coba lagi." }
+                    sending = false
                 }
-            } else {
-                Text(
-                    text = trailing,
-                    style = MaterialTheme.typography.labelSmall.tabular().copy(fontWeight = FontWeight.SemiBold),
-                    color = Color.White.copy(alpha = 0.92f)
-                )
             }
-        }
+        )
     }
 }

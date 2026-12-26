@@ -6,29 +6,29 @@ enum class Division(val label: String) {
 }
 
 enum class TaskFrequency(val label: String) {
-    HOURLY("Per jam"),
-    DAILY("Harian"),
-    WEEKLY("Mingguan"),
-    PATROL_2H("Per 2 jam")
+    HOURLY("Setiap jam"),
+    DAILY("Setiap hari"),
+    WEEKLY("Setiap minggu"),
+    PATROL_2H("Setiap 2 jam")
 }
 
 enum class TaskStatus(val label: String) {
-    PENDING("Menunggu"),
-    IN_PROGRESS("Proses"),
+    PENDING("Belum"),
+    IN_PROGRESS("Dikerjakan"),
     DONE("Selesai"),
-    REJECTED("Ditolak")
+    REJECTED("Perlu diulang")
 }
 
 enum class VerificationStatus(val label: String) {
-    PENDING("Menunggu audit"),
-    APPROVED("Disetujui"),
-    REJECTED("Ditolak")
+    PENDING("Menunggu dicek"),
+    APPROVED("Diterima"),
+    REJECTED("Perlu diulang")
 }
 
 enum class IncidentPriority(val label: String) {
-    LOW("Rendah"),
-    HIGH("Tinggi"),
-    SOS("SOS darurat")
+    LOW("Biasa"),
+    HIGH("Penting"),
+    SOS("Darurat")
 }
 
 enum class GuestStatus(val label: String) {
@@ -37,8 +37,8 @@ enum class GuestStatus(val label: String) {
 }
 
 enum class ProofMode(val label: String) {
-    AFTER_ONLY("Foto sesudah (rutin)"),
-    BEFORE_AFTER("Sebelum & sesudah (keluhan)")
+    AFTER_ONLY("Sesudah saja"),
+    BEFORE_AFTER("Sebelum dan sesudah")
 }
 
 data class UserProfile(
@@ -55,10 +55,13 @@ data class UserProfile(
     val supervisorName: String,
     val statusLabel: String,
     val deviceId: String = "",
-    val status: String = "ACTIVE"
+    val status: String = "ACTIVE",
+    val email: String = ""
 ) {
-    val canManageCheckpoints: Boolean
-        get() = role == "SUPERVISOR" || role == "MANAGER"
+    val isManager: Boolean get() = role == "MANAGER"
+    val isStaff: Boolean get() = role == "SUPERVISOR" || isManager
+    val isActive: Boolean get() = status == "ACTIVE"
+    val isPending: Boolean get() = status == "PENDING"
 }
 
 enum class DeviceBindingStatus {
@@ -151,7 +154,12 @@ data class ExecutionLogItem(
     val rejectionReason: String? = null,
     val beforePhotoPath: String? = null,
     val afterPhotoPath: String? = null,
-    val gpsLabel: String? = null
+    val gpsLabel: String? = null,
+    val userId: String = "",
+    val userName: String = "",
+    val dateKey: String = "",
+    val checkpointId: String = "",
+    val createdAtMillis: Long = 0L
 )
 
 data class GuestLogEntry(
@@ -173,7 +181,9 @@ data class IncidentTicket(
     val description: String,
     val reportedAt: String,
     val isResolved: Boolean = false,
-    val photoPath: String? = null
+    val photoPath: String? = null,
+    val reporterName: String = "",
+    val gpsLabel: String? = null
 )
 
 data class ShiftScheduleItem(
@@ -185,18 +195,14 @@ data class ShiftScheduleItem(
     val isToday: Boolean = false
 )
 
-data class KpiMetrics(
-    val attendanceScore: Int,
-    val complianceScore: Int,
-    val qualityScore: Int,
-    val responseMinutes: Int
-) {
-    val weightedTotal: Int
-        get() {
-            val responseScore = if (responseMinutes <= 15) 100 else (100 - (responseMinutes - 15) * 4).coerceAtLeast(0)
-            return ((attendanceScore * 0.25) + (complianceScore * 0.35) + (qualityScore * 0.25) + (responseScore * 0.15)).toInt()
-        }
-}
+/** Kehadiran satu petugas hari ini, untuk layar pemantauan. */
+data class PersonToday(
+    val profile: UserProfile,
+    val checkIn: String?,
+    val checkOut: String?,
+    val reportCount: Int,
+    val selfiePath: String?
+)
 
 data class LiveGpsReading(
     val latitude: Double,

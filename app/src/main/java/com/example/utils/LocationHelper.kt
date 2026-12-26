@@ -6,16 +6,19 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
-import android.os.CancellationSignal
+import android.os.SystemClock
 import androidx.core.content.ContextCompat
+import androidx.core.location.LocationManagerCompat
+import androidx.core.os.CancellationSignal
 import com.example.data.LiveGpsReading
 import com.example.data.OfficeConfig
-import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.withTimeoutOrNull
-import kotlin.coroutines.resume
 import kotlin.math.roundToInt
 
 object LocationHelper {
+    private const val MAX_AGE_NANOS = 2L * 60 * 1_000_000_000
+    private const val GOOD_ACCURACY_METERS = 30f
 
     fun hasLocationPermission(context: Context): Boolean {
         val fine = ContextCompat.checkSelfPermission(
@@ -36,21 +39,15 @@ object LocationHelper {
             return noPermissionReading()
         }
         val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
-            ?: return noFixReading("Layanan lokasi tidak tersedia di perangkat.")
+            ?: return noFixReading("HP ini tidak punya layanan lokasi.")
 
-        val bestLocation: Location? = runCatching {
-            lm.getProviders(true)
-                .mapNotNull { provider ->
-                    runCatching { lm.getLastKnownLocation(provider) }.getOrNull()
-                }
-                .minByOrNull { it.accuracy }
-        }.getOrNull()
+        val bestLocation = recentLastKnown(lm)
 
         return if (bestLocation != null) {
             runCatching { mapLocationToReading(bestLocation) }
-                .getOrElse { noFixReading("Tidak dapat membaca lokasi GPS perangkat.") }
+                .getOrElse { noFixReading("Lokasi belum ketemu.") }
         } else {
-            noFixReading("Menunggu sinyal GPS perangkat. Pastikan GPS aktif.")
+            noFixReading("Mencari lokasi...")
         }
     }
 
@@ -60,54 +57,53 @@ object LocationHelper {
         if (!granted) return noPermissionReading()
 
         val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
-            ?: return noFixReading("Layanan lokasi tidak tersedia di perangkat.")
+            ?: return noFixReading("HP ini tidak punya layanan lokasi.")
 
-        val fresh = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
-            withTimeoutOrNull(8_000L) {
-                requestCurrentLocationApi30(lm, LocationManager.GPS_PROVIDER)
-                    ?: requestCurrentLocationApi30(lm, LocationManager.NETWORK_PROVIDER)
-            }
-        } else {
-            null
-        }
-
-        val resolved = fresh ?: runCatching {
-            lm.getProviders(true)
-                .mapNotNull { provider ->
-                    runCatching { lm.getLastKnownLocation(provider) }.getOrNull()
-                }
-                .minByOrNull { it.accuracy }
-        }.getOrNull()
+        val resolved = freshLocation(context, lm) ?: recentLastKnown(lm)
 
         return if (resolved != null) {
             runCatching { mapLocationToReading(resolved) }
-                .getOrElse { noFixReading("Tidak dapat membaca lokasi GPS perangkat.") }
+                .getOrElse { noFixReading("Lokasi belum ketemu.") }
         } else {
-            noFixReading("Sinyal GPS belum ditemukan. Pindah ke area terbuka lalu tekan muat ulang.")
+            noFixReading("Lokasi belum ketemu. Nyalakan GPS dan coba di dekat jendela.")
         }
     }
 
+    /** Lokasi tersimpan hanya dipakai bila baru; lokasi lama bisa dipakai absen dari rumah. */
     @SuppressLint("MissingPermission")
-    private suspend fun requestCurrentLocationApi30(
-        lm: LocationManager,
-        provider: String
-    ): Location? {
-        if (!runCatching { lm.isProviderEnabled(provider) }.getOrDefault(false)) return null
-        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R) return null
-        return suspendCancellableCoroutine { cont ->
-            val signal = CancellationSignal()
-            cont.invokeOnCancellation { signal.cancel() }
-            val mainExecutor = java.util.concurrent.Executor { cmd ->
-                android.os.Handler(android.os.Looper.getMainLooper()).post(cmd)
-            }
+    private fun recentLastKnown(lm: LocationManager): Location? = runCatching {
+        lm.getProviders(true)
+            .mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }
+            .filter { SystemClock.elapsedRealtimeNanos() - it.elapsedRealtimeNanos < MAX_AGE_NANOS }
+            .minByOrNull { it.accuracy }
+    }.getOrNull()
+
+    /** GPS dan jaringan ditanya bersamaan: di dalam gedung GPS sering tidak menjawab. */
+    @SuppressLint("MissingPermission")
+    private suspend fun freshLocation(context: Context, lm: LocationManager): Location? {
+        val signal = CancellationSignal()
+        val results = Channel<Location?>(Channel.UNLIMITED)
+        val providers = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
+            .filter { p -> runCatching { lm.isProviderEnabled(p) }.getOrDefault(false) }
+        val executor = ContextCompat.getMainExecutor(context)
+        providers.forEach { p ->
             runCatching {
-                lm.getCurrentLocation(provider, signal, mainExecutor) { location ->
-                    if (cont.isActive) cont.resume(location)
-                }
-            }.onFailure {
-                if (cont.isActive) cont.resume(null)
-            }
+                LocationManagerCompat.getCurrentLocation(lm, p, signal, executor) { results.trySend(it) }
+            }.onFailure { results.trySend(null) }
         }
+        var best: Location? = null
+        try {
+            withTimeoutOrNull(10_000L) {
+                repeat(providers.size) {
+                    val loc = results.receive() ?: return@repeat
+                    if (best == null || loc.accuracy < best!!.accuracy) best = loc
+                    if (loc.accuracy <= GOOD_ACCURACY_METERS) return@withTimeoutOrNull
+                }
+            }
+        } finally {
+            signal.cancel()
+        }
+        return best
     }
 
     private fun mapLocationToReading(location: Location): LiveGpsReading {

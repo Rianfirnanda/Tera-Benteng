@@ -68,7 +68,11 @@ object CrashReportStore {
     fun saveNonFatal(context: Context, source: String, throwable: Throwable) {
         runCatching {
             val appContext = context.applicationContext ?: context
-            saveReport(appContext, "non-fatal:$source", throwable)
+            // Jangan menimpa laporan force close dengan gangguan kecil.
+            val existing = getLastReport(appContext)
+            if (existing == null || "Thread: non-fatal:" in existing) {
+                saveReport(appContext, "non-fatal:$source", throwable)
+            }
         }.onFailure {
             Log.w(TAG, "Gagal menyimpan log non-fatal ($source)", it)
         }

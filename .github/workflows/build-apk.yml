@@ -105,7 +105,8 @@ jobs:
           test -s debug.keystore
           keytool -list -keystore debug.keystore -storepass android -alias androiddebugkey > /dev/null
 
-      - name: Prepare optional Google Services JSON from Secret
+      - name: Prepare Google Services JSON from Secret
+        id: google
         shell: bash
         env:
           GOOGLE_SERVICES_SECRET: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
@@ -113,13 +114,21 @@ jobs:
           if [ -n "$GOOGLE_SERVICES_SECRET" ]; then
             echo "Restoring app/google-services.json from GitHub Secret"
             printf '%s' "$GOOGLE_SERVICES_SECRET" | tr -d '[:space:]' | base64 --decode > app/google-services.json
-          elif [ ! -s "app/google-services.json" ]; then
-            echo "::warning::app/google-services.json not found. APK will compile, but add secret GOOGLE_SERVICES_JSON_BASE64 so Google Sign-In works at runtime."
+          fi
+          if [ -s "app/google-services.json" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Secret GOOGLE_SERVICES_JSON_BASE64 belum diisi. APK ini TIDAK BISA login, jadi tidak dipublikasikan ke Releases."
           fi
 
       - name: Make gradlew executable
         shell: bash
         run: chmod +x gradlew
+
+      - name: Run unit tests
+        shell: bash
+        run: ./gradlew :app:testDebugUnitTest --max-workers=2 -Dorg.gradle.jvmargs="-Xmx3g -Dfile.encoding=UTF-8"
 
       - name: Build Debug APK (ready to install)
         shell: bash
@@ -188,7 +197,7 @@ jobs:
           retention-days: 30
 
       - name: Publish ready-to-install APK to GitHub Releases
-        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+        if: steps.google.outputs.ready == 'true' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
         uses: softprops/action-gh-release@v3
         with:
           tag_name: latest

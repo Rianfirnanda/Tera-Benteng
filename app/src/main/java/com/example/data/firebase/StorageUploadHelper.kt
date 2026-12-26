@@ -2,7 +2,6 @@ package com.example.data.firebase
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.net.Uri
 import android.util.Log
 import com.google.firebase.Firebase
 import com.google.firebase.FirebaseApp
@@ -27,6 +26,7 @@ object StorageUploadHelper {
     private const val JPEG_QUALITY = 82
 
     private val downloadUrlCache = ConcurrentHashMap<String, String>()
+    private val uploaded = ConcurrentHashMap<String, String>()
 
     enum class Folder(val pathSegment: String) {
         ATTENDANCE("attendance"),
@@ -90,7 +90,10 @@ object StorageUploadHelper {
 
         return try {
             val bytes = withContext(Dispatchers.IO) { readAndCompressJpeg(file) }
+            Firebase.storage.maxUploadRetryTimeMillis = 30_000L
             val ref = Firebase.storage.reference.child(storagePath)
+            // Kirim ulang setelah gagal menyimpan laporan: fotonya mungkin sudah sampai.
+            uploaded[localPath]?.let { return Result.success(it) }
             val metadata = StorageMetadata.Builder()
                 .setContentType("image/jpeg")
                 .build()
@@ -107,6 +110,7 @@ object StorageUploadHelper {
             }
             task.await()
             onProgress?.invoke(1f)
+            uploaded[localPath] = storagePath
             // Cache download URL optimistically so previews render instantly without extra roundtrip
             runCatching { ref.downloadUrl.await().toString() }
                 .onSuccess { url -> downloadUrlCache[storagePath] = url }
@@ -149,19 +153,10 @@ object StorageUploadHelper {
     fun friendlyUploadError(error: Throwable): String {
         val msg = error.message.orEmpty()
         return when {
-            msg.contains("Object does not exist", ignoreCase = true) ->
-                "Bucket Firebase Storage belum aktif. Aktifkan Storage di Firebase Console proyek tera-benteng."
-            msg.contains("does not have permission", ignoreCase = true) ||
-                msg.contains("403", ignoreCase = true) ->
-                "Izin unggah foto ditolak aturan Storage. Pastikan aturan Storage sudah di-deploy."
-            msg.contains("network", ignoreCase = true) ||
-                msg.contains("timeout", ignoreCase = true) ||
-                msg.contains("Unable to resolve host", ignoreCase = true) ->
-                "Koneksi terputus saat mengunggah foto. Periksa internet lalu coba lagi."
-            msg.contains("not configured", ignoreCase = true) ||
-                msg.contains("belum terkonfigurasi", ignoreCase = true) ->
-                "Konfigurasi Firebase belum lengkap pada build APK ini."
-            else -> "Gagal mengunggah foto ke cloud: ${msg.ifBlank { "terjadi kesalahan" }}"
+            msg.contains("tidak ditemukan") -> "Foto tidak ditemukan. Ambil ulang fotonya."
+            msg.contains("permission", ignoreCase = true) || msg.contains("403") ->
+                "Foto ditolak server. Hubungi Manajer."
+            else -> "Foto gagal terkirim. Periksa internet, lalu coba lagi."
         }
     }
 
@@ -182,6 +177,4 @@ object StorageUploadHelper {
         bitmap.recycle()
         return out.toByteArray()
     }
-
-    fun fileUriForDebug(path: String): Uri = Uri.fromFile(File(path))
 }

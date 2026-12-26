@@ -12,34 +12,31 @@ import com.example.data.ExecutionLogItem
 import com.example.data.GuestLogEntry
 import com.example.data.IncidentPriority
 import com.example.data.IncidentTicket
-import com.example.data.KpiMetrics
 import com.example.data.LiveGpsReading
 import com.example.data.OfficeConfig
 import com.example.data.ProofMode
 import com.example.data.ShiftScheduleItem
+import com.example.data.TaskDraft
+import com.example.data.TaskDraftStore
 import com.example.data.TaskFrequency
 import com.example.data.TaskStatus
 import com.example.data.UserProfile
-import com.example.data.VerificationStatus
+import com.example.data.WorkTime
 import com.example.data.firebase.AttendanceLogDoc
-import com.example.data.firebase.BroadcastNotificationDoc
 import com.example.data.firebase.CheckpointDoc
 import com.example.data.firebase.ExecutionLogDoc
 import com.example.data.firebase.FirestoreErrorHandler
-import com.example.data.firebase.GuestLogDoc
-import com.example.data.firebase.IncidentTicketDoc
-import com.example.data.firebase.ShiftScheduleDoc
 import com.example.data.firebase.SipantauFirestoreRepository
 import com.example.data.firebase.StorageUploadHelper
-import com.example.data.firebase.UserProfileDoc
+import com.example.push.PushTokens
 import com.example.utils.BroadcastNotificationHelper
 import com.example.utils.CrashReportStore
 import com.example.utils.LocationHelper
 import com.example.utils.PhotoWatermarkHelper
-import com.google.firebase.firestore.FirebaseFirestoreException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -47,7 +44,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -56,6 +56,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
+private const val TAG = "SipantauViewModel"
+private const val STOP_TIMEOUT_MILLIS = 5_000L
+
 sealed interface ProfileSessionState {
     data object Loading : ProfileSessionState
     data object NeedsOnboarding : ProfileSessionState
@@ -63,12 +66,40 @@ sealed interface ProfileSessionState {
     data class Error(val message: String) : ProfileSessionState
 }
 
-private data class TaskDraftState(
-    val checkedItemIds: Set<String> = emptySet(),
-    val proofMode: ProofMode? = null,
-    val beforePhotoPath: String? = null,
-    val afterPhotoPath: String? = null
-)
+/** Menggabungkan titik QR dengan laporan terakhir yang masih berlaku, dan pekerjaan yang belum dikirim. */
+fun buildTasks(
+    checkpoints: List<CheckpointDoc>,
+    logs: List<ExecutionLogDoc>,
+    drafts: Map<String, TaskDraft>,
+    nowMillis: Long = System.currentTimeMillis()
+): List<CheckpointTask> {
+    val latest = logs.groupBy { it.checkpointId }
+        .mapValues { (_, l) -> l.maxByOrNull { it.createdAt?.toDate()?.time ?: nowMillis } }
+    return checkpoints.map { cp ->
+        val frequency = runCatching { TaskFrequency.valueOf(cp.frequency) }.getOrDefault(TaskFrequency.DAILY)
+        val log = latest[cp.id]?.takeIf {
+            WorkTime.isStillValid(
+                frequency, it.verificationStatus == "REJECTED", it.createdAt?.toDate()?.time ?: nowMillis, nowMillis
+            )
+        }
+        val draft = drafts[cp.id]
+        cp.toDomain(
+            currentLog = log,
+            draftCheckedIds = draft?.checkedItemIds.orEmpty(),
+            draftBeforePath = draft?.beforePhotoPath,
+            draftAfterPath = draft?.afterPhotoPath
+        )
+    }
+}
+
+/** Absen hari ini, atau shift malam yang masih berjalan dari kemarin. */
+fun currentAttendance(logs: List<AttendanceLogDoc>, nowMillis: Long = System.currentTimeMillis()): AttendanceLogDoc? {
+    val today = WorkTime.dateKey(nowMillis)
+    return logs.firstOrNull { it.dateKey == today } ?: logs.firstOrNull {
+        it.status == "CHECKED_IN" &&
+            nowMillis - (it.createdAt?.toDate()?.time ?: nowMillis) < WorkTime.OPEN_SHIFT_MILLIS
+    }
+}
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SipantauSessionViewModel(
@@ -79,11 +110,6 @@ class SipantauSessionViewModel(
     val deviceId: String
 ) : ViewModel() {
 
-    private companion object {
-        const val TAG = "SipantauSessionVM"
-        const val STOP_TIMEOUT_MILLIS = 5_000L
-    }
-
     private val _feedbackMessage = MutableStateFlow<String?>(null)
     val feedbackMessage: StateFlow<String?> = _feedbackMessage.asStateFlow()
 
@@ -93,974 +119,337 @@ class SipantauSessionViewModel(
     private val _profileFormError = MutableStateFlow<String?>(null)
     val profileFormError: StateFlow<String?> = _profileFormError.asStateFlow()
 
+    /** Null bila tidak ada pengiriman; 0..1 saat foto diunggah. */
     private val _uploadProgress = MutableStateFlow<Float?>(null)
     val uploadProgress: StateFlow<Float?> = _uploadProgress.asStateFlow()
-
-    private val _uploadStatusText = MutableStateFlow<String?>(null)
-    val uploadStatusText: StateFlow<String?> = _uploadStatusText.asStateFlow()
 
     private val _liveGpsReading = MutableStateFlow(LocationHelper.readCachedGpsStatus(appContext))
     val liveGpsReading: StateFlow<LiveGpsReading> = _liveGpsReading.asStateFlow()
 
+    private val draftStore = TaskDraftStore(appContext, currentUserId)
+    private val _drafts = MutableStateFlow(draftStore.load())
+    val drafts: StateFlow<Map<String, TaskDraft>> = _drafts.asStateFlow()
+
+    private val _readVersion = MutableStateFlow(0)
+
+    /** Tugas per jam harus terbuka lagi sendiri walau tidak ada data baru. */
+    private val minuteTicker: Flow<Long> = flow {
+        while (true) {
+            emit(System.currentTimeMillis())
+            delay(30_000L)
+        }
+    }
+
+    private fun <T> Flow<List<T>>.orEmptyOnError(label: String): Flow<List<T>> = catch { error ->
+        if (error is CancellationException) throw error
+        Log.w(TAG, "Gagal memantau $label", error)
+        emit(emptyList())
+    }
+
+    private fun <T> Flow<T>.state(initial: T): StateFlow<T> =
+        stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), initial)
+
+    val profileState: StateFlow<ProfileSessionState> = repository.observeUserProfile(currentUserId)
+        .map<_, ProfileSessionState> { doc ->
+            if (doc == null) ProfileSessionState.NeedsOnboarding else ProfileSessionState.Ready(doc.toDomain())
+        }
+        .catch { error ->
+            if (error is CancellationException) throw error
+            Log.w(TAG, "Gagal memuat profil", error)
+            emit(ProfileSessionState.Error(FirestoreErrorHandler.friendlyMessage(error)))
+        }
+        .state(ProfileSessionState.Loading)
+
+    private data class Access(val division: Division, val isStaff: Boolean)
+
+    /** Null sampai akun disetujui; server juga menolak data untuk akun yang belum aktif. */
+    private val access: Flow<Access?> = profileState.map { state ->
+        (state as? ProfileSessionState.Ready)?.profile?.takeIf { it.isActive }?.let { Access(it.division, it.isStaff) }
+    }.distinctUntilChanged()
+
+    private fun <T> forOfficer(label: String, build: (Division) -> Flow<List<T>>): StateFlow<List<T>> =
+        access.flatMapLatest { a ->
+            if (a == null || a.isStaff) flowOf(emptyList()) else build(a.division).orEmptyOnError(label)
+        }.state(emptyList())
+
+    private val rawAttendance = forOfficer("absensi") { repository.observeAttendanceLogs(currentUserId) }
+    private val rawLogs = forOfficer("laporan") { repository.observeExecutionLogs(currentUserId) }
+    private val rawCheckpoints = forOfficer("titik QR") { repository.observeCheckpoints(it) }
+    private val rawGuests = forOfficer("buku tamu") { d ->
+        if (d == Division.SECURITY) repository.observeGuestLogs() else flowOf(emptyList())
+    }
+    private val rawIncidents = forOfficer("kejadian") { repository.observeIncidentTickets(currentUserId) }
+    private val rawShifts = forOfficer("jadwal") { repository.observeShiftSchedules(currentUserId) }
+
+    val attendanceState: StateFlow<AttendanceState> = combine(rawAttendance, minuteTicker) { logs, now ->
+        currentAttendance(logs, now)?.toDomain(repository.todayDateLabel()) ?: AttendanceState()
+    }.state(AttendanceState())
+
+    val checkpointTasks: StateFlow<List<CheckpointTask>> =
+        combine(rawCheckpoints, rawLogs, _drafts, minuteTicker, ::buildTasks).state(emptyList())
+
+    val executionLogs: StateFlow<List<ExecutionLogItem>> = rawLogs.map { l -> l.map { it.toDomain() } }.state(emptyList())
+    val guestLogs: StateFlow<List<GuestLogEntry>> = rawGuests.map { l -> l.map { it.toDomain() } }.state(emptyList())
+    val incidentTickets: StateFlow<List<IncidentTicket>> =
+        rawIncidents.map { l -> l.map { it.toDomain() } }.state(emptyList())
+
+    /** Mulai kemarin, supaya shift malam yang sedang berjalan tetap terlihat. */
+    val shiftSchedules: StateFlow<List<ShiftScheduleItem>> = rawShifts.map { list ->
+        val from = WorkTime.daysAgoKey(1)
+        list.mapNotNull { doc -> WorkTime.normalizeDateLabel(doc.dateLabel)?.let { it to doc } }
+            .filter { it.first >= from }
+            .sortedBy { it.first }
+            .map { (key, doc) -> doc.toDomain(repository.todayDateKey()).copy(dayLabel = WorkTime.labelForKey(key)) }
+    }.state(emptyList())
+
+    val broadcastNotifications: StateFlow<List<BroadcastNotification>> = access.flatMapLatest { a ->
+        if (a == null) flowOf(emptyList())
+        else repository.observeBroadcastNotifications().map { docs ->
+            docs.filter { it.senderUid != currentUserId }
+                .mapNotNull { doc -> runCatching { doc.toDomain() }.getOrNull() }
+                .filter { it.matchesDivision(a.division) }
+                .take(50)
+        }.orEmptyOnError("pengumuman")
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
+
+    val unreadBroadcastCount: StateFlow<Int> = combine(broadcastNotifications, _readVersion) { items, _ ->
+        val read = BroadcastNotificationHelper.getReadIds(appContext)
+        items.count { it.id !in read }
+    }.state(0)
+
     init {
         viewModelScope.launch {
-            repository.observeOfficeGeofenceConfig()
-                .catch { error ->
-                    if (error is CancellationException) throw error
-                    Log.w(TAG, "Error observing office geofence config", error)
-                }
+            access.flatMapLatest { if (it == null) flowOf(null) else repository.observeOfficeGeofenceConfig() }
+                .catch { Log.w(TAG, "Lokasi kantor gagal dimuat", it) }
                 .collect { cfg ->
                     if (cfg != null) {
-                        OfficeConfig.updateFromRemote(
-                            latitude = cfg.latitude,
-                            longitude = cfg.longitude,
-                            radiusMeters = cfg.geofenceRadiusMeters,
-                            siteName = cfg.siteName
-                        )
-                        _liveGpsReading.value = LocationHelper.readCachedGpsStatus(appContext)
+                        OfficeConfig.updateFromRemote(cfg.latitude, cfg.longitude, cfg.geofenceRadiusMeters, cfg.siteName)
                     }
                 }
         }
-    }
-
-    private val _drafts = MutableStateFlow<Map<String, TaskDraftState>>(emptyMap())
-
-    private fun <T> Flow<T>.catchFirestore(
-        label: String,
-        onError: (String) -> T
-    ): Flow<T> = this.catch { error ->
-        val firestoreError = generateSequence(error) { it.cause }
-            .filterIsInstance<FirebaseFirestoreException>()
-            .firstOrNull()
-        if (firestoreError == null && error is CancellationException) throw error
-        val rootError = firestoreError ?: error
-        Log.w(TAG, "Error observing $label", rootError)
-        val message = FirestoreErrorHandler.friendlyMessage(rootError)
-        _feedbackMessage.value = message
-        emit(onError(message))
-    }
-
-    val profileState: StateFlow<ProfileSessionState> = repository.observeUserProfile(currentUserId)
-        .map<UserProfileDoc?, ProfileSessionState> { doc ->
-            if (doc == null) ProfileSessionState.NeedsOnboarding
-            else ProfileSessionState.Ready(doc.toDomain())
+        viewModelScope.launch { broadcastNotifications.collect { deliverBroadcasts(it) } }
+        viewModelScope.launch {
+            access.first { it != null }
+            PushTokens.register(appContext)
         }
-        .catch { error ->
-            val firestoreError = generateSequence(error) { it.cause }
-                .filterIsInstance<FirebaseFirestoreException>()
-                .firstOrNull()
-            if (firestoreError == null && error is CancellationException) throw error
-            val rootError = firestoreError ?: error
-            Log.w(TAG, "Error observing user profile", rootError)
-            emit(ProfileSessionState.Error(FirestoreErrorHandler.friendlyMessage(rootError)))
-        }
-        .stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
-            initialValue = ProfileSessionState.Loading
-        )
-
-    private val activeDivisionFlow: Flow<Division?> = profileState.map { state ->
-        (state as? ProfileSessionState.Ready)?.profile?.division
+        viewModelScope.launch(Dispatchers.IO) { _drafts.collect(draftStore::save) }
+        viewModelScope.launch(Dispatchers.IO) { syncLegacyPhotos() }
     }
 
-    private val rawAttendanceLogs: StateFlow<List<AttendanceLogDoc>> =
-        activeDivisionFlow.flatMapLatest { div ->
-            if (div == null) flowOf(emptyList())
-            else repository.observeAttendanceLogs(currentUserId)
-                .catchFirestore("attendance_logs") { emptyList() }
-        }.stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
-            initialValue = emptyList()
-        )
-
-    private val rawExecutionLogs: StateFlow<List<ExecutionLogDoc>> =
-        activeDivisionFlow.flatMapLatest { div ->
-            if (div == null) flowOf(emptyList())
-            else repository.observeExecutionLogs(currentUserId)
-                .catchFirestore("execution_logs") { emptyList() }
-        }.stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
-            initialValue = emptyList()
-        )
-
-    private val rawCheckpoints: StateFlow<List<CheckpointDoc>> =
-        activeDivisionFlow.flatMapLatest { div ->
-            if (div == null) flowOf(emptyList())
-            else repository.observeCheckpoints(div)
-                .catchFirestore("checkpoints") { emptyList() }
-        }.stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
-            initialValue = emptyList()
-        )
-
-    private val rawGuestLogs: StateFlow<List<GuestLogDoc>> =
-        activeDivisionFlow.flatMapLatest { div ->
-            if (div == Division.SECURITY) {
-                repository.observeGuestLogs(currentUserId)
-                    .catchFirestore("guest_logs") { emptyList() }
-            } else {
-                flowOf(emptyList())
-            }
-        }.stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
-            initialValue = emptyList()
-        )
-
-    private val rawIncidentTickets: StateFlow<List<IncidentTicketDoc>> =
-        activeDivisionFlow.flatMapLatest { div ->
-            if (div == Division.SECURITY) {
-                repository.observeIncidentTickets(currentUserId)
-                    .catchFirestore("incident_tickets") { emptyList() }
-            } else {
-                flowOf(emptyList())
-            }
-        }.stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
-            initialValue = emptyList()
-        )
-
-    private val rawShiftSchedules: StateFlow<List<ShiftScheduleDoc>> =
-        activeDivisionFlow.flatMapLatest { div ->
-            if (div == null) flowOf(emptyList())
-            else repository.observeShiftSchedules(currentUserId)
-                .catchFirestore("shift_schedules") { emptyList() }
-        }.stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
-            initialValue = emptyList()
-        )
-
-    private val _readBroadcastVersion = MutableStateFlow(0)
-
-    private val rawBroadcasts: StateFlow<List<BroadcastNotificationDoc>> =
-        activeDivisionFlow.flatMapLatest { div ->
-            if (div == null) flowOf(emptyList())
-            else repository.observeBroadcastNotifications()
-                .catchFirestore("broadcast_notifications") { emptyList() }
-        }.stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.Eagerly,
-            initialValue = emptyList()
-        )
-
-    val broadcastNotifications: StateFlow<List<BroadcastNotification>> = combine(
-        rawBroadcasts,
-        activeDivisionFlow
-    ) { docs, div ->
-        if (div == null) emptyList()
-        else docs
-            .mapNotNull { doc -> runCatching { doc.toDomain() }.getOrNull() }
-            .filter { item -> runCatching { item.matchesDivision(div) }.getOrDefault(false) }
-    }.catch { err ->
-        if (err is CancellationException) throw err
-        Log.e(TAG, "Gagal memetakan daftar broadcast", err)
-        CrashReportStore.saveNonFatal(appContext, "AppViewModel.broadcastNotifications", err)
-        emit(emptyList())
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.Eagerly,
-        initialValue = emptyList()
-    )
-
-    val unreadBroadcastCount: StateFlow<Int> = combine(
-        broadcastNotifications,
-        _readBroadcastVersion
-    ) { items, _ ->
-        val readIds = BroadcastNotificationHelper.getReadIds(appContext)
-        items.count { it.id.isNotBlank() && it.id !in readIds }
-    }.catch { err ->
-        if (err is CancellationException) throw err
-        Log.e(TAG, "Gagal menghitung broadcast belum dibaca", err)
-        CrashReportStore.saveNonFatal(appContext, "AppViewModel.unreadBroadcastCount", err)
-        emit(0)
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.Eagerly,
-        initialValue = 0
-    )
-
-    private val activeOrDoneLegacyKeys = java.util.Collections.synchronizedSet(mutableSetOf<String>())
-
-    private suspend fun syncLegacyPhotoSlot(
-        key: String,
-        folder: StorageUploadHelper.Folder,
-        dateKey: String?,
-        rawLocalPath: String?,
-        persistRemotePath: suspend (String) -> Result<Unit>
-    ) {
-        if (rawLocalPath.isNullOrBlank() || !StorageUploadHelper.isLocalFilePath(rawLocalPath)) return
-        if (!activeOrDoneLegacyKeys.add(key)) return
-        var keepKeyLocked = false
+    private suspend fun deliverBroadcasts(list: List<BroadcastNotification>) {
         try {
-            val file = File(rawLocalPath.removePrefix("file://"))
-            if (!file.exists() || file.length() <= 0L) {
-                // File fisik tidak ada di perangkat ini; jangan ulangi terus dalam sesi ini.
-                keepKeyLocked = true
-                return
-            }
-            val uploadResult = StorageUploadHelper.uploadEvidencePhoto(
-                folder = folder,
-                userId = currentUserId,
-                dateKey = dateKey,
-                localPath = rawLocalPath
-            )
-            val remotePath = uploadResult.getOrElse { err ->
-                Log.w(TAG, "Sinkronisasi foto lama gagal ($key): ${err.message}", err)
-                return
-            }
-            persistRemotePath(remotePath).onSuccess {
-                keepKeyLocked = true
-            }.onFailure { err ->
-                Log.w(TAG, "Gagal menyimpan path foto cloud ($key): ${err.message}", err)
-            }
+            withContext(Dispatchers.IO) { BroadcastNotificationHelper.processIncoming(appContext, list) }
+            _readVersion.update { it + 1 }
         } catch (e: CancellationException) {
             throw e
         } catch (t: Throwable) {
-            Log.w(TAG, "Kesalahan saat sinkronisasi foto lama ($key)", t)
-        } finally {
-            if (!keepKeyLocked) {
-                activeOrDoneLegacyKeys.remove(key)
-            }
+            Log.e(TAG, "Gagal menampilkan pengumuman", t)
+            CrashReportStore.saveNonFatal(appContext, "deliverBroadcasts", t)
         }
     }
 
-    init {
-        viewModelScope.launch {
-            broadcastNotifications.collect { list ->
-                try {
-                    val posted = withContext(Dispatchers.IO) {
-                        BroadcastNotificationHelper.processIncoming(appContext, list)
-                    }
-                    _readBroadcastVersion.update { it + 1 }
-                    if (posted.isNotEmpty()) {
-                        _feedbackMessage.value = "Pengumuman baru: ${posted.first().title.take(80)}"
-                    }
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (t: Throwable) {
-                    Log.e(TAG, "Gagal memproses broadcast masuk", t)
-                    CrashReportStore.saveNonFatal(appContext, "AppViewModel.collectBroadcasts", t)
+    /** Versi lama hanya menyimpan foto di HP. Unggah yang tersisa supaya terlihat pengawas. */
+    private suspend fun syncLegacyPhotos() {
+        val tried = mutableSetOf<String>()
+        suspend fun move(
+            key: String, folder: StorageUploadHelper.Folder, dateKey: String?, path: String?,
+            save: suspend (String) -> Result<Unit>
+        ) {
+            if (path == null || !StorageUploadHelper.isLocalFilePath(path) || !tried.add(key)) return
+            if (!File(path.removePrefix("file://")).exists()) return
+            StorageUploadHelper.uploadEvidencePhoto(folder, currentUserId, dateKey, path).onSuccess { save(it) }
+        }
+        combine(rawLogs, rawAttendance) { logs, attendance -> logs to attendance }.collect { (logs, attendance) ->
+            logs.forEach { d ->
+                move("b${d.id}", StorageUploadHelper.Folder.EXECUTIONS, d.dateKey, d.beforePhotoRef) {
+                    repository.updateExecutionPhotoRefs(currentUserId, d.id, beforePhotoRef = it)
+                }
+                move("a${d.id}", StorageUploadHelper.Folder.EXECUTIONS, d.dateKey, d.afterPhotoRef) {
+                    repository.updateExecutionPhotoRefs(currentUserId, d.id, afterPhotoRef = it)
                 }
             }
-        }
-        // Sinkronisasi otomatis foto bukti lama yang masih berupa path lokal HP ke Firebase Storage
-        viewModelScope.launch(Dispatchers.IO) {
-            rawExecutionLogs.collect { logs ->
-                logs.forEach { doc ->
-                    if (doc.id.isBlank() || doc.userId != currentUserId) return@forEach
-                    val dateKey = doc.dateKey.ifBlank { repository.todayDateKey() }
-                    syncLegacyPhotoSlot(
-                        key = "exec:${doc.id}:before",
-                        folder = StorageUploadHelper.Folder.EXECUTIONS,
-                        dateKey = dateKey,
-                        rawLocalPath = doc.beforePhotoRef
-                    ) { remotePath ->
-                        repository.updateExecutionPhotoRefs(
-                            userId = currentUserId,
-                            execDocId = doc.id,
-                            beforePhotoRef = remotePath
-                        )
-                    }
-                    syncLegacyPhotoSlot(
-                        key = "exec:${doc.id}:after",
-                        folder = StorageUploadHelper.Folder.EXECUTIONS,
-                        dateKey = dateKey,
-                        rawLocalPath = doc.afterPhotoRef
-                    ) { remotePath ->
-                        repository.updateExecutionPhotoRefs(
-                            userId = currentUserId,
-                            execDocId = doc.id,
-                            afterPhotoRef = remotePath
-                        )
-                    }
-                }
-            }
-        }
-        viewModelScope.launch(Dispatchers.IO) {
-            rawAttendanceLogs.collect { logs ->
-                logs.forEach { doc ->
-                    if (doc.id.isBlank() || doc.userId != currentUserId) return@forEach
-                    syncLegacyPhotoSlot(
-                        key = "att:${doc.id}",
-                        folder = StorageUploadHelper.Folder.ATTENDANCE,
-                        dateKey = doc.dateKey.ifBlank { repository.todayDateKey() },
-                        rawLocalPath = doc.selfieRef
-                    ) { remotePath ->
-                        repository.updateAttendanceSelfieRef(currentUserId, doc.id, remotePath)
-                    }
-                }
-            }
-        }
-        viewModelScope.launch(Dispatchers.IO) {
-            rawGuestLogs.collect { logs ->
-                logs.forEach { doc ->
-                    if (doc.id.isBlank() || doc.createdByUid != currentUserId) return@forEach
-                    syncLegacyPhotoSlot(
-                        key = "guest:${doc.id}",
-                        folder = StorageUploadHelper.Folder.GUESTS,
-                        dateKey = null,
-                        rawLocalPath = doc.idCardPhotoRef
-                    ) { remotePath ->
-                        repository.updateGuestPhotoRef(currentUserId, doc.id, remotePath)
-                    }
-                }
-            }
-        }
-        viewModelScope.launch(Dispatchers.IO) {
-            rawIncidentTickets.collect { tickets ->
-                tickets.forEach { doc ->
-                    if (doc.id.isBlank() || doc.pelaporUid != currentUserId) return@forEach
-                    syncLegacyPhotoSlot(
-                        key = "inc:${doc.id}",
-                        folder = StorageUploadHelper.Folder.INCIDENTS,
-                        dateKey = null,
-                        rawLocalPath = doc.photoRef
-                    ) { remotePath ->
-                        repository.updateIncidentPhotoRef(currentUserId, doc.id, remotePath)
-                    }
+            attendance.forEach { d ->
+                move("s${d.id}", StorageUploadHelper.Folder.ATTENDANCE, d.dateKey, d.selfieRef) {
+                    repository.updateAttendanceSelfieRef(currentUserId, d.id, it)
                 }
             }
         }
     }
 
     fun retryUndeliveredBroadcasts() {
-        val list = broadcastNotifications.value
-        viewModelScope.launch {
-            try {
-                val posted = withContext(Dispatchers.IO) {
-                    BroadcastNotificationHelper.processIncoming(appContext, list)
-                }
-                _readBroadcastVersion.update { it + 1 }
-                if (posted.isNotEmpty()) {
-                    _feedbackMessage.value = "Pengumuman baru: ${posted.first().title.take(80)}"
-                }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (t: Throwable) {
-                Log.e(TAG, "Gagal mengirim ulang broadcast", t)
-                CrashReportStore.saveNonFatal(appContext, "AppViewModel.retryUndeliveredBroadcasts", t)
-            }
-        }
+        viewModelScope.launch { deliverBroadcasts(broadcastNotifications.value) }
     }
 
     fun markAllBroadcastsRead() {
         val ids = broadcastNotifications.value.map { it.id }
         viewModelScope.launch(Dispatchers.IO) {
             BroadcastNotificationHelper.markAllRead(appContext, ids)
-            _readBroadcastVersion.update { it + 1 }
+            _readVersion.update { it + 1 }
         }
     }
 
-    val attendanceState: StateFlow<AttendanceState> = rawAttendanceLogs.map { logs ->
-        val todayKey = repository.todayDateKey()
-        val latestToday = logs.firstOrNull { it.dateKey == todayKey }
-        latestToday?.toDomain(repository.todayDateLabel())
-            ?: AttendanceState(dateLabel = repository.todayDateLabel())
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
-        initialValue = AttendanceState(dateLabel = repository.todayDateLabel())
-    )
+    fun showMessage(text: String) { _feedbackMessage.value = text }
+    fun clearFeedback() { _feedbackMessage.value = null }
 
-    val checkpointTasks: StateFlow<List<CheckpointTask>> = combine(
-        rawCheckpoints,
-        rawExecutionLogs,
-        _drafts
-    ) { checkpoints, logs, drafts ->
-        val todayKey = repository.todayDateKey()
-        val latestTodayByCheckpoint = logs
-            .filter { it.dateKey == todayKey }
-            .groupBy { it.checkpointId }
-            .mapValues { it.value.firstOrNull() }
-
-        checkpoints.map { cp ->
-            val draft = drafts[cp.id]
-            cp.toDomain(
-                completedTodayLog = latestTodayByCheckpoint[cp.id],
-                draftCheckedIds = draft?.checkedItemIds.orEmpty(),
-                draftProofMode = draft?.proofMode,
-                draftBeforePath = draft?.beforePhotoPath,
-                draftAfterPath = draft?.afterPhotoPath
-            )
-        }
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
-        initialValue = emptyList()
-    )
-
-    val executionLogs: StateFlow<List<ExecutionLogItem>> = rawExecutionLogs.map { logs ->
-        logs.map { it.toDomain() }
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
-        initialValue = emptyList()
-    )
-
-    val guestLogs: StateFlow<List<GuestLogEntry>> = rawGuestLogs.map { logs ->
-        logs.map { it.toDomain() }
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
-        initialValue = emptyList()
-    )
-
-    val incidentTickets: StateFlow<List<IncidentTicket>> = rawIncidentTickets.map { items ->
-        items.map { it.toDomain() }
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
-        initialValue = emptyList()
-    )
-
-    val shiftSchedules: StateFlow<List<ShiftScheduleItem>> = rawShiftSchedules.map { items ->
-        val todayLabel = repository.todayDateLabel()
-        items.map { it.toDomain(todayLabel) }
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
-        initialValue = emptyList()
-    )
-
-    val kpiMetrics: StateFlow<KpiMetrics> = combine(
-        attendanceState,
-        checkpointTasks,
-        executionLogs
-    ) { attendance, tasks, logs ->
-        val attendanceScore = if (attendance.isCheckedIn || attendance.checkOutTime != null) 100 else 0
-        val complianceScore = if (tasks.isEmpty()) 0 else {
-            ((tasks.count { it.status == TaskStatus.DONE }.toFloat() / tasks.size) * 100).toInt()
-        }
-        val approvedCount = logs.count { it.verificationStatus == VerificationStatus.APPROVED }
-        val rejectedCount = logs.count { it.verificationStatus == VerificationStatus.REJECTED }
-        val qualityScore = when {
-            logs.isEmpty() -> 0
-            approvedCount + rejectedCount == 0 -> 100
-            else -> ((approvedCount.toFloat() / (approvedCount + rejectedCount)) * 100).toInt()
-        }
-        KpiMetrics(
-            attendanceScore = attendanceScore,
-            complianceScore = complianceScore,
-            qualityScore = qualityScore,
-            responseMinutes = if (logs.isEmpty()) 0 else 12
-        )
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS),
-        initialValue = KpiMetrics(0, 0, 0, 0)
-    )
-
-    fun saveInitialProfile(
-        nip: String,
-        nama: String,
-        division: Division,
-        shiftCode: String,
-        shiftTimeRange: String,
-        zoneName: String,
-        supervisorName: String
-    ) {
+    fun saveInitialProfile(nip: String, nama: String, division: Division) {
         _profileFormError.value = null
         _isSavingProfile.value = true
         viewModelScope.launch {
-            val result = repository.createUserProfile(
-                userId = currentUserId,
-                email = userEmail,
-                nip = nip,
-                nama = nama,
-                division = division,
-                shiftCode = shiftCode,
-                shiftTimeRange = shiftTimeRange,
-                zoneName = zoneName,
-                supervisorName = supervisorName,
-                deviceId = deviceId
-            )
+            repository.createUserProfile(
+                userId = currentUserId, email = userEmail, nip = nip, nama = nama, division = division,
+                shiftCode = "", shiftTimeRange = "", zoneName = "", supervisorName = "", deviceId = deviceId
+            ).onFailure { _profileFormError.value = FirestoreErrorHandler.friendlyMessage(it) }
             _isSavingProfile.value = false
-            result.onFailure { e ->
-                _profileFormError.value = FirestoreErrorHandler.friendlyMessage(e)
-            }
         }
     }
 
-    suspend fun refreshLiveGps() {
-        _liveGpsReading.value = LocationHelper.fetchLiveGpsStatus(appContext)
-    }
+    suspend fun refreshLiveGps(): LiveGpsReading =
+        LocationHelper.fetchLiveGpsStatus(appContext).also { _liveGpsReading.value = it }
 
     fun bindCurrentDevice() {
         viewModelScope.launch {
-            val result = repository.bindDeviceId(currentUserId, deviceId)
-            result.onFailure { e ->
-                Log.w(TAG, "Gagal mengikat deviceId ke profil", e)
-                _feedbackMessage.value = FirestoreErrorHandler.friendlyMessage(e)
-            }
+            repository.bindDeviceId(currentUserId, deviceId)
+                .onFailure { _feedbackMessage.value = FirestoreErrorHandler.friendlyMessage(it) }
         }
     }
 
-    private fun currentProfileOrNull(): UserProfile? =
-        (profileState.value as? ProfileSessionState.Ready)?.profile
+    private fun profile(): UserProfile? = (profileState.value as? ProfileSessionState.Ready)?.profile
 
-    fun createCheckpoint(
-        qrCode: String,
-        title: String,
-        area: String,
-        division: Division,
-        frequency: TaskFrequency,
-        scheduleWindow: String,
-        proofMode: ProofMode,
-        routeOrder: Int,
-        checklistItems: List<String>,
-        latitude: Double? = null,
-        longitude: Double? = null,
-        radiusMeters: Int? = null
-    ) {
-        viewModelScope.launch {
-            val result = repository.createCheckpoint(
-                userId = currentUserId,
-                qrCode = qrCode,
-                title = title,
-                area = area,
-                division = division,
-                frequency = frequency,
-                scheduleWindow = scheduleWindow,
-                slaMinutes = 30,
-                proofMode = proofMode,
-                routeOrder = routeOrder,
-                checklistItems = checklistItems,
-                latitude = latitude,
-                longitude = longitude,
-                radiusMeters = radiusMeters
-            )
-            _feedbackMessage.value = result.fold(
-                onSuccess = { "Titik QR $qrCode disimpan ke Firestore." },
-                onFailure = { FirestoreErrorHandler.friendlyMessage(it) }
-            )
+    private fun gpsLabel(): String? = _liveGpsReading.value.takeIf { it.hasFix }
+        ?.let { "${OfficeConfig.formatCoordinates(it.latitude, it.longitude)} (${it.distanceMeters} m)" }
+
+    private class UploadFailed(message: String) : IllegalStateException(message)
+
+    private suspend fun upload(folder: StorageUploadHelper.Folder, path: String?, from: Float = 0f, to: Float = 1f): String? {
+        if (path.isNullOrBlank()) return null
+        val dateKey = when (folder) {
+            StorageUploadHelper.Folder.ATTENDANCE, StorageUploadHelper.Folder.EXECUTIONS -> repository.todayDateKey()
+            else -> null
         }
+        return StorageUploadHelper.uploadEvidencePhoto(folder, currentUserId, dateKey, path) {
+            _uploadProgress.value = from + it * (to - from)
+        }.getOrElse { throw UploadFailed(StorageUploadHelper.friendlyUploadError(it)) }
     }
 
-    suspend fun completeSmartCheckIn(selfiePhotoPath: String): Result<Unit> {
-        val profile = currentProfileOrNull()
-            ?: return Result.failure(IllegalStateException("Profil petugas belum dimuat."))
-        val gps = _liveGpsReading.value
-        if (!gps.isPermissionGranted || !gps.hasFix || gps.isMockDetected || !gps.isInsideGeofence) {
-            val msg = "Check-in ditolak: lokasi GPS belum valid, palsu, atau di luar radius ${OfficeConfig.activeRadiusMeters.toInt()} m."
-            _feedbackMessage.value = msg
-            return Result.failure(IllegalStateException(msg))
-        }
+    /** Satu jalur untuk semua pengiriman: progres, pesan berhasil, dan pesan gagal yang bisa dimengerti. */
+    private suspend fun submit(success: String, block: suspend (UserProfile) -> Result<Unit>): Result<Unit> {
+        val user = profile() ?: return Result.failure(IllegalStateException("Data akun belum dimuat. Coba lagi."))
+        _uploadProgress.value = 0f
         return try {
-            _uploadStatusText.value = "Mengunggah swafoto check-in..."
-            _uploadProgress.value = 0f
-            val uploadResult = StorageUploadHelper.uploadEvidencePhoto(
-                folder = StorageUploadHelper.Folder.ATTENDANCE,
-                userId = currentUserId,
-                dateKey = repository.todayDateKey(),
-                localPath = selfiePhotoPath,
-                onProgress = { _uploadProgress.value = it }
+            block(user).fold(
+                onSuccess = {
+                    _feedbackMessage.value = success
+                    Result.success(Unit)
+                },
+                onFailure = { Result.failure(IllegalStateException(FirestoreErrorHandler.friendlyMessage(it))) }
             )
-            val remoteSelfieRef = uploadResult.getOrElse { err ->
-                val msg = StorageUploadHelper.friendlyUploadError(err)
-                _feedbackMessage.value = msg
-                return Result.failure(IllegalStateException(msg, err))
-            }
-            _uploadStatusText.value = "Menyimpan absensi ke server..."
-            val result = repository.checkInAttendance(
-                userId = currentUserId,
-                userName = profile.name,
-                nip = profile.nip,
-                division = profile.division,
-                distanceMeters = gps.distanceMeters,
-                latitude = gps.latitude,
-                longitude = gps.longitude,
-                selfiePhotoPath = remoteSelfieRef
-            )
-            result.onSuccess {
-                _feedbackMessage.value = "Check-in & swafoto tersimpan (${gps.distanceMeters} m)."
-            }.onFailure { err ->
-                _feedbackMessage.value = FirestoreErrorHandler.friendlyMessage(err)
-            }
-            result
+        } catch (e: UploadFailed) {
+            Result.failure(e)
         } finally {
-            _uploadStatusText.value = null
             _uploadProgress.value = null
         }
     }
 
-    fun checkOutToday() {
-        val docId = attendanceState.value.docId ?: return
-        viewModelScope.launch {
-            val result = repository.checkOutAttendance(currentUserId, docId)
-            _feedbackMessage.value = result.fold(
-                onSuccess = { "Check-out shift tercatat di Firestore." },
-                onFailure = { FirestoreErrorHandler.friendlyMessage(it) }
+    suspend fun checkIn(selfiePath: String): Result<Unit> {
+        // Baca ulang lokasi tepat sebelum mengirim, bukan memakai hasil saat layar dibuka.
+        val gps = refreshLiveGps()
+        val problem = gpsProblem(gps)
+        if (problem != null) return Result.failure(IllegalStateException(problem))
+        return submit("Absen masuk tersimpan") { user ->
+            val selfie = upload(StorageUploadHelper.Folder.ATTENDANCE, selfiePath)
+            repository.checkInAttendance(
+                userId = currentUserId, userName = user.name, nip = user.nip, division = user.division,
+                distanceMeters = gps.distanceMeters, latitude = gps.latitude, longitude = gps.longitude,
+                selfiePhotoPath = selfie
             )
         }
     }
 
-    fun toggleChecklistItem(taskId: String, itemId: String) {
-        _drafts.update { map ->
-            val cur = map[taskId] ?: TaskDraftState()
-            val updated = if (itemId in cur.checkedItemIds) {
-                cur.checkedItemIds - itemId
-            } else {
-                cur.checkedItemIds + itemId
-            }
-            map + (taskId to cur.copy(checkedItemIds = updated))
+    fun checkOut() {
+        val docId = attendanceState.value.docId ?: return
+        viewModelScope.launch {
+            submit("Absen pulang tersimpan") { repository.checkOutAttendance(currentUserId, docId) }
+                .onFailure { _feedbackMessage.value = it.message }
         }
     }
 
-    fun setTaskProofMode(taskId: String, mode: ProofMode) {
-        _drafts.update { map ->
-            val cur = map[taskId] ?: TaskDraftState()
-            map + (taskId to cur.copy(proofMode = mode))
+    fun unlockTask(taskId: String) = editDraft(taskId) { it.copy(scannedAtMillis = System.currentTimeMillis()) }
+
+    fun toggleChecklistItem(taskId: String, itemId: String) = editDraft(taskId) {
+        it.copy(checkedItemIds = if (itemId in it.checkedItemIds) it.checkedItemIds - itemId else it.checkedItemIds + itemId)
+    }
+
+    private fun editDraft(taskId: String, change: (TaskDraft) -> TaskDraft) =
+        _drafts.update { it + (taskId to change(it[taskId] ?: TaskDraft())) }
+
+    fun saveTaskPhoto(task: CheckpointTask, isBefore: Boolean, file: File) {
+        viewModelScope.launch {
+            val saved = watermark(if (isBefore) "SEBELUM" else "SESUDAH", task.title, task.qrCode, file)
+            if (saved == null) _feedbackMessage.value = "Foto gagal diproses. Ambil ulang."
+            else editDraft(task.id) { if (isBefore) it.copy(beforePhotoPath = saved) else it.copy(afterPhotoPath = saved) }
         }
     }
 
-    suspend fun watermarkRealPhoto(
-        badgeLabel: String,
-        locationTitle: String,
-        tag: String,
-        sourceFile: File
-    ): String? {
+    suspend fun watermark(badge: String, title: String, tag: String, file: File): String? {
         val gps = _liveGpsReading.value
         return withContext(Dispatchers.IO) {
             PhotoWatermarkHelper.applyPermanentWatermarkAndSave(
-                context = appContext,
-                sourceFile = sourceFile,
-                badgeLabel = badgeLabel,
-                locationTitle = locationTitle,
-                qrOrTag = tag,
-                latitude = gps.latitude,
-                longitude = gps.longitude,
-                distanceMeters = gps.distanceMeters
+                context = appContext, sourceFile = file, badgeLabel = badge, locationTitle = title, qrOrTag = tag,
+                latitude = gps.latitude, longitude = gps.longitude, distanceMeters = gps.distanceMeters
             )
         }
     }
 
-    suspend fun watermarkSelfie(sourceFile: File): String? {
-        val profile = currentProfileOrNull()
-        return watermarkRealPhoto(
-            badgeLabel = "SWAFOTO CHECK-IN",
-            locationTitle = profile?.name ?: "Petugas",
-            tag = profile?.nip ?: "BPS",
-            sourceFile = sourceFile
-        )
-    }
-
-    fun saveWatermarkedTaskPhoto(
-        task: CheckpointTask,
-        isBefore: Boolean,
-        sourceFile: File
-    ) {
-        val badgeLabel = if (isBefore) "SEBELUM" else "SESUDAH"
-        viewModelScope.launch {
-            val savedPath = watermarkRealPhoto(
-                badgeLabel = badgeLabel,
-                locationTitle = task.title,
-                tag = task.qrCode,
-                sourceFile = sourceFile
-            )
-            if (savedPath == null) {
-                _feedbackMessage.value = "Foto kamera gagal diproses. Silakan ambil ulang."
-                return@launch
-            }
-            _drafts.update { map ->
-                val cur = map[task.id] ?: TaskDraftState()
-                val updated = if (isBefore) cur.copy(beforePhotoPath = savedPath) else cur.copy(afterPhotoPath = savedPath)
-                map + (task.id to updated)
-            }
-            _feedbackMessage.value = "Foto $badgeLabel ber-watermark siap dikirim."
-        }
-    }
-
-    suspend fun completeCleaningTask(taskId: String, note: String): Result<Unit> {
-        val profile = currentProfileOrNull()
-            ?: return Result.failure(IllegalStateException("Profil petugas belum dimuat."))
+    suspend fun submitTask(taskId: String, note: String): Result<Unit> {
         val task = checkpointTasks.value.firstOrNull { it.id == taskId }
-            ?: return Result.failure(IllegalStateException("Data titik QR tidak ditemukan."))
-        val gps = _liveGpsReading.value
-        val gpsText = if (gps.hasFix) {
-            "${OfficeConfig.formatCoordinates(gps.latitude, gps.longitude)} (${gps.distanceMeters} m)"
-        } else {
-            "GPS belum terkunci"
-        }
-        return try {
-            val dateKey = repository.todayDateKey()
-            var remoteBeforeRef: String? = null
-            if (task.proofMode == ProofMode.BEFORE_AFTER && !task.beforePhotoPath.isNullOrBlank()) {
-                _uploadStatusText.value = "Mengunggah foto Sebelum..."
-                _uploadProgress.value = 0f
-                val res = StorageUploadHelper.uploadEvidencePhoto(
-                    folder = StorageUploadHelper.Folder.EXECUTIONS,
-                    userId = currentUserId,
-                    dateKey = dateKey,
-                    localPath = task.beforePhotoPath,
-                    onProgress = { _uploadProgress.value = it * 0.5f }
-                )
-                remoteBeforeRef = res.getOrElse { err ->
-                    val msg = StorageUploadHelper.friendlyUploadError(err)
-                    _feedbackMessage.value = msg
-                    return Result.failure(IllegalStateException(msg, err))
-                }
-            } else if (!task.beforePhotoPath.isNullOrBlank()) {
-                remoteBeforeRef = task.beforePhotoPath.takeIf { StorageUploadHelper.isRemoteReference(it) }
-            }
-
-            var remoteAfterRef: String? = null
-            if (!task.afterPhotoPath.isNullOrBlank()) {
-                _uploadStatusText.value = "Mengunggah foto Sesudah..."
-                val offset = if (task.proofMode == ProofMode.BEFORE_AFTER) 0.5f else 0f
-                val span = if (task.proofMode == ProofMode.BEFORE_AFTER) 0.5f else 1f
-                val res = StorageUploadHelper.uploadEvidencePhoto(
-                    folder = StorageUploadHelper.Folder.EXECUTIONS,
-                    userId = currentUserId,
-                    dateKey = dateKey,
-                    localPath = task.afterPhotoPath,
-                    onProgress = { _uploadProgress.value = offset + it * span }
-                )
-                remoteAfterRef = res.getOrElse { err ->
-                    val msg = StorageUploadHelper.friendlyUploadError(err)
-                    _feedbackMessage.value = msg
-                    return Result.failure(IllegalStateException(msg, err))
-                }
-            }
-
-            _uploadStatusText.value = "Mengirim laporan ke Dashboard Web..."
-            val result = repository.submitExecutionLog(
-                userId = currentUserId,
-                userName = profile.name,
-                nip = profile.nip,
-                checkpointId = task.id,
-                qrCode = task.qrCode,
-                locationName = task.title,
-                division = Division.CLEANING,
-                summary = note.ifBlank { "Pembersihan selesai dan bukti foto tersimpan." },
-                checklistDone = task.checklist.count { it.isChecked },
-                checklistTotal = task.checklist.size,
-                proofMode = task.proofMode,
-                beforePhotoPath = remoteBeforeRef,
-                afterPhotoPath = remoteAfterRef,
-                gpsLabel = gpsText
+            ?: return Result.failure(IllegalStateException("Tugas ini sudah dihapus."))
+        val needBefore = task.proofMode == ProofMode.BEFORE_AFTER
+        return submit("Laporan ${task.title} terkirim") { user ->
+            val before = if (needBefore) upload(StorageUploadHelper.Folder.EXECUTIONS, task.beforePhotoPath, 0f, .5f) else null
+            val after = upload(StorageUploadHelper.Folder.EXECUTIONS, task.afterPhotoPath, if (needBefore) .5f else 0f, 1f)
+            repository.submitExecutionLog(
+                userId = currentUserId, userName = user.name, nip = user.nip, checkpointId = task.id,
+                qrCode = task.qrCode, locationName = task.title, division = task.division, summary = note,
+                checklistDone = task.checklist.count { it.isChecked }, checklistTotal = task.checklist.size,
+                proofMode = task.proofMode, beforePhotoPath = before, afterPhotoPath = after, gpsLabel = gpsLabel()
             )
-            result.onSuccess {
-                _drafts.update { it - taskId }
-                _feedbackMessage.value = "Laporan & foto ${task.title} tersinkron ke Dashboard Web."
-            }.onFailure { e ->
-                _feedbackMessage.value = FirestoreErrorHandler.friendlyMessage(e)
-            }
-            result
-        } finally {
-            _uploadStatusText.value = null
-            _uploadProgress.value = null
-        }
+        }.onSuccess { _drafts.update { it - taskId } }
     }
 
-    suspend fun completePatrolPoint(
-        patrol: CheckpointTask,
-        conditionNote: String,
-        photoPath: String?
-    ): Result<Unit> {
-        val profile = currentProfileOrNull()
-            ?: return Result.failure(IllegalStateException("Profil petugas belum dimuat."))
-        val gps = _liveGpsReading.value
-        val gpsText = if (gps.hasFix) {
-            "${OfficeConfig.formatCoordinates(gps.latitude, gps.longitude)} (${gps.distanceMeters} m)"
-        } else {
-            "GPS belum terkunci"
-        }
-        return try {
-            var remotePhotoRef: String? = null
-            if (!photoPath.isNullOrBlank()) {
-                _uploadStatusText.value = "Mengunggah foto bukti patroli..."
-                _uploadProgress.value = 0f
-                val res = StorageUploadHelper.uploadEvidencePhoto(
-                    folder = StorageUploadHelper.Folder.EXECUTIONS,
-                    userId = currentUserId,
-                    dateKey = repository.todayDateKey(),
-                    localPath = photoPath,
-                    onProgress = { _uploadProgress.value = it }
-                )
-                remotePhotoRef = res.getOrElse { err ->
-                    val msg = StorageUploadHelper.friendlyUploadError(err)
-                    _feedbackMessage.value = msg
-                    return Result.failure(IllegalStateException(msg, err))
-                }
-            }
-            _uploadStatusText.value = "Menyimpan hasil patroli..."
-            val result = repository.submitExecutionLog(
-                userId = currentUserId,
-                userName = profile.name,
-                nip = profile.nip,
-                checkpointId = patrol.id,
-                qrCode = patrol.qrCode,
-                locationName = patrol.title,
-                division = Division.SECURITY,
-                summary = conditionNote,
-                checklistDone = patrol.checklist.size,
-                checklistTotal = patrol.checklist.size,
-                proofMode = ProofMode.AFTER_ONLY,
-                beforePhotoPath = null,
-                afterPhotoPath = remotePhotoRef,
-                gpsLabel = gpsText
+    suspend fun addGuest(name: String, purpose: String, badge: String, idPhoto: String?): Result<Unit> =
+        submit("$name dicatat masuk") { user ->
+            repository.addGuestEntry(
+                currentUserId, user.name, name, purpose, badge, upload(StorageUploadHelper.Folder.GUESTS, idPhoto)
             )
-            result.onSuccess {
-                _feedbackMessage.value = "Patroli ${patrol.title} tersinkron ke Dashboard Web."
-            }.onFailure { err ->
-                _feedbackMessage.value = FirestoreErrorHandler.friendlyMessage(err)
-            }
-            result
-        } finally {
-            _uploadStatusText.value = null
-            _uploadProgress.value = null
         }
-    }
 
-    suspend fun addGuestEntry(
-        name: String,
-        originAndPurpose: String,
-        badgeNumber: String,
-        idCardPhotoPath: String?
-    ): Result<Unit> {
-        val profile = currentProfileOrNull()
-            ?: return Result.failure(IllegalStateException("Profil petugas belum dimuat."))
-        return try {
-            var remoteKtpRef: String? = null
-            if (!idCardPhotoPath.isNullOrBlank()) {
-                _uploadStatusText.value = "Mengunggah foto KTP tamu..."
-                _uploadProgress.value = 0f
-                val res = StorageUploadHelper.uploadEvidencePhoto(
-                    folder = StorageUploadHelper.Folder.GUESTS,
-                    userId = currentUserId,
-                    dateKey = null,
-                    localPath = idCardPhotoPath,
-                    onProgress = { _uploadProgress.value = it }
-                )
-                remoteKtpRef = res.getOrElse { err ->
-                    val msg = StorageUploadHelper.friendlyUploadError(err)
-                    _feedbackMessage.value = msg
-                    return Result.failure(IllegalStateException(msg, err))
-                }
-            }
-            _uploadStatusText.value = "Menyimpan logbook tamu..."
-            val result = repository.addGuestEntry(
-                userId = currentUserId,
-                officerName = profile.name,
-                visitorName = name,
-                originAndPurpose = originAndPurpose,
-                badgeNumber = badgeNumber,
-                idCardPhotoPath = remoteKtpRef
-            )
-            result.onSuccess {
-                _feedbackMessage.value = "Tamu $name tersimpan & tersinkron ke Dashboard Web."
-            }.onFailure { err ->
-                _feedbackMessage.value = FirestoreErrorHandler.friendlyMessage(err)
-            }
-            result
-        } finally {
-            _uploadStatusText.value = null
-            _uploadProgress.value = null
-        }
-    }
-
-    fun checkOutGuest(guestId: String) {
+    fun checkOutGuest(guest: GuestLogEntry) {
         viewModelScope.launch {
-            val result = repository.checkOutGuest(currentUserId, guestId)
-            _feedbackMessage.value = result.fold(
-                onSuccess = { "Waktu keluar tamu diperbarui di Firestore." },
-                onFailure = { FirestoreErrorHandler.friendlyMessage(it) }
-            )
+            submit("${guest.visitorName} dicatat keluar") { repository.checkOutGuest(currentUserId, guest.id) }
+                .onFailure { _feedbackMessage.value = it.message }
         }
     }
 
-    suspend fun submitIncident(
-        title: String,
-        location: String,
-        priority: IncidentPriority,
-        description: String,
-        photoPath: String?
-    ): Result<Unit> {
-        val profile = currentProfileOrNull()
-            ?: return Result.failure(IllegalStateException("Profil petugas belum dimuat."))
-        val gps = _liveGpsReading.value
-        val gpsText = if (gps.hasFix) {
-            "${OfficeConfig.formatCoordinates(gps.latitude, gps.longitude)} (${gps.distanceMeters} m)"
-        } else null
-        return try {
-            var remotePhotoRef: String? = null
-            if (!photoPath.isNullOrBlank()) {
-                _uploadStatusText.value = "Mengunggah foto bukti insiden..."
-                _uploadProgress.value = 0f
-                val res = StorageUploadHelper.uploadEvidencePhoto(
-                    folder = StorageUploadHelper.Folder.INCIDENTS,
-                    userId = currentUserId,
-                    dateKey = null,
-                    localPath = photoPath,
-                    onProgress = { _uploadProgress.value = it }
-                )
-                remotePhotoRef = res.getOrElse { err ->
-                    val msg = StorageUploadHelper.friendlyUploadError(err)
-                    _feedbackMessage.value = msg
-                    return Result.failure(IllegalStateException(msg, err))
-                }
-            }
-            _uploadStatusText.value = "Mengirim tiket insiden..."
-            val result = repository.submitIncident(
-                userId = currentUserId,
-                officerName = profile.name,
-                title = title,
-                location = location,
-                priority = priority,
-                description = description,
-                photoPath = remotePhotoRef,
-                gpsLabel = gpsText
-            )
-            result.onSuccess {
-                _feedbackMessage.value = if (priority == IncidentPriority.SOS) {
-                    "Peringatan SOS darurat terkirim ke Dashboard Web."
-                } else {
-                    "Tiket insiden terkirim ke Dashboard Web."
-                }
-            }.onFailure { err ->
-                _feedbackMessage.value = FirestoreErrorHandler.friendlyMessage(err)
-            }
-            result
-        } finally {
-            _uploadStatusText.value = null
-            _uploadProgress.value = null
+    suspend fun reportIncident(
+        title: String, location: String, priority: IncidentPriority, description: String, photo: String?
+    ): Result<Unit> = submit("Laporan kejadian terkirim") { user ->
+        refreshLiveGps()
+        // Keadaan darurat tidak boleh gagal hanya karena fotonya gagal terunggah.
+        val photoRef = try {
+            upload(StorageUploadHelper.Folder.INCIDENTS, photo)
+        } catch (e: UploadFailed) {
+            if (priority == IncidentPriority.SOS) null else throw e
         }
+        repository.submitIncident(currentUserId, user.name, title, location, priority, description, photoRef, gpsLabel())
     }
 
-    fun addShiftSchedule(dayLabel: String, dateLabel: String, timeRange: String, shiftName: String) {
-        val profile = currentProfileOrNull() ?: return
-        viewModelScope.launch {
-            val result = repository.addShiftSchedule(
-                userId = currentUserId,
-                dayLabel = dayLabel,
-                dateLabel = dateLabel,
-                timeRange = timeRange,
-                shiftName = shiftName,
-                division = profile.division
-            )
-            _feedbackMessage.value = result.fold(
-                onSuccess = { "Jadwal shift ditambahkan ke Firestore." },
-                onFailure = { FirestoreErrorHandler.friendlyMessage(it) }
-            )
+    companion object {
+        fun gpsProblem(gps: LiveGpsReading): String? = when {
+            !gps.isPermissionGranted -> "Izinkan akses lokasi untuk absen."
+            gps.isMockDetected -> "Matikan aplikasi lokasi palsu untuk absen."
+            !gps.hasFix -> gps.sourceLabel
+            !gps.isInsideGeofence -> "Anda ${gps.distanceMeters} m dari kantor. Absen hanya bisa dalam jarak ${OfficeConfig.activeRadiusMeters.toInt()} m."
+            else -> null
         }
-    }
-
-    fun deleteShiftSchedule(scheduleId: String) {
-        viewModelScope.launch {
-            val result = repository.deleteShiftSchedule(currentUserId, scheduleId)
-            result.onFailure {
-                _feedbackMessage.value = FirestoreErrorHandler.friendlyMessage(it)
-            }
-        }
-    }
-
-    fun clearFeedback() {
-        _feedbackMessage.value = null
     }
 }

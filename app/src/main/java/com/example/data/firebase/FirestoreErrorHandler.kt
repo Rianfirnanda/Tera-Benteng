@@ -29,8 +29,6 @@ object FirestoreErrorHandler {
             providerArray.put(
                 JSONObject().apply {
                     put("providerId", info.providerId)
-                    put("email", info.email ?: JSONObject.NULL)
-                    put("displayName", info.displayName ?: JSONObject.NULL)
                 }
             )
         }
@@ -43,7 +41,6 @@ object FirestoreErrorHandler {
                 "authInfo",
                 JSONObject().apply {
                     put("userId", currentUser?.uid ?: JSONObject.NULL)
-                    put("email", currentUser?.email ?: JSONObject.NULL)
                     put("emailVerified", currentUser?.isEmailVerified ?: false)
                     put("providerInfo", providerArray)
                 }
@@ -56,12 +53,11 @@ object FirestoreErrorHandler {
         val msg = exception.message.orEmpty()
         return when {
             msg.contains("PERMISSION_DENIED", ignoreCase = true) ->
-                "Akses ditolak oleh aturan keamanan database. Pastikan akun sudah masuk dan data valid."
+                "Ditolak server. Pastikan jam HP benar dan akun Anda aktif, lalu coba lagi."
             msg.contains("UNAVAILABLE", ignoreCase = true) ->
-                "Koneksi ke server Firebase terganggu. Periksa internet lalu coba lagi."
-            msg.contains("FAILED_PRECONDITION", ignoreCase = true) ->
-                "Konfigurasi indeks atau database belum siap."
-            else -> msg.ifBlank { "Terjadi kesalahan saat memproses data Firebase." }
+                "Tidak ada internet. Coba lagi setelah tersambung."
+            exception is IllegalStateException || exception is IllegalArgumentException -> msg
+            else -> "Terjadi gangguan. Coba lagi."
         }
     }
 }

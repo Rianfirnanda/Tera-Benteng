@@ -59,13 +59,13 @@ fun LastCrashDiagnosticCard(
                     tint = statusColors.dangerText
                 )
                 Text(
-                    text = "Laporan error terakhir",
+                    text = "Aplikasi sempat berhenti",
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
                     color = statusColors.dangerText
                 )
             }
             Text(
-                text = currentReport.lineSequence().take(6).joinToString("\n"),
+                text = "Kirim laporan ini ke Manajer supaya bisa diperbaiki.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 6,
@@ -77,7 +77,7 @@ fun LastCrashDiagnosticCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 SecondaryFlatButton(
-                    text = if (copied) "Log disalin" else "Salin log",
+                    text = if (copied) "Tersalin" else "Salin laporan",
                     leadingIcon = Icons.Rounded.ContentCopy,
                     onClick = {
                         clipboard.setText(AnnotatedString(currentReport))

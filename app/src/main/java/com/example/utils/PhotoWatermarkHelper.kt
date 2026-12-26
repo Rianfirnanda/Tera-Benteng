@@ -5,17 +5,19 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.Typeface
+import android.media.ExifInterface
 import android.net.Uri
 import androidx.core.content.FileProvider
 import com.example.data.OfficeConfig
+import com.example.data.WorkTime
 import java.io.File
 import java.io.FileOutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
 
 object PhotoWatermarkHelper {
 
@@ -123,7 +125,7 @@ object PhotoWatermarkHelper {
         val line3Y = barTop + barHeight * 0.85f
 
         canvas.drawText("$badgeLabel • $locationTitle ($qrOrTag)", padX, line1Y, primaryText)
-        canvas.drawText("$timestamp • ${OfficeConfig.OFFICE_NAME}", padX, line2Y, secondaryText)
+        canvas.drawText("$timestamp • ${OfficeConfig.activeOfficeName}", padX, line2Y, secondaryText)
         canvas.drawText("GPS: $coords • Jarak $distanceMeters m dari kantor", padX, line3Y, secondaryText)
 
         // Badge label pill on top-left corner
@@ -154,7 +156,18 @@ object PhotoWatermarkHelper {
             sample *= 2
         }
         val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sample }
-        return BitmapFactory.decodeFile(file.absolutePath, decodeOpts)
+        val bitmap = BitmapFactory.decodeFile(file.absolutePath, decodeOpts) ?: return null
+        // Banyak HP menyimpan foto miring dan hanya menandai arahnya di EXIF.
+        val degrees = when (
+            runCatching { ExifInterface(file.absolutePath).getAttributeInt(ExifInterface.TAG_ORIENTATION, 0) }.getOrDefault(0)
+        ) {
+            ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+            ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+            ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+            else -> return bitmap
+        }
+        val turn = Matrix().apply { postRotate(degrees) }
+        return Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, turn, true)
     }
 
     private fun saveToEvidenceDir(context: Context, bitmap: Bitmap, tag: String): String {
@@ -168,7 +181,7 @@ object PhotoWatermarkHelper {
     }
 
     fun formatWatermarkTimestamp(): String {
-        val sdf = SimpleDateFormat("dd MMM yyyy • HH.mm.ss", Locale("id", "ID"))
+        val sdf = SimpleDateFormat("dd MMM yyyy • HH.mm.ss", WorkTime.locale).apply { timeZone = WorkTime.zone }
         return "${sdf.format(Date())} WIB"
     }
 }

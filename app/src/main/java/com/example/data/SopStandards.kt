@@ -17,11 +17,6 @@ data class QrSopPreset(
     val checklistItems: List<String>
 )
 
-data class ShiftSopReminder(
-    val apelLabel: String,
-    val targetLabel: String
-)
-
 object SopStandards {
     val cleaningSteps: List<SopStep> = listOf(
         SopStep(
@@ -189,34 +184,4 @@ object SopStandards {
             )
         )
     )
-
-    private val timeRegex = Regex("""(\d{1,2})[.:](\d{2})""")
-
-    fun minus15MinLabel(timeRange: String): String? {
-        val m = timeRegex.find(timeRange) ?: return null
-        val h = m.groupValues[1].toIntOrNull() ?: return null
-        val min = m.groupValues[2].toIntOrNull() ?: return null
-        var total = h * 60 + min - 15
-        if (total < 0) total += 24 * 60
-        val rh = ((total / 60) % 24).toString().padStart(2, '0')
-        val rm = (total % 60).toString().padStart(2, '0')
-        return "$rh.$rm WIB"
-    }
-
-    fun shiftReminder(division: Division, shiftName: String, timeRange: String): ShiftSopReminder {
-        val t15 = minus15MinLabel(timeRange)
-        val isNight = shiftName.contains("malam", ignoreCase = true) || timeRange.trim().startsWith("23")
-        return if (division == Division.SECURITY) {
-            val patrol = if (isNight) "Patroli per 1 jam (Malam)" else "Patroli per 2 jam (Siang)"
-            ShiftSopReminder(
-                apelLabel = if (t15 != null) "Serah terima $t15 (T-15 mnt)" else "Serah terima T-15 mnt",
-                targetLabel = "$patrol • Akses & Penguncian"
-            )
-        } else {
-            ShiftSopReminder(
-                apelLabel = if (t15 != null) "Apel & alat $t15 (T-15 mnt)" else "Apel & alat T-15 mnt",
-                targetLabel = "Gen. Cleaning 06.30–08.30 • Toilet Check/1 jam"
-            )
-        }
-    }
 }

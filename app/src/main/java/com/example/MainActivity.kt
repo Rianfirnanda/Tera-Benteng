@@ -5,31 +5,35 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import com.example.ui.OpenRequest
 import com.example.ui.SipantauApp
 import com.example.utils.BroadcastNotificationHelper
 import com.example.utils.CrashReportStore
 
 class MainActivity : ComponentActivity() {
-    private val openBroadcastSignal = mutableIntStateOf(0)
+    private val openRequest = mutableStateOf(OpenRequest())
 
     override fun onCreate(savedInstanceState: Bundle?) {
         CrashReportStore.install(applicationContext)
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        if (intent?.getBooleanExtra(BroadcastNotificationHelper.EXTRA_OPEN_BROADCAST_INBOX, false) == true) {
-            openBroadcastSignal.intValue++
-        }
+        // Setelah layar diputar, intent lama masih menempel; jangan buka notifikasinya lagi.
+        if (savedInstanceState == null) handle(intent)
         setContent {
-            SipantauApp(openBroadcastInboxSignal = openBroadcastSignal.intValue)
+            SipantauApp(openRequest.value)
         }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (intent.getBooleanExtra(BroadcastNotificationHelper.EXTRA_OPEN_BROADCAST_INBOX, false)) {
-            openBroadcastSignal.intValue++
-        }
+        handle(intent)
+    }
+
+    private fun handle(intent: Intent?) {
+        val route = intent?.getStringExtra(BroadcastNotificationHelper.EXTRA_OPEN_ROUTE)
+        val inbox = intent?.getBooleanExtra(BroadcastNotificationHelper.EXTRA_OPEN_BROADCAST_INBOX, false) == true
+        if (route != null || inbox) openRequest.value = OpenRequest(openRequest.value.serial + 1, route)
     }
 }

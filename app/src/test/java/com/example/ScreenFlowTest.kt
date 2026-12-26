@@ -1,0 +1,192 @@
+package com.example
+
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
+import com.example.data.AttendanceState
+import com.example.data.ChecklistItem
+import com.example.data.CheckpointTask
+import com.example.data.Division
+import com.example.data.ExecutionLogItem
+import com.example.data.IncidentPriority
+import com.example.data.IncidentTicket
+import com.example.data.ProofMode
+import com.example.data.TaskFrequency
+import com.example.data.TaskStatus
+import com.example.data.UserProfile
+import com.example.data.VerificationStatus
+import com.example.data.WorkTime
+import com.example.ui.screens.OfficerHomeScreen
+import com.example.ui.screens.ReportIncidentScreen
+import com.example.ui.screens.StaffIncidentsScreen
+import com.example.ui.screens.StaffPeopleScreen
+import com.example.ui.screens.StaffReportsScreen
+import com.example.ui.screens.TaskDetailScreen
+import com.example.ui.theme.SipantauTheme
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [36], qualifiers = "w400dp-h2400dp")
+class ScreenFlowTest {
+    @get:Rule
+    val rule = createComposeRule()
+
+    private fun show(content: @Composable () -> Unit) =
+        rule.setContent { SipantauTheme { Surface(color = MaterialTheme.colorScheme.background, content = content) } }
+
+    private fun user(division: Division = Division.CLEANING, role: String = "OFFICER", status: String = "ACTIVE") = UserProfile(
+        userId = "u1", nip = "CS-1", name = "Budi Santoso", division = division, role = role, roleLabel = "Petugas",
+        siteName = "BPS", shiftCode = "Pagi", shiftTimeRange = "07-15", zoneName = "Lantai 1", supervisorName = "Dewi",
+        statusLabel = "Aktif", status = status
+    )
+
+    private fun task(division: Division = Division.CLEANING, proof: ProofMode = ProofMode.AFTER_ONLY, checked: Boolean = false, photo: String? = null) =
+        CheckpointTask(
+            id = "t1", qrCode = "QR", title = "Lobby", area = "Lantai 1", division = division, frequency = TaskFrequency.DAILY,
+            scheduleWindow = "", slaMinutes = 30, status = TaskStatus.PENDING, proofMode = proof, afterPhotoPath = photo,
+            checklist = listOf(ChecklistItem("c1", "Sapu lantai", checked))
+        )
+
+    @Test
+    fun `petugas security juga bisa absen masuk dan pulang`() {
+        var checkIn = 0
+        var checkOut = 0
+        var attendance by mutableStateOf(AttendanceState())
+        show {
+            OfficerHomeScreen(user(Division.SECURITY), attendance, listOf(task(Division.SECURITY)), 0, {}, { checkIn++ }, { checkOut++ }, {}, {}, {}, {})
+        }
+        rule.onNodeWithTag("check_in").performClick()
+        assertEquals(1, checkIn)
+        attendance = AttendanceState(docId = "a", isCheckedIn = true, checkInTime = "06.50 WIB")
+        rule.onNodeWithTag("check_out").performClick()
+        rule.onNodeWithText("Masih ada 1 tugas yang belum selesai.").assertExists()
+        assertEquals(0, checkOut)
+        rule.onNodeWithText("Batal").performClick()
+        assertEquals(0, checkOut)
+    }
+
+    @Test
+    fun `tugas terkunci sebelum qr dipindai`() {
+        var scan = 0
+        show { TaskDetailScreen(task(), unlocked = false, null, { scan++ }, {}, { _, _ -> }, { Result.success(Unit) }, {}) }
+        rule.onNodeWithTag("submit").assertDoesNotExist()
+        rule.onNodeWithTag("task_scan").performClick()
+        assertEquals(1, scan)
+    }
+
+    @Test
+    fun `laporan butuh foto dan checklist atau alasan`() {
+        var current by mutableStateOf(task())
+        var sent: String? = null
+        show { TaskDetailScreen(current, unlocked = true, null, {}, {}, { _, _ -> }, { sent = it; Result.success(Unit) }, {}) }
+        rule.onNodeWithTag("submit").assertIsNotEnabled()
+        current = task(photo = "/data/x.jpg")
+        rule.onNodeWithTag("submit").assertIsNotEnabled()
+        rule.onNode(hasSetTextAction()).performTextInput("Keran bocor")
+        rule.onNodeWithTag("submit").assertIsEnabled().performClick()
+        rule.waitForIdle()
+        assertEquals("Keran bocor", sent)
+    }
+
+    @Test
+    fun `patroli dengan gangguan wajib diberi catatan`() {
+        var sent: String? = null
+        show { TaskDetailScreen(task(Division.SECURITY, checked = true, photo = "/data/x.jpg"), true, null, {}, {}, { _, _ -> }, { sent = it; Result.success(Unit) }, {}) }
+        rule.onNodeWithTag("submit").assertIsEnabled()
+        rule.onNodeWithText("Ada gangguan").performClick()
+        rule.onNodeWithTag("submit").assertIsNotEnabled()
+        rule.onNode(hasSetTextAction()).performTextInput("Pagar rusak")
+        rule.onNodeWithTag("submit").performClick()
+        rule.waitForIdle()
+        assertEquals("Ada gangguan. Pagar rusak", sent)
+    }
+
+    @Test
+    fun `gagal kirim menampilkan pesan dan tombol tetap bisa ditekan`() {
+        show {
+            TaskDetailScreen(task(checked = true, photo = "/data/x.jpg"), true, null, {}, {}, { _, _ -> }, { Result.failure(IllegalStateException("Tidak ada internet.")) }, {})
+        }
+        rule.onNodeWithTag("submit").performClick()
+        rule.onNodeWithText("Tidak ada internet.").assertExists()
+        rule.onNodeWithTag("submit").assertIsEnabled()
+    }
+
+    @Test
+    fun `laporan darurat cukup dengan lokasi`() {
+        var sent: IncidentPriority? = null
+        show { ReportIncidentScreen(emptyList(), null, { _, _ -> null }, { _, _, p, _, _ -> sent = p; Result.success(Unit) }, {}) }
+        rule.onNode(hasSetTextAction() and hasText("Lokasi")).performTextInput("Gudang")
+        rule.onNodeWithTag("submit").assertIsNotEnabled()
+        rule.onNodeWithText("Darurat").performClick()
+        rule.onNodeWithTag("submit").assertIsEnabled().performClick()
+        rule.waitForIdle()
+        assertEquals(IncidentPriority.SOS, sent)
+    }
+
+    @Test
+    fun `pengawas menerima atau meminta ulang laporan`() {
+        val log = ExecutionLogItem(
+            id = "e1", dateLabel = "", timeLabel = "08.10 WIB", qrCode = "QR", locationName = "Lobby", division = Division.CLEANING,
+            summary = "", checklistDone = 1, checklistTotal = 1, verificationStatus = VerificationStatus.PENDING,
+            userName = "Budi", dateKey = WorkTime.dateKey()
+        )
+        var accepted = 0
+        var reason: String? = null
+        show { StaffReportsScreen(listOf(log), { accepted++; Result.success(Unit) }, { _, r -> reason = r; Result.success(Unit) }, {}) }
+        rule.onNodeWithText("Lobby").performClick()
+        rule.onNodeWithTag("accept").performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals(1, accepted)
+        rule.onNodeWithText("Lobby").performClick()
+        rule.onNodeWithTag("ask_again").performScrollTo().performClick()
+        rule.onNodeWithTag("send_reason").assertIsNotEnabled()
+        rule.onNodeWithText("Area belum bersih").performScrollTo().performClick()
+        rule.onNodeWithTag("send_reason").performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals("Area belum bersih", reason)
+    }
+
+    @Test
+    fun `hanya manajer yang melihat persetujuan akun`() {
+        var manager by mutableStateOf(false)
+        var status: String? = null
+        show { StaffPeopleScreen(manager, emptyList(), listOf(user(status = "PENDING")), emptyList(), { _, s -> status = s; Result.success(Unit) }, { Result.success(Unit) }, {}) }
+        rule.onNodeWithTag("approve_u1").assertDoesNotExist()
+        manager = true
+        rule.onNodeWithTag("approve_u1").performClick()
+        rule.waitForIdle()
+        assertEquals("ACTIVE", status)
+    }
+
+    @Test
+    fun `menutup kejadian minta konfirmasi`() {
+        var resolved = 0
+        show {
+            StaffIncidentsScreen(listOf(IncidentTicket("i1", "Kebakaran", "Gudang", IncidentPriority.SOS, "", "")), { resolved++; Result.success(Unit) }, {})
+        }
+        rule.onNodeWithTag("resolve_i1").performClick()
+        assertEquals(0, resolved)
+        rule.onNodeWithText("Ya, selesai").performClick()
+        rule.waitForIdle()
+        assertTrue(resolved == 1)
+    }
+}

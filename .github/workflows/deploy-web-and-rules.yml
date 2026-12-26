@@ -7,6 +7,7 @@ on:
       - master
     paths:
       - 'web/**'
+      - 'functions/**'
       - 'firestore.rules'
       - 'firestore.indexes.json'
       - 'storage.rules'
@@ -84,6 +85,7 @@ jobs:
           export GOOGLE_APPLICATION_CREDENTIALS="$SA_FILE"
 
           npm install -g firebase-tools
+          (cd functions && npm ci && npm test)
 
           FIRESTORE_FAILED=0
           if ! firebase deploy --project tera-benteng --only firestore:rules,firestore:indexes --non-interactive; then
@@ -93,6 +95,11 @@ jobs:
 
           if ! firebase deploy --project tera-benteng --only storage --non-interactive; then
             echo "::warning::Deploy storage rules dilewati karena Service Account belum memiliki izin serviceusage.services.get untuk firebasestorage.googleapis.com. Tambahkan role 'Service Usage Consumer' + 'Firebase Rules Admin' di IAM, atau deploy storage.rules lewat Firebase CLI lokal."
+          fi
+
+          # Notifikasi push. Tidak menggagalkan deploy lain bila izin Service Account belum lengkap.
+          if ! firebase deploy --project tera-benteng --only functions --non-interactive --force; then
+            echo "::error::Cloud Functions gagal di-deploy, notifikasi push BELUM aktif. Lihat bagian Notifikasi Push di PRODUCTION_SETUP.md."
           fi
 
           if [ "$WEB_READY" = "true" ] && [ -d "web/dist" ]; then
