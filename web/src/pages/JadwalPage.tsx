@@ -106,7 +106,7 @@ export default function JadwalPage() {
       <select
         aria-label={`${o.nama}, ${formatDateKey(d)}`} disabled={busy} value={s?.shiftName ?? ""} title={s?.timeRange}
         onChange={(e) => setShift(o, d, e.target.value)}
-        className={`min-h-[44px] w-full min-w-[88px] rounded border border-outline px-2 text-sm font-semibold ${cls}`}
+        className={`min-h-[44px] w-full min-w-[72px] rounded border border-outline px-1 @5xl:px-2 text-sm font-semibold ${cls}`}
       >
         <option value="">–</option>
         {s && !known && <option value={s.shiftName}>{s.shiftName}</option>}
@@ -120,7 +120,7 @@ export default function JadwalPage() {
       <PageHeader title="Jadwal">
         {canEdit && <button type="button" disabled={busy || shifts.loading} onClick={copyLastWeek} className="btn-secondary btn-sm">Salin minggu lalu</button>}
       </PageHeader>
-      <div className="flex flex-wrap items-center gap-3">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
         <div className="flex items-center gap-2">
           <button type="button" aria-label="Minggu sebelumnya" onClick={() => setMonday(lastMonday)} className="btn-secondary btn-sm !px-2.5"><Icon name="chevron" size={22} className="rotate-90" /></button>
           <span className="min-w-[130px] text-center font-semibold">{formatDateKey(days[0]!, { weekday: undefined })} – {formatDateKey(days[6]!, { weekday: undefined })}</span>
@@ -132,11 +132,11 @@ export default function JadwalPage() {
       {(officers.error || shifts.error) && <Notice tone="warning">Jadwal gagal dimuat. Muat ulang halaman.</Notice>}
       {message && <Notice tone={message.ok ? "success" : "danger"}>{message.text}</Notice>}
       <div className="panel overflow-x-auto">
-        <table className="table-flat hidden min-w-[920px] xl:table">
+        <table className="table-flat hidden min-w-[846px] @4xl:table">
           <thead>
             <tr>
               <th>Petugas</th>
-              {days.map((d) => <th key={d} className={d === today ? "!bg-shell [[data-theme=klasik]_&]:!bg-transparent [[data-theme=klasik]_&]:!text-primary" : ""}>{formatDateKey(d, { month: undefined })}</th>)}
+              {days.map((d) => <th key={d} className={d === today ? "is-today" : ""}>{formatDateKey(d, { month: undefined })}</th>)}
             </tr>
             <ColNumbers n={8} />
           </thead>
@@ -149,7 +149,7 @@ export default function JadwalPage() {
             ))}
           </tbody>
         </table>
-        <div className="xl:hidden">
+        <div className="@4xl:hidden">
           <div className="flex gap-1 border-b border-outline p-2" role="group" aria-label="Hari">
             {days.map((d) => (
               <button key={d} type="button" aria-pressed={d === shown} onClick={() => setDay(d)} className={`min-h-[52px] flex-1 rounded text-sm leading-5 ${d === shown ? "bg-primary font-semibold text-white" : d === today ? "font-semibold text-primary" : "text-muted"}`}>

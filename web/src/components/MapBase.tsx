@@ -174,7 +174,7 @@ export function MapOverlayControls({
             onClick={() => onChangeMode(opt.id)}
             className={`min-h-[28px] whitespace-nowrap px-2 text-[10px] font-semibold transition-colors sm:min-h-[30px] sm:px-2.5 sm:text-[11px] ${
               mode === opt.id
-                ? "bg-bps text-white"
+                ? "bg-shell text-white"
                 : "text-ink hover:bg-surface-2"
             }`}
           >

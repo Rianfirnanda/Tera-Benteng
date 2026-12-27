@@ -21,12 +21,13 @@ Bila skill bertentangan, aturan ini yang menang:
 - Tanpa gradien, kaca buram, bayangan berlapis, emoji, kartu di dalam kartu, atau angka hiasan.
 - Tampilkan hanya data nyata yang membantu pengguna memutuskan sesuatu.
 - Acuan bentuk Android: lembar kontrol di balik pintu toilet (baris titik, kolom jam, kotak tanda `TaskMark`).
-- Acuan bentuk web Modern: tabel publikasi statistik BPS. Latar biru pucat, blok putih, kepala tabel biru, nomor kolom (1)(2)(3),
+- Acuan bentuk web Tera (bawaan): *tera* = cap tanda sah, *benteng* = denah berpojok. Cap benteng menandai laporan, garis waktu di Beranda
+  menunjukkan jam kunjungan (`Fort.tsx`, `DayTimeline.tsx`). Hijau laut tua, abu batu, dan kuning hanya untuk hal yang menunggu. Menu satu baris di atas.
+- Acuan bentuk web BPS: tabel publikasi statistik BPS. Latar biru pucat, blok putih, kepala tabel biru, nomor kolom (1)(2)(3),
   baris Jumlah, dan baris Sumber (`ColNumbers`, `Source`, `PointsTable.tsx`). Menu biru tua di samping, di HP di bawah.
-- Warna punya arti tetap: biru = tindakan, oranye = menunggu, hijau = selesai, merah = masalah. Status selalu ikon + teks.
-- Daftar memakai garis pemisah, bukan kartu. Kotak bergaris hanya untuk isi yang berdiri sendiri. Android: sudut 8, kotak tanda 4. Web Modern: sudut 3.
-- Huruf Android: Lexend untuk judul dan angka besar, Source Sans 3 untuk teks. Web Modern: Archivo. Huruf web paling kecil 13 px.
-- Klasik adalah rancangan rekan pemilik proyek: jangan ubah warna, menu samping, dan Beranda-nya.
-- Web punya dua tema, Modern dan Klasik (`web/src/index.css`). Setiap perubahan harus benar di keduanya.
+- Warna punya arti tetap: biru (di web Tera hijau laut tua) = tindakan, oranye/kuning = menunggu, hijau = selesai, merah = masalah. Status selalu ikon + teks.
+- Daftar memakai garis pemisah, bukan kartu. Kotak bergaris hanya untuk isi yang berdiri sendiri. Android: sudut 8, kotak tanda 4. Web BPS: sudut 3. Web Tera: sudut 10 untuk tombol, 18 untuk wadah.
+- Huruf Android: Lexend untuk judul dan angka besar, Source Sans 3 untuk teks. Web Tera: Instrument Sans. Web BPS: Archivo. Huruf web paling kecil 13 px.
+- Web punya dua tema, Tera dan BPS (`web/src/index.css`, `NavBars.tsx`). Setiap perubahan harus benar di keduanya.
 - Lihat hasil render di ukuran HP, tablet (768), dan laptop sebelum menyatakan selesai.
-  Di Klasik, menu samping muncul mulai 768, jadi tabel lebar baru dipakai mulai `lg`.
+  Isi halaman memakai titik pergantian menurut lebar ruang isi (`@2xl:` dan seterusnya), bukan lebar layar (`lg:`).

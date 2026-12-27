@@ -44,22 +44,22 @@ export default function TitikQrPage() {
         <button type="button" disabled={list.length === 0} onClick={() => setPrint("ALL")} className="btn-secondary btn-sm">Cetak semua</button>
         <button type="button" onClick={() => setForm({ editing: null })} className="btn-primary btn-sm">Tambah titik</button>
       </PageHeader>
-      <div className="flex flex-wrap gap-3">
+      <div className="flex gap-3 sm:gap-6">
         <DivisionFilter value={division} onChange={setDivision} />
         <input type="search" aria-label="Cari titik" placeholder="Cari ruangan" value={search} onChange={(e) => setSearch(e.target.value)} className="input min-w-0 flex-1 sm:max-w-72" />
       </div>
       {error && <Notice tone="warning">Data gagal dimuat. Muat ulang halaman.</Notice>}
       {failed && <Notice tone="danger">{failed}</Notice>}
       <div className="panel overflow-x-auto">
-        <table className="table-flat hidden lg:table">
-          <thead><tr><th>Ruangan</th><th className="hidden sm:table-cell">Unit</th><th className="hidden sm:table-cell">Dikerjakan</th><th className="hidden sm:table-cell">Kunci lokasi</th><th /></tr><ColNumbers n={5} /></thead>
+        <table className="table-flat hidden @[740px]:table">
+          <thead><tr><th>Ruangan</th><th className="hidden @[740px]:table-cell">Unit</th><th className="hidden @[740px]:table-cell">Dikerjakan</th><th className="hidden @[740px]:table-cell">Kunci lokasi</th><th /></tr><ColNumbers n={5} /></thead>
           <tbody>
             {list.map((c) => (
               <tr key={c.id}>
                 <td><div className="font-semibold">{c.title}</div><div className="text-xs text-muted">{c.area}, {c.qrCode}</div></td>
-                <td className="hidden sm:table-cell">{divisionLabel(c.division)}</td>
-                <td className="hidden sm:table-cell">{FREQ_LABEL[c.frequency]}</td>
-                <td className="hidden sm:table-cell">{c.latitude != null ? `${c.radiusMeters ?? 25} m` : <span className="text-muted">Tidak</span>}</td>
+                <td className="hidden @[740px]:table-cell">{divisionLabel(c.division)}</td>
+                <td className="hidden @[740px]:table-cell">{FREQ_LABEL[c.frequency]}</td>
+                <td className="hidden @[740px]:table-cell">{c.latitude != null ? `${c.radiusMeters ?? 25} m` : <span className="text-muted">Tidak</span>}</td>
                 <td>
                   <div className="flex justify-end gap-2">
                     <button type="button" onClick={() => setPrint(c)} className="btn-secondary btn-sm">Cetak</button>
@@ -72,7 +72,7 @@ export default function TitikQrPage() {
           </tbody>
           <tfoot><tr><th scope="row" colSpan={5}>Jumlah: {list.length} titik</th></tr></tfoot>
         </table>
-        <ul className="divide-y divide-outline-variant lg:hidden">
+        <ul className="divide-y divide-outline-variant @[740px]:hidden">
           {list.map((c) => (
             <li key={c.id} className="row">
               <div className="font-semibold">{c.title}</div>

@@ -1,22 +1,24 @@
-import { lazy, Suspense, type ComponentType } from "react";
+import { lazy, Suspense, useEffect, type ComponentType } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import RoleGuard from "./components/RoleGuard";
 import DashboardLayout from "./components/DashboardLayout";
 import LoginPage from "./pages/LoginPage";
 import { NAV_ITEMS } from "./nav";
 
-const PAGES: Record<string, ComponentType> = {
-  "/beranda": lazy(() => import("./pages/BerandaPage")),
-  "/laporan-tugas": lazy(() => import("./pages/LaporanTugasPage")),
-  "/kejadian": lazy(() => import("./pages/KejadianPage")),
-  "/buku-tamu": lazy(() => import("./pages/BukuTamuPage")),
-  "/pengumuman": lazy(() => import("./pages/PengumumanPage")),
-  "/petugas": lazy(() => import("./pages/PetugasPage")),
-  "/jadwal": lazy(() => import("./pages/JadwalPage")),
-  "/titik-qr": lazy(() => import("./pages/TitikQrPage")),
-  "/rekap": lazy(() => import("./pages/RekapPage")),
-  "/lokasi": lazy(() => import("./pages/LokasiPage")),
+const LOAD: Record<string, () => Promise<{ default: ComponentType }>> = {
+  "/beranda": () => import("./pages/BerandaPage"),
+  "/laporan-tugas": () => import("./pages/LaporanTugasPage"),
+  "/kejadian": () => import("./pages/KejadianPage"),
+  "/buku-tamu": () => import("./pages/BukuTamuPage"),
+  "/pengumuman": () => import("./pages/PengumumanPage"),
+  "/petugas": () => import("./pages/PetugasPage"),
+  "/jadwal": () => import("./pages/JadwalPage"),
+  "/titik-qr": () => import("./pages/TitikQrPage"),
+  "/rekap": () => import("./pages/RekapPage"),
+  "/lokasi": () => import("./pages/LokasiPage"),
 };
+
+const PAGES = Object.fromEntries(Object.entries(LOAD).map(([path, load]) => [path, lazy(load)]));
 
 /** Alamat lama yang mungkin sudah disimpan pengguna. */
 const OLD_PATHS: Record<string, string> = {
@@ -33,6 +35,11 @@ const OLD_PATHS: Record<string, string> = {
 const loader = <div className="grid place-items-center py-16 text-sm text-muted">Memuat...</div>;
 
 export default function App() {
+  // Halaman lain diunduh saat senggang, supaya pindah menu tidak menunggu.
+  useEffect(() => {
+    const t = window.setTimeout(() => Object.values(LOAD).forEach((load) => void load().catch(() => {})), 2500);
+    return () => window.clearTimeout(t);
+  }, []);
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />

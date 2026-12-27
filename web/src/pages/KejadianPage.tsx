@@ -59,7 +59,7 @@ export default function KejadianPage() {
           {list.map((t) => {
             const at = t.gpsLabel ? parseCoordPair(t.gpsLabel.split("(")[0]!) : null;
             return (
-              <li key={t.id} className="row grid items-start gap-x-6 gap-y-3 !py-5 lg:grid-cols-[minmax(0,1fr)_200px_180px]">
+              <li key={t.id} className="row grid items-start gap-x-6 gap-y-3 !py-5 @lg:grid-cols-[minmax(0,1fr)_200px] @4xl:grid-cols-[minmax(0,1fr)_200px_180px]">
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                     <h2>{t.title}</h2>
@@ -72,9 +72,9 @@ export default function KejadianPage() {
                     , {t.pelaporNama}, {formatDateTime(t.createdAt)}
                   </p>
                 </div>
-                <div className={t.photoRef ? "" : "hidden lg:block"}>{t.photoRef && <Photo path={t.photoRef} alt={t.title} className="h-48 lg:h-32" />}</div>
+                <div className={t.photoRef ? "" : "hidden @4xl:block"}>{t.photoRef && <Photo path={t.photoRef} alt={t.title} className="h-48 @lg:h-32" />}</div>
                 {!t.resolved && (
-                  <button type="button" disabled={busy === t.id} onClick={() => resolve(t)} className="btn-primary">
+                  <button type="button" disabled={busy === t.id} onClick={() => resolve(t)} className="btn-primary @lg:w-auto @lg:justify-self-start @4xl:w-full">
                     {busy === t.id ? "Menyimpan..." : "Tandai selesai"}
                   </button>
                 )}

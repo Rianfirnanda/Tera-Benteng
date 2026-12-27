@@ -12,17 +12,17 @@ Petugas bekerja lewat aplikasi Android. Supervisor dan Manajer memantau lewat ap
 
 Gambar memakai data contoh.
 
-### Dashboard web, tema Modern
+### Dashboard web, tema Tera
 
-Bergaya tabel publikasi statistik BPS: daftar titik hari ini beserta jam laporan, jumlah, dan hasilnya, di samping kehadiran petugas.
+Tampilan bawaan. Garis waktu menunjukkan jam tiap titik dikunjungi: hijau diterima, kuning perlu dicek, merah diminta ulang.
 
-![Beranda tema Modern](docs/web-modern.png)
+![Beranda tema Tera](docs/web-tera.png)
 
-### Dashboard web, tema Klasik
+### Dashboard web, tema BPS
 
-Tema diganti lewat bagian bawah menu samping. Di HP pada tema Modern, lewat menu Lainnya.
+Bergaya tabel publikasi statistik BPS. Tema diganti lewat menu akun; di HP lewat menu Lainnya.
 
-![Beranda tema Klasik](docs/web-klasik.png)
+![Beranda tema BPS](docs/web-bps.png)
 
 ### Aplikasi Android
 

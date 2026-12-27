@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useStorageUrl } from "../lib/hooks/useStorageUrl";
 import type { Division, VerificationStatus } from "../lib/types";
 import Icon, { type IconName } from "./Icon";
@@ -31,7 +32,7 @@ export function VerificationChip({ status }: { status: VerificationStatus }) {
 
 export const divisionLabel = (d: Division) => (d === "SECURITY" ? "Security" : "Cleaning");
 
-/** Baris nomor kolom (1) (2) (3) seperti tabel publikasi BPS; hanya tampil di Modern. */
+/** Baris nomor kolom (1) (2) (3) seperti tabel publikasi BPS; hanya tampil di tema BPS. */
 export function ColNumbers({ n }: { n: number }) {
   return (
     <tr className="col-no" aria-hidden="true">
@@ -40,7 +41,7 @@ export function ColNumbers({ n }: { n: number }) {
   );
 }
 
-/** Asal data di bawah tabel; hanya tampil di Modern. */
+/** Asal data di bawah tabel; hanya tampil di tema BPS. */
 export const Source = ({ children }: { children: ReactNode }) => <p className="source">Sumber: {children}</p>;
 
 export const Tricolor = ({ className = "" }: { className?: string }) => (
@@ -135,8 +136,8 @@ export function Modal({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
-  return (
-    <div className="fixed inset-0 z-40 !m-0 grid place-items-center overflow-y-auto bg-ink/50 p-3" role="dialog" aria-label={title}>
+  return createPortal(
+    <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-ink/55 p-3" role="dialog" aria-modal="true" aria-label={title}>
       <div className={`my-3 w-full ${wide ? "max-w-2xl" : "max-w-md"} rounded-lg bg-surface`}>
         <div className="modal-head">
           <h2>{title}</h2>
@@ -144,9 +145,10 @@ export function Modal({
             <Icon name="close" size={20} />
           </button>
         </div>
-        <div className="space-y-4 p-5">{children}</div>
+        <div className="space-y-4 p-4 sm:p-5">{children}</div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -166,15 +168,16 @@ export function Photo({ path, alt, className = "h-64", hug = false }: { path?: s
       <button type="button" onClick={() => setZoom(true)} className={hug ? "block max-w-full" : "block w-full"} title="Perbesar">
         <img src={url} alt={alt} className={`rounded-md object-contain ${hug ? "w-auto max-w-full" : "w-full bg-surface-2"} ${className}`} />
       </button>
-      {zoom && (
+      {zoom && createPortal(
         <button
           type="button"
           onClick={() => setZoom(false)}
           aria-label="Tutup foto"
-          className="fixed inset-0 z-50 !m-0 grid cursor-zoom-out place-items-center bg-ink/90 p-4"
+          className="fixed inset-0 z-[60] grid cursor-zoom-out place-items-center bg-ink/90 p-4"
         >
           <img src={url} alt={alt} className="max-h-[94vh] max-w-full object-contain" />
-        </button>
+        </button>,
+        document.body,
       )}
     </>
   );

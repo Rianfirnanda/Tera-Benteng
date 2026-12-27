@@ -69,7 +69,7 @@ export default function RekapPage() {
       </div>
       {all.some((c) => c.error) && <Notice tone="warning">Sebagian data gagal dimuat. Muat ulang halaman.</Notice>}
       <div className="panel overflow-x-auto">
-        <table className="table-flat hidden lg:table print:table">
+        <table className="table-flat hidden @2xl:table print:table">
           <thead>
             <tr><th>Nama</th><th className="text-right">Hadir</th><th className="text-right">Laporan</th><th className="text-right">Diterima</th><th className="text-right">Diminta ulang</th><th className="text-right">Nilai</th></tr>
             <ColNumbers n={6} />
@@ -99,7 +99,7 @@ export default function RekapPage() {
             </tfoot>
           )}
         </table>
-        <ul className="divide-y divide-outline-variant lg:hidden print:hidden">
+        <ul className="divide-y divide-outline-variant @2xl:hidden print:hidden">
           {!loading && rows.map((r) => (
             <li key={r.user.id} className="row flex items-center justify-between gap-3">
               <div className="min-w-0">

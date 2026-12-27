@@ -3,9 +3,9 @@
 @tailwind utilities;
 
 /* Dua tema dengan isi halaman yang sama. Warna ditulis sebagai angka RGB agar opasitas Tailwind berfungsi.
-   Modern: tabel publikasi BPS. Klasik: rancangan web awal. */
+   Tera (bawaan): tampilan khas aplikasi. BPS: tabel publikasi BPS. */
 @layer base {
-  /* Modern: biru tua untuk bingkai, tiga warna logo BPS dengan arti tetap. Biru = tindakan, oranye = menunggu, hijau = selesai. */
+  /* BPS: biru tua untuk bingkai, tiga warna logo BPS dengan arti tetap. Biru = tindakan, oranye = menunggu, hijau = selesai. */
   :root {
     --font: "Archivo Variable";
     --font-head: "Archivo Variable";
@@ -42,42 +42,42 @@
     --shell: 11 42 79;
     --shell-muted: 185 201 221;
   }
-  /* Klasik: rancangan web awal, biru BPS dengan huruf Plus Jakarta Sans. */
-  :root[data-theme="klasik"] {
-    --font: "Plus Jakarta Sans";
-    --font-head: "Plus Jakarta Sans";
-    --radius: 8px;
+  /* Tera: hijau laut tua dan kuning kunyit di atas abu batu. Kuning hanya untuk hal yang menunggu. */
+  :root[data-theme="tera"] {
+    --font: "Instrument Sans Variable";
+    --font-head: "Instrument Sans Variable";
+    --radius: 10px;
     --radius-md: 12px;
-    --radius-lg: 16px;
-    --card-border: rgb(var(--outline));
-    --canvas: 246 248 251;
+    --radius-lg: 18px;
+    --card-border: rgb(var(--outline-variant));
+    --canvas: 235 239 237;
     --surface: 255 255 255;
-    --surface-2: 238 242 247;
-    --surface-high: 231 236 242;
-    --surface-highest: 221 227 236;
-    --ink: 15 27 45;
-    --muted: 85 98 122;
-    --outline: 221 227 236;
-    --outline-variant: 231 236 242;
-    --primary: 30 75 143;
-    --primary-container: 227 236 248;
-    --primary-on: 15 43 86;
-    --secondary: 43 122 140;
-    --secondary-container: 224 240 243;
-    --secondary-on: 17 64 75;
-    --success: 46 125 91;
-    --success-container: 227 243 235;
-    --success-text: 30 107 74;
-    --warning: 183 121 31;
-    --warning-container: 251 241 220;
-    --warning-text: 138 90 18;
-    --danger: 194 65 59;
-    --danger-container: 251 231 229;
-    --danger-text: 163 47 42;
-    --sos: 194 65 59;
-    --launcher: 26 65 120;
-    --shell: 9 43 90;
-    --shell-muted: 196 210 232;
+    --surface-2: 245 248 246;
+    --surface-high: 224 232 228;
+    --surface-highest: 200 216 208;
+    --ink: 18 30 27;
+    --muted: 82 97 91;
+    --outline: 187 200 194;
+    --outline-variant: 222 230 226;
+    --primary: 13 79 69;
+    --primary-container: 219 234 228;
+    --primary-on: 14 47 41;
+    --secondary: 13 79 69;
+    --secondary-container: 219 234 228;
+    --secondary-on: 14 47 41;
+    --success: 26 130 82;
+    --success-container: 222 242 231;
+    --success-text: 17 100 63;
+    --warning: 244 180 38;
+    --warning-container: 253 242 213;
+    --warning-text: 126 78 0;
+    --danger: 189 43 37;
+    --danger-container: 251 229 226;
+    --danger-text: 158 32 27;
+    --sos: 189 43 37;
+    --launcher: 14 47 41;
+    --shell: 14 47 41;
+    --shell-muted: 172 200 189;
   }
   html,
   body,
@@ -90,24 +90,22 @@
     overflow-x: hidden;
     font-variant-numeric: tabular-nums;
   }
-  [data-theme="klasik"] body {
-    @apply text-sm;
-    font-variant-numeric: normal;
-  }
   h1 {
     @apply font-head text-[26px] font-extrabold leading-8 sm:text-[30px] sm:leading-9;
     font-stretch: 114%;
     text-wrap: balance;
   }
-  [data-theme="klasik"] h1 {
-    @apply text-[20px] font-bold leading-7 sm:text-[22px];
+  [data-theme="tera"] h1 {
+    @apply text-[28px] font-semibold leading-[34px] sm:text-[34px] sm:leading-10;
     font-stretch: normal;
+    letter-spacing: -0.022em;
   }
   h2 {
     @apply font-head text-lg font-bold leading-6;
   }
-  [data-theme="klasik"] h2 {
-    @apply text-base font-semibold leading-[22px];
+  [data-theme="tera"] h2 {
+    @apply text-xl font-semibold leading-7;
+    letter-spacing: -0.012em;
   }
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-primary;
@@ -165,18 +163,12 @@
     @apply p-4 sm:p-5;
   }
 
-  /* Wadah daftar dan tabel: bidang putih di atas dasar biru muda. */
+  /* Wadah daftar dan tabel. */
   .panel {
     @apply min-w-0 bg-surface;
   }
-  [data-theme="klasik"] .panel {
-    @apply rounded-md border border-outline;
-  }
   .panel-title {
     @apply px-4 pb-3 pt-4;
-  }
-  [data-theme="klasik"] .panel-title {
-    @apply pb-2;
   }
   .row {
     @apply px-4 py-3;
@@ -185,20 +177,26 @@
   .box {
     @apply min-w-0 bg-surface p-4 sm:p-5;
   }
-  [data-theme="klasik"] .box {
-    @apply rounded-md border border-outline;
+  [data-theme="tera"] :is(.panel, .box) {
+    @apply rounded-lg;
+  }
+  [data-theme="tera"] .panel-title {
+    @apply pt-5 @2xl:px-6;
+  }
+  [data-theme="tera"] .row {
+    @apply @2xl:px-6;
   }
 
-  /* Tombol: minimal 48 px di Modern, 44 px di Klasik, tanpa bayangan. */
+  /* Tombol: minimal 48 px, tanpa bayangan. */
   .btn,
   .btn-primary,
   .btn-success,
   .btn-danger,
   .btn-secondary {
-    @apply inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded px-4 text-[15px] font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-55;
+    @apply inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded px-4 text-[15px] font-bold transition-colors duration-150 active:opacity-85 disabled:cursor-not-allowed disabled:opacity-55;
   }
-  [data-theme="klasik"] :is(.btn, .btn-primary, .btn-success, .btn-danger, .btn-secondary) {
-    @apply min-h-[44px] text-sm font-semibold;
+  [data-theme="tera"] :is(.btn, .btn-primary, .btn-success, .btn-danger, .btn-secondary) {
+    @apply px-5 font-semibold;
   }
   .btn-primary {
     @apply bg-primary text-white hover:bg-launcher;
@@ -212,71 +210,59 @@
   .btn-secondary {
     @apply border-2 border-primary bg-surface text-primary hover:bg-primary-container;
   }
-  [data-theme="klasik"] .btn-secondary {
-    @apply border border-outline text-ink hover:bg-surface-2;
+  [data-theme="tera"] .btn-secondary {
+    @apply border border-outline text-ink hover:border-primary hover:bg-surface;
   }
   .btn-sm {
     @apply w-auto whitespace-nowrap;
   }
+  [data-theme="tera"] .table-flat .btn-sm {
+    @apply min-h-[44px] px-4;
+  }
   /* Tautan teks yang tetap mudah ditekan di HP. */
   .tap {
-    @apply inline-flex min-h-[44px] items-center font-bold underline-offset-2 hover:underline sm:min-h-0;
-  }
-  [data-theme="klasik"] .tap {
-    @apply font-semibold;
+    @apply inline-flex min-h-[44px] items-center font-bold underline-offset-4 hover:underline sm:min-h-0;
   }
 
+  /* 16 px di HP supaya iPhone tidak memperbesar halaman saat mengetik. */
   .input {
-    @apply min-h-[48px] w-full rounded border border-outline bg-surface px-3 text-[15px] text-ink placeholder:text-muted focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary;
-  }
-  [data-theme="klasik"] .input {
-    @apply min-h-[44px] text-sm;
+    @apply min-h-[48px] w-full rounded border border-outline bg-surface px-3 text-base text-ink placeholder:text-muted focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary sm:text-[15px];
   }
   .label {
     @apply mb-1 block text-sm font-bold text-ink;
   }
-  [data-theme="klasik"] .label {
-    @apply font-medium;
-  }
 
-  /* Status: ikon + teks. Klasik memakai kapsul berwarna. */
+  /* Status: ikon + teks. */
   .status {
     @apply inline-flex max-w-full shrink-0 items-center gap-1.5 whitespace-nowrap text-sm font-bold;
-  }
-  [data-theme="klasik"] .status {
-    @apply gap-1 rounded-full px-2.5 py-1 text-[13px] font-semibold leading-4;
   }
   .status-success { @apply text-success-text; }
   .status-warning { @apply text-warning-text; }
   .status-danger { @apply text-danger-text; }
   .status-primary { @apply text-primary; }
   .status-neutral { @apply text-muted; }
-  [data-theme="klasik"] .status-success { @apply bg-success-container; }
-  [data-theme="klasik"] .status-warning { @apply bg-warning-container; }
-  [data-theme="klasik"] .status-danger { @apply bg-danger-container; }
-  [data-theme="klasik"] .status-primary { @apply bg-primary-container; }
-  [data-theme="klasik"] .status-neutral { @apply bg-surface-2; }
 
+  /* Pilihan: di HP dibagi rata selebar layar, jadi tidak ada yang tersembunyi. */
   .tabs {
-    @apply flex w-fit max-w-full overflow-x-auto rounded bg-surface;
+    @apply flex w-full overflow-hidden rounded bg-surface sm:w-fit;
   }
   .tab {
-    @apply min-h-[48px] whitespace-nowrap border-r border-outline-variant px-4 text-[15px] font-bold text-ink last:border-r-0 hover:bg-surface-2 focus-visible:-outline-offset-2;
+    @apply min-h-[48px] flex-1 border-r border-outline-variant px-1.5 text-sm font-bold leading-[18px] text-ink last:border-r-0 hover:bg-surface-2 focus-visible:-outline-offset-2 sm:flex-none sm:whitespace-nowrap sm:px-4 sm:text-[15px];
   }
   .tab[aria-pressed="true"] {
     @apply bg-shell text-white;
   }
-  [data-theme="klasik"] .tabs {
-    @apply gap-1 bg-surface-high p-[3px];
+  [data-theme="tera"] .tabs {
+    @apply rounded-none border-b border-outline bg-transparent sm:gap-6;
   }
-  [data-theme="klasik"] .tab {
-    @apply min-h-[44px] rounded-[6px] border-0 px-3 text-sm font-semibold text-muted hover:text-ink sm:min-h-[38px];
+  [data-theme="tera"] .tab {
+    @apply border-b-[3px] border-r-0 border-transparent px-1 font-semibold text-muted hover:bg-transparent hover:text-ink sm:px-0;
   }
-  [data-theme="klasik"] .tab[aria-pressed="true"] {
-    @apply bg-surface text-ink shadow-sm;
+  [data-theme="tera"] .tab[aria-pressed="true"] {
+    @apply border-primary bg-transparent text-primary;
   }
 
-  /* Tabel data. Modern: kepala biru, nomor kolom, baris "Jumlah" seperti publikasi BPS. */
+  /* Tabel data. BPS: kepala biru, nomor kolom, dan baris Sumber seperti publikasi. */
   .table-flat {
     @apply w-full text-left text-[15px];
   }
@@ -289,6 +275,9 @@
   }
   .table-flat tbody th {
     @apply text-left font-normal;
+  }
+  .table-flat thead th.is-today {
+    @apply bg-shell;
   }
   .table-flat tr.col-no th {
     @apply border-outline bg-surface-high py-0.5 text-center text-[13px] font-medium text-shell;
@@ -306,18 +295,31 @@
   .source {
     @apply px-4 py-2.5 text-[13px] text-muted;
   }
-
-  [data-theme="klasik"] .table-flat {
-    @apply text-sm;
+  [data-theme="tera"] .table-flat thead th {
+    @apply border-b border-l-0 border-outline bg-transparent pb-2.5 pt-4 font-medium text-muted;
   }
-  [data-theme="klasik"] .table-flat thead th {
-    @apply border-b border-l-0 border-outline bg-transparent py-3 text-[13px] font-semibold text-muted;
+  [data-theme="tera"] .table-flat thead th.is-today {
+    @apply font-bold text-primary;
   }
-  [data-theme="klasik"] .table-flat tbody th,
-  [data-theme="klasik"] .table-flat td {
+  [data-theme="tera"] .table-flat tbody tr {
+    @apply hover:bg-surface-2;
+  }
+  [data-theme="tera"] .table-flat :is(tbody th, td) {
     @apply py-3;
   }
-  [data-theme="klasik"] :is(.col-no, .source, tfoot, .modern-only) {
+  [data-theme="tera"] .table-flat tbody:last-of-type tr:last-child > * {
+    @apply border-b-0;
+  }
+  [data-theme="tera"] .table-flat :is(th, td):first-child {
+    @apply @2xl:pl-6;
+  }
+  [data-theme="tera"] .table-flat :is(th, td):last-child {
+    @apply @2xl:pr-6;
+  }
+  [data-theme="tera"] .table-flat tfoot :is(th, td) {
+    @apply border-b-0 border-t border-outline py-3.5 font-semibold;
+  }
+  [data-theme="tera"] :is(.col-no, .source, .bps-only) {
     display: none !important;
   }
 
@@ -331,18 +333,93 @@
 
   /* Kepala jendela dialog. */
   .modal-head {
-    @apply flex items-center justify-between gap-3 rounded-t-lg bg-shell px-5 py-2 text-white;
+    @apply flex items-center justify-between gap-3 rounded-t-lg bg-shell py-2 pl-4 pr-2 text-white sm:pl-5 sm:pr-3;
   }
-  [data-theme="klasik"] .modal-head {
-    @apply border-b border-outline bg-transparent py-3 text-ink;
+  [data-theme="tera"] .modal-head {
+    @apply bg-transparent pb-0 pt-3 text-ink;
   }
 
-  /* Menu bawah di HP (Modern). */
+  /* Menu. */
+  .count {
+    @apply inline-block min-w-[22px] rounded-sm px-1 text-center text-[13px] font-extrabold leading-[20px];
+  }
+  [data-theme="tera"] .count {
+    @apply rounded-[7px] font-bold;
+  }
+  .popover {
+    @apply absolute z-40 w-64 overflow-hidden rounded-md border border-outline bg-surface py-1 text-base font-normal text-ink;
+    box-shadow: 0 12px 28px -8px rgb(var(--ink) / 0.28);
+  }
+  .theme-switch {
+    @apply grid grid-cols-2 gap-1 rounded bg-surface-high p-1;
+  }
+  .theme-switch button {
+    @apply min-h-[44px] rounded text-[15px] font-semibold text-muted hover:text-ink;
+  }
+  .theme-switch button[aria-pressed="true"] {
+    @apply bg-surface text-ink;
+  }
+  .top-link {
+    @apply relative flex items-center gap-1.5 whitespace-nowrap rounded px-2.5 text-[15px] font-medium text-muted transition-colors duration-150 hover:text-ink focus-visible:-outline-offset-4;
+  }
+  .top-link-on {
+    @apply font-semibold text-ink;
+  }
+  .top-link-on::after {
+    content: "";
+    @apply absolute inset-x-2.5 -bottom-px h-[3px] bg-primary;
+  }
+  .phone-nav {
+    @apply relative z-40 order-last flex shrink-0 bg-shell pb-[env(safe-area-inset-bottom)] md:hidden;
+  }
   .phone-tab {
-    @apply flex min-h-[60px] flex-1 flex-col items-center justify-center gap-0.5 text-[13px] font-semibold text-shell-muted;
+    @apply flex min-h-[60px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[13px] font-semibold text-shell-muted focus-visible:-outline-offset-4;
   }
   .phone-tab-on {
     @apply bg-canvas text-shell;
+  }
+  [data-theme="tera"] .phone-nav {
+    @apply border-t border-outline-variant bg-surface;
+  }
+  [data-theme="tera"] .phone-tab {
+    @apply font-medium text-muted;
+  }
+  [data-theme="tera"] .phone-tab-on {
+    @apply bg-transparent font-bold text-primary;
+  }
+
+  /* Garis waktu hari ini (Tera). */
+  .timeline {
+    @apply pb-3;
+  }
+  .timeline-row {
+    @apply relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 py-2.5 @2xl:min-h-[60px] @2xl:grid-cols-[168px_minmax(0,1fr)_152px] @2xl:gap-x-7 @2xl:px-6 @2xl:py-0;
+  }
+  .timeline-track {
+    @apply relative col-span-2 row-start-2 mx-3 h-9 @2xl:col-span-1 @2xl:col-start-2 @2xl:row-start-1 @2xl:h-full @2xl:min-h-[60px];
+  }
+  /* Di HP seluruh baris yang ditekan; cap kecilnya hanya bisa ditekan di layar lebar. */
+  .timeline-mark {
+    @apply pointer-events-none absolute top-1/2 -translate-x-1/2 -translate-y-1/2 @2xl:pointer-events-auto @2xl:z-10 @2xl:hover:z-20;
+  }
+  .timeline-mark svg {
+    @apply transition-transform duration-150 ease-out;
+  }
+  .timeline-mark:hover svg {
+    transform: scale(1.2);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .sheet-up {
+      animation: sheet-up 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+  }
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(32px);
+    opacity: 0;
   }
 }
 

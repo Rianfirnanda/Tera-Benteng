@@ -1,6 +1,8 @@
 /** Nilainya diatur per tema di src/index.css. */
 const color = (name) => `rgb(var(--${name}) / <alpha-value>)`;
 
+import containerQueries from "@tailwindcss/container-queries";
+
 /** @type {import('tailwindcss').Config} */
 export default {
   content: ["./index.html", "./src/**/*.{ts,tsx}"],
@@ -40,5 +42,5 @@ export default {
       animation: { sos: "sosPulse 1.2s ease-in-out infinite" },
     },
   },
-  plugins: [],
+  plugins: [containerQueries],
 };

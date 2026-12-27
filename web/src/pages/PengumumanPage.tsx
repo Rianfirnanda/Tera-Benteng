@@ -61,7 +61,7 @@ export default function PengumumanPage() {
   return (
     <div className="space-y-4">
       <PageHeader title="Pengumuman" />
-      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,520px)_1fr] xl:gap-6">
+      <div className="grid items-start gap-5 @3xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] @5xl:grid-cols-[minmax(0,520px)_1fr]">
         <form onSubmit={send} className="box space-y-4">
           <div>
             <span className="label">Kirim ke</span>

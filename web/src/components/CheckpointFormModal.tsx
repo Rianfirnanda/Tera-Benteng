@@ -344,7 +344,7 @@ export default function CheckpointFormModal({
           <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
             <span className="text-muted">Pakai contoh:</span>
             {QR_SOP_PRESETS.filter((p) => p.division === division).map((p) => (
-              <button key={p.id} type="button" onClick={() => applySopPreset(p)} className="font-semibold text-primary hover:underline">{p.label}</button>
+              <button key={p.id} type="button" onClick={() => applySopPreset(p)} className="tap text-primary">{p.label}</button>
             ))}
           </div>
         </div>

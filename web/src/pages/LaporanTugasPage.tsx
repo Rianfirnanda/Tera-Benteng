@@ -11,7 +11,7 @@ import Icon from "../components/Icon";
 import { DivisionFilter, Empty, Notice, PageHeader, Photo, Tabs, VerificationChip } from "../components/ui";
 
 // Paling tinggi setinggi layar, supaya foto dan tombol terlihat bersamaan.
-const PHOTO_H = "max-h-[52vh] xl:max-h-[calc(100dvh-270px)]";
+const PHOTO_H = "max-h-[52vh] @5xl:max-h-[calc(100dvh-270px)]";
 
 const REASONS = ["Foto buram atau gelap", "Area belum bersih", "Foto tidak sesuai lokasi"];
 
@@ -98,8 +98,8 @@ export default function LaporanTugasPage() {
 
   return (
     <div className="space-y-4">
-      <div className={wanted ? "hidden lg:block" : ""}><PageHeader title="Laporan tugas" /></div>
-      <div className={`flex-wrap items-center gap-3 ${wanted ? "hidden lg:flex" : "flex"}`}>
+      <div className={wanted ? "hidden @2xl:block" : ""}><PageHeader title="Laporan tugas" /></div>
+      <div className={`flex-wrap items-center gap-x-8 gap-y-3 ${wanted ? "hidden @2xl:flex" : "flex"}`}>
         <Tabs
           value={status}
           onChange={(s) => { setStatus(s); setParams({}, { replace: true }); }}
@@ -109,7 +109,7 @@ export default function LaporanTugasPage() {
             { value: "APPROVED", label: "Diterima" },
           ]}
         />
-        <div className="flex w-full flex-wrap gap-3 lg:w-auto"><DivisionFilter value={division} onChange={setDivision} />
+        <div className="flex w-full gap-3 sm:gap-6 @4xl:w-auto"><DivisionFilter value={division} onChange={setDivision} />
         <input
           type="search" aria-label="Cari lokasi atau petugas" placeholder="Cari lokasi atau petugas"
           value={search} onChange={(e) => setSearch(e.target.value)} className="input min-w-0 flex-1 sm:max-w-64"
@@ -117,9 +117,9 @@ export default function LaporanTugasPage() {
       </div>
       {(pending.error || recent.error) && <Notice tone="warning">Laporan gagal dimuat. Muat ulang halaman.</Notice>}
 
-      <div className="grid items-start gap-4 lg:grid-cols-[280px_minmax(0,1fr)] lg:gap-6">
-        <section className={`panel overflow-y-auto lg:block lg:max-h-[calc(100dvh-220px)] ${wanted ? "hidden" : ""}`}>
-          <h2 className="modern-only bg-primary px-4 py-2.5 !text-sm !font-bold text-white">Daftar laporan ({list.length})</h2>
+      <div className="grid items-start gap-4 @2xl:grid-cols-[240px_minmax(0,1fr)] @4xl:grid-cols-[300px_minmax(0,1fr)]">
+        <section className={`panel overflow-y-auto @2xl:block @2xl:max-h-[calc(100dvh-220px)] ${wanted ? "hidden" : ""}`}>
+          <h2 className="bps-only bg-primary px-4 py-2.5 !text-sm !font-bold text-white">Daftar laporan ({list.length})</h2>
           {loading ? <Empty>Memuat...</Empty> : list.length === 0 ? (
             <Empty>{status === "PENDING" ? "Semua laporan sudah dicek." : "Belum ada laporan."}</Empty>
           ) : (
@@ -130,7 +130,7 @@ export default function LaporanTugasPage() {
                     type="button"
                     aria-current={r.id === current?.id}
                     onClick={() => { setParams({ id: r.id }, { replace: true }); requestAnimationFrame(() => detailRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" })); }}
-                    className={`row w-full text-left focus-visible:-outline-offset-2 ${r.id === current?.id ? "lg:bg-primary-container" : "hover:bg-surface-2"}`}
+                    className={`row w-full text-left focus-visible:-outline-offset-2 ${r.id === current?.id ? "@2xl:bg-primary-container" : "hover:bg-surface-2"}`}
                   >
                     <div className="truncate font-semibold">{r.locationName}</div>
                     <div className="truncate text-sm text-muted">{r.userName}, {formatDateKey(r.dateKey)} {clock(r.timeLabel)}</div>
@@ -142,9 +142,9 @@ export default function LaporanTugasPage() {
         </section>
 
         {current && (list.length > 0 || wanted) && (
-          <section ref={detailRef} className={`box items-start gap-5 lg:grid xl:grid-cols-[minmax(0,max-content)_300px] xl:gap-x-8 ${wanted ? "grid" : "hidden"} xl:grid-rows-[auto_auto_1fr]`}>
-            <button type="button" onClick={() => setParams({}, { replace: true })} className="-ml-2 flex min-h-[48px] items-center gap-1 justify-self-start font-bold text-primary lg:hidden"><Icon name="chevron" size={22} className="rotate-90" />Semua laporan</button>
-            <div className="flex flex-wrap items-start justify-between gap-3 xl:order-2 xl:col-start-2 xl:flex-col">
+          <section ref={detailRef} className={`box items-start gap-5 @2xl:grid @5xl:grid-cols-[minmax(0,max-content)_300px] @5xl:gap-x-8 ${wanted ? "grid" : "hidden"} @5xl:grid-rows-[auto_auto_1fr]`}>
+            <button type="button" onClick={() => setParams({}, { replace: true })} className="-ml-2 flex min-h-[48px] items-center gap-1 justify-self-start font-bold text-primary @2xl:hidden"><Icon name="chevron" size={22} className="rotate-90" />Semua laporan</button>
+            <div className="flex flex-wrap items-start justify-between gap-3 @5xl:order-2 @5xl:col-start-2 @5xl:flex-col">
               <div>
                 <h2 className="text-xl leading-7">{current.locationName}</h2>
                 <p className="text-sm text-muted">{current.userName}, {formatDateKey(current.dateKey)} pukul {clock(current.timeLabel)}</p>
@@ -152,7 +152,7 @@ export default function LaporanTugasPage() {
               <VerificationChip status={current.verificationStatus} />
             </div>
 
-            <div className={`xl:order-1 xl:row-span-3 xl:row-start-1 ${current.beforePhotoRef ? "grid grid-cols-2 gap-3" : ""}`}>
+            <div className={`@5xl:order-1 @5xl:row-span-3 @5xl:row-start-1 ${current.beforePhotoRef ? "grid grid-cols-2 gap-3" : ""}`}>
               {current.beforePhotoRef && (
                 <figure>
                   <Photo path={current.beforePhotoRef} alt="Sebelum" hug className={PHOTO_H} />
@@ -165,17 +165,17 @@ export default function LaporanTugasPage() {
               </figure>
             </div>
 
-            <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-2 xl:order-3 xl:col-start-2 xl:grid-cols-1 xl:gap-y-0 xl:[&>dd]:mb-3">
+            <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-2 @5xl:order-3 @5xl:col-start-2 @5xl:grid-cols-1 @5xl:gap-y-0 @5xl:[&>dd]:mb-3">
               <dt className="text-muted">Checklist</dt><dd>{current.checklistDone} dari {current.checklistTotal} dikerjakan</dd>
               <dt className="text-muted">Catatan</dt><dd className="break-words">{current.summary || "–"}</dd>
               {current.rejectionReason && (<><dt className="text-muted">Diminta ulang karena</dt><dd className="text-danger-text">{current.rejectionReason}</dd></>)}
             </dl>
 
-            <div className="sticky -bottom-4 space-y-3 bg-surface py-3 md:-bottom-6 xl:static xl:order-4 xl:col-start-2 xl:py-0">
+            <div className="sticky -bottom-4 space-y-3 bg-surface py-3 md:-bottom-6 @5xl:static @5xl:order-4 @5xl:col-start-2 @5xl:py-0">
             {error && <Notice tone="danger">{error}</Notice>}
             {current.verificationStatus === "PENDING" && !asking && (
-              <div className="grid grid-cols-2 gap-3 xl:grid-cols-1">
-                <button type="button" disabled={saving} onClick={() => setAsking(true)} className="btn-secondary xl:order-2">Minta ulang</button>
+              <div className="grid grid-cols-2 gap-3 @5xl:grid-cols-1">
+                <button type="button" disabled={saving} onClick={() => setAsking(true)} className="btn-secondary @5xl:order-2">Minta ulang</button>
                 <button type="button" disabled={saving} onClick={() => decide("APPROVED")} className="btn-success">{saving ? "Menyimpan..." : "Terima"}</button>
               </div>
             )}

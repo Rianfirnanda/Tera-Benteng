@@ -45,7 +45,7 @@ export default function BukuTamuPage() {
       </div>
       {error && <Notice tone="warning">Data gagal dimuat. Muat ulang halaman.</Notice>}
       <div className="panel overflow-x-auto">
-        <table className="table-flat hidden lg:table">
+        <table className="table-flat hidden @2xl:table">
           <thead><tr><th>Tamu</th><th>Tanggal</th><th>Masuk</th><th>Keluar</th><th>Kartu</th><th>KTP</th></tr><ColNumbers n={6} /></thead>
           <tbody>
             {list.map((g) => (
@@ -61,7 +61,7 @@ export default function BukuTamuPage() {
           </tbody>
           <tfoot><tr><th scope="row" colSpan={6}>Jumlah: {list.length} tamu</th></tr></tfoot>
         </table>
-        <ul className="divide-y divide-outline-variant lg:hidden">
+        <ul className="divide-y divide-outline-variant @2xl:hidden">
           {list.map((g) => (
             <li key={g.id} className="row flex items-start justify-between gap-3">
               <div className="min-w-0">
