@@ -17,7 +17,7 @@ export default {
         surface: { DEFAULT: color("surface"), 2: color("surface-2"), high: color("surface-high"), highest: color("surface-highest") },
         ink: color("ink"),
         muted: color("muted"),
-        outline: { DEFAULT: color("outline"), variant: color("outline-variant") },
+        outline: { DEFAULT: color("outline"), variant: color("outline-variant"), strong: color("surface-highest") },
         primary: { DEFAULT: color("primary"), container: color("primary-container"), onContainer: color("primary-on") },
         secondary: { DEFAULT: color("secondary"), container: color("secondary-container"), onContainer: color("secondary-on") },
         success: { DEFAULT: color("success"), container: color("success-container"), text: color("success-text") },

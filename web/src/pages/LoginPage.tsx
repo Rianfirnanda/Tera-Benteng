@@ -4,7 +4,7 @@ import { useTheme } from "../lib/theme";
 import { useAuth } from "../lib/AuthContext";
 import { isFirebaseConfigured } from "../lib/firebase";
 import { FortPlan } from "../components/Fort";
-import { BpsLogo, Notice, Tricolor } from "../components/ui";
+import { AppLogo, BpsLogo, Notice, Tricolor } from "../components/ui";
 
 function GoogleG() {
   return (
@@ -65,6 +65,25 @@ export default function LoginPage() {
         </div>
         <div className="flex items-start p-6 md:items-center md:p-12">
           <div className="w-full max-w-[380px]">{actions}</div>
+        </div>
+      </div>
+    );
+  }
+
+  if (theme === "klasik") {
+    return (
+      <div className="grid min-h-[100dvh] place-items-center bg-canvas p-6">
+        <div className="w-full max-w-[440px]">
+          <div className="flex flex-col items-center text-center">
+            <div className="flex items-center gap-3"><BpsLogo size={52} /><AppLogo size={56} /></div>
+            <h1 className="mt-4">Tera Benteng</h1>
+            <p className="mt-1 text-muted">BPS Kabupaten Bengkulu Tengah</p>
+          </div>
+          <div className="box mt-8">
+            <h2 className="mb-1">Masuk</h2>
+            <p className="mb-5 text-muted">Gunakan akun Google yang terdaftar sebagai Supervisor atau Manajer.</p>
+            {actions}
+          </div>
         </div>
       </div>
     );

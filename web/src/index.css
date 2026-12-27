@@ -2,8 +2,8 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Dua tema dengan isi halaman yang sama. Warna ditulis sebagai angka RGB agar opasitas Tailwind berfungsi.
-   Tera (bawaan): tampilan khas aplikasi. BPS: tabel publikasi BPS. */
+/* Tiga tema dengan isi halaman yang sama. Warna ditulis sebagai angka RGB agar opasitas Tailwind berfungsi.
+   Tera (bawaan): tampilan khas aplikasi. BPS: tabel publikasi BPS. Klasik: rancangan web awal oleh Imelda Cyntia. */
 @layer base {
   /* BPS: biru tua untuk bingkai, tiga warna logo BPS dengan arti tetap. Biru = tindakan, oranye = menunggu, hijau = selesai. */
   :root {
@@ -80,6 +80,43 @@
     --shell: 14 47 41;
     --shell-muted: 172 200 189;
   }
+  /* Klasik: biru BPS, kartu bergaris tipis, status berbentuk kapsul. Nilainya dari rancangan web awal. */
+  :root[data-theme="klasik"] {
+    --font: "Plus Jakarta Sans Variable";
+    --font-head: "Plus Jakarta Sans Variable";
+    --radius: 8px;
+    --radius-md: 12px;
+    --radius-lg: 16px;
+    --card-border: rgb(var(--outline));
+    --canvas: 246 248 251;
+    --surface: 255 255 255;
+    --surface-2: 238 242 247;
+    --surface-high: 231 236 242;
+    --surface-highest: 212 220 231;
+    --ink: 15 27 45;
+    --muted: 85 98 122;
+    --outline: 221 227 236;
+    --outline-variant: 231 236 242;
+    --primary: 30 75 143;
+    --primary-container: 227 236 248;
+    --primary-on: 15 43 86;
+    --secondary: 43 122 140;
+    --secondary-container: 224 240 243;
+    --secondary-on: 17 64 75;
+    --success: 46 125 91;
+    --success-container: 227 243 235;
+    --success-text: 30 107 74;
+    --warning: 183 121 31;
+    --warning-container: 251 241 220;
+    --warning-text: 138 90 18;
+    --danger: 194 65 59;
+    --danger-container: 251 231 229;
+    --danger-text: 163 47 42;
+    --sos: 194 65 59;
+    --launcher: 26 65 120;
+    --shell: 9 43 90;
+    --shell-muted: 200 213 234;
+  }
   html,
   body,
   #root {
@@ -101,12 +138,23 @@
     font-stretch: normal;
     letter-spacing: -0.02em;
   }
+  [data-theme="klasik"] body {
+    @apply text-[15px] leading-[22px];
+  }
+  [data-theme="klasik"] h1 {
+    @apply text-[22px] font-semibold leading-7 sm:text-2xl;
+    font-stretch: normal;
+    letter-spacing: -0.01em;
+  }
   h2 {
     @apply font-head text-lg font-bold leading-6;
   }
   [data-theme="tera"] h2 {
     @apply text-xl font-semibold leading-7;
     letter-spacing: -0.01em;
+  }
+  [data-theme="klasik"] h2 {
+    @apply text-base font-semibold;
   }
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-primary;
@@ -366,7 +414,7 @@ dialog.tb-lightbox::backdrop {
   [data-theme="tera"] .table-flat tfoot :is(th, td) {
     @apply border-b-0 border-t border-outline py-3 font-semibold;
   }
-  [data-theme="tera"] :is(.col-no, .source, .bps-only) {
+  :is([data-theme="tera"], [data-theme="klasik"]) :is(.col-no, .source, .bps-only) {
     display: none !important;
   }
 
@@ -398,7 +446,7 @@ dialog.tb-lightbox::backdrop {
     box-shadow: 0 8px 24px rgb(var(--ink) / 0.12);
   }
   .theme-switch {
-    @apply grid grid-cols-2 gap-1 rounded bg-surface-high p-1;
+    @apply grid grid-cols-3 gap-1 rounded bg-surface-high p-1;
   }
   .theme-switch button {
     @apply min-h-[44px] cursor-pointer rounded text-[15px] font-semibold text-muted transition-colors duration-150 hover:text-ink;
@@ -464,6 +512,69 @@ dialog.tb-lightbox::backdrop {
     @apply transition-transform duration-150;
     transition-timing-function: var(--ease-out);
   }
+
+  /* Klasik. */
+  [data-theme="klasik"] :is(.panel, .box) {
+    @apply rounded-md border border-outline;
+  }
+  [data-theme="klasik"] :is(.btn, .btn-primary, .btn-success, .btn-danger, .btn-secondary) {
+    @apply font-semibold;
+  }
+  [data-theme="klasik"] .btn-secondary {
+    @apply border border-surface-highest text-ink hover:bg-surface-2;
+  }
+  [data-theme="klasik"] .table-flat .btn-sm {
+    @apply min-h-[44px];
+  }
+  [data-theme="klasik"] .input {
+    @apply border-surface-highest;
+  }
+  [data-theme="klasik"] :is(.label, .tap) {
+    @apply font-semibold;
+  }
+  [data-theme="klasik"] .status {
+    @apply gap-1 rounded-full px-2.5 py-1 text-[13px] font-semibold leading-4;
+  }
+  [data-theme="klasik"] .status-success { @apply bg-success-container; }
+  [data-theme="klasik"] .status-warning { @apply bg-warning-container; }
+  [data-theme="klasik"] .status-danger { @apply bg-danger-container; }
+  [data-theme="klasik"] .status-primary { @apply bg-primary-container; }
+  [data-theme="klasik"] .status-secondary { @apply bg-secondary-container text-secondary-onContainer; }
+  [data-theme="klasik"] .status-neutral { @apply bg-surface-2; }
+  [data-theme="klasik"] .tabs {
+    @apply gap-1 bg-surface-high p-1;
+  }
+  [data-theme="klasik"] .tab {
+    @apply min-h-[44px] rounded border-r-0 font-semibold text-muted hover:bg-transparent hover:text-ink sm:min-h-[40px];
+  }
+  [data-theme="klasik"] .tab[aria-pressed="true"] {
+    @apply bg-surface text-ink;
+  }
+  [data-theme="klasik"] .table-flat thead th {
+    @apply border-b border-l-0 border-outline bg-transparent py-3 text-[13px] font-semibold text-muted;
+  }
+  [data-theme="klasik"] .table-flat thead th.is-today {
+    @apply font-bold text-primary;
+  }
+  [data-theme="klasik"] .table-flat tbody tr {
+    @apply hover:bg-canvas;
+  }
+  [data-theme="klasik"] .table-flat tbody:last-of-type tr:last-child > * {
+    @apply border-b-0;
+  }
+  [data-theme="klasik"] .table-flat tfoot :is(th, td) {
+    @apply border-b-0 border-t border-outline py-3 font-semibold;
+  }
+  [data-theme="klasik"] .modal-head {
+    @apply border-b border-outline bg-transparent text-ink;
+  }
+  [data-theme="klasik"] .count {
+    @apply rounded-full px-1.5 font-bold;
+  }
+  [data-theme="klasik"] .phone-tab-on {
+    @apply bg-primary text-white;
+  }
+
   @media (prefers-reduced-motion: no-preference) {
     .timeline-mark:hover svg {
       transform: scale(1.1);

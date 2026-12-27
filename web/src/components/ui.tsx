@@ -306,6 +306,11 @@ export function Photo({ path, alt, className = "h-64", hug = false }: { path?: s
   );
 }
 
+/** Logo perisai Tera Benteng (tema Klasik). */
+export const AppLogo = ({ size = 36 }: { size?: number }) => (
+  <img src="/icon.png" alt="" width={size} height={size} className="shrink-0" style={{ borderRadius: size * 0.24 }} />
+);
+
 /** Logo resmi Badan Pusat Statistik (BPS) — transparan SVG. */
 export function BpsLogo({ size = 36 }: { size?: number }) {
   return (

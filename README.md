@@ -24,6 +24,12 @@ Bergaya tabel publikasi statistik BPS. Tema diganti lewat menu akun; di HP lewat
 
 ![Beranda tema BPS](docs/web-bps.png)
 
+### Dashboard web, tema Klasik
+
+Rancangan web awal oleh Imelda Cyntia: kartu angka, grafik, peta absen, dan aktivitas terbaru.
+
+![Beranda tema Klasik](docs/web-klasik.png)
+
 ### Aplikasi Android
 
 Masuk, beranda petugas, daftar tugas, isi laporan, dan beranda pengawas.

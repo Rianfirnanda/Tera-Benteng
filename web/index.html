@@ -8,9 +8,11 @@
     <script>
       // Sebelum halaman digambar, supaya tema tidak berkedip.
       try {
-        if (localStorage.getItem("tb_theme") === "bps") {
-          document.documentElement.dataset.theme = "bps";
-          document.querySelector("meta[name=theme-color]").content = "#0B2A4F";
+        const theme = localStorage.getItem("tb_theme");
+        const bar = { bps: "#0B2A4F", klasik: "#0D3B7A" }[theme];
+        if (bar) {
+          document.documentElement.dataset.theme = theme;
+          document.querySelector("meta[name=theme-color]").content = bar;
         }
       } catch {}
     </script>

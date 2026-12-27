@@ -13,6 +13,7 @@ import {
   type UserProfileDoc,
 } from "../lib/types";
 import { clock, formatDateKey, millis, toDateKey } from "../utils/date";
+import BerandaKlasik from "../components/BerandaKlasik";
 import DayTimeline from "../components/DayTimeline";
 import { FortPlan, Seal } from "../components/Fort";
 import Icon from "../components/Icon";
@@ -84,6 +85,15 @@ export default function BerandaPage() {
     { count: newOfficers, label: "petugas baru menunggu persetujuan", action: "Periksa", to: "/petugas" },
   ].filter((t) => t.count > 0);
   const noPoints = <Empty>Belum ada titik. <Link to="/titik-qr" className="tap text-primary underline">Tambah titik QR</Link></Empty>;
+
+  if (theme === "klasik") {
+    return (
+      <BerandaKlasik
+        today={today} loading={loading} officers={officers} points={checkpoints.data} reports={reports.data} attendance={attendance.data}
+        incidents={incidents.data} pendingCount={pending.data.length} newOfficers={newOfficers} served={served} alerts={<>{failed}{alarms}</>}
+      />
+    );
+  }
 
   if (theme === "bps") {
     const taskCols = tasks.length === 1 ? "@2xl:grid-cols-1" : tasks.length === 2 ? "@2xl:grid-cols-2" : "@2xl:grid-cols-3";

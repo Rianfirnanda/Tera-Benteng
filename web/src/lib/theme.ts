@@ -1,12 +1,15 @@
 import { useSyncExternalStore } from "react";
 
-export type Theme = "tera" | "bps";
+export type Theme = "tera" | "bps" | "klasik";
 
 const KEY = "tb_theme";
-const BAR_COLOR: Record<Theme, string> = { tera: "#0E2F29", bps: "#0B2A4F" };
+const BAR_COLOR: Record<Theme, string> = { tera: "#0E2F29", bps: "#0B2A4F", klasik: "#0D3B7A" };
 const listeners = new Set<() => void>();
 
-const current = (): Theme => (document.documentElement.dataset.theme === "bps" ? "bps" : "tera");
+const current = (): Theme => {
+  const saved = document.documentElement.dataset.theme;
+  return saved === "bps" || saved === "klasik" ? saved : "tera";
+};
 
 function setTheme(theme: Theme) {
   document.documentElement.dataset.theme = theme;

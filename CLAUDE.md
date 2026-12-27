@@ -25,9 +25,11 @@ Bila skill bertentangan, aturan ini yang menang:
   menunjukkan jam kunjungan (`Fort.tsx`, `DayTimeline.tsx`). Hijau laut tua, abu batu, dan kuning hanya untuk hal yang menunggu. Menu satu baris di atas.
 - Acuan bentuk web BPS: tabel publikasi statistik BPS. Latar biru pucat, blok putih, kepala tabel biru, nomor kolom (1)(2)(3),
   baris Jumlah, dan baris Sumber (`ColNumbers`, `Source`, `PointsTable.tsx`). Menu biru tua di samping, di HP di bawah.
+- Acuan bentuk web Klasik: rancangan web awal oleh Imelda Cyntia. Kepala biru BPS, menu biru tua di samping, empat kartu angka berwarna,
+  grafik, peta absen, dan aktivitas (`BerandaKlasik.tsx`, `StaffMap.tsx`). Pertahankan gayanya; aturan daftar tanpa kartu tidak berlaku di sini.
 - Warna punya arti tetap: biru (di web Tera hijau laut tua) = tindakan, oranye/kuning = menunggu, hijau = selesai, merah = masalah. Status selalu ikon + teks.
-- Daftar memakai garis pemisah, bukan kartu. Kotak bergaris hanya untuk isi yang berdiri sendiri. Android: sudut 8, kotak tanda 4. Web BPS: sudut 3. Web Tera: sudut 10 untuk tombol, 18 untuk wadah.
-- Huruf Android: Lexend untuk judul dan angka besar, Source Sans 3 untuk teks. Web Tera: Instrument Sans. Web BPS: Archivo. Huruf web paling kecil 13 px.
-- Web punya dua tema, Tera dan BPS (`web/src/index.css`, `NavBars.tsx`). Setiap perubahan harus benar di keduanya.
+- Daftar memakai garis pemisah, bukan kartu. Kotak bergaris hanya untuk isi yang berdiri sendiri. Android: sudut 8, kotak tanda 4. Web BPS: sudut 3. Web Tera: sudut 10 untuk tombol, 18 untuk wadah. Web Klasik: 8 dan 12.
+- Huruf Android: Lexend untuk judul dan angka besar, Source Sans 3 untuk teks. Web Tera: Instrument Sans. Web BPS: Archivo. Web Klasik: Plus Jakarta Sans. Huruf web paling kecil 13 px.
+- Web punya tiga tema, Tera, BPS, dan Klasik (`web/src/index.css`, `NavBars.tsx`). Setiap perubahan harus benar di ketiganya.
 - Lihat hasil render di ukuran HP, tablet (768), dan laptop sebelum menyatakan selesai.
   Isi halaman memakai titik pergantian menurut lebar ruang isi (`@2xl:` dan seterusnya), bukan lebar layar (`lg:`).

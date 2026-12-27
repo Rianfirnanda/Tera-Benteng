@@ -8,7 +8,7 @@ import { useCollection } from "../lib/hooks/useCollection";
 import { COLLECTIONS, type ExecutionLogDoc, type IncidentTicketDoc } from "../lib/types";
 import { NAV_ITEMS } from "../nav";
 import Icon from "./Icon";
-import { BpsBars, TeraBars } from "./NavBars";
+import { BpsBars, KlasikBars, TeraBars } from "./NavBars";
 
 function getBrowserNotifPermission(): NotificationPermission | "unsupported" {
   if (typeof window === "undefined" || !("Notification" in window)) return "unsupported";
@@ -32,6 +32,13 @@ function showBrowserNotification(title: string, body: string, tag: string) {
     // Abaikan browser yang memblokir konstruktor Notification langsung
   }
 }
+
+/** Letak menu tiap tema terhadap isi halaman. */
+const FRAME = {
+  tera: { Bars: TeraBars, className: "" },
+  bps: { Bars: BpsBars, className: "md:flex-row" },
+  klasik: { Bars: KlasikBars, className: "md:grid md:grid-cols-[auto_minmax(0,1fr)] md:grid-rows-[auto_minmax(0,1fr)]" },
+};
 
 /** Diingat supaya pertanyaan notifikasi tidak muncul terus. */
 const NOTIF_LATER = "tb_notif_later";
@@ -105,11 +112,11 @@ export default function DashboardLayout() {
   };
 
   const [theme] = useTheme();
-  const Bars = theme === "bps" ? BpsBars : TeraBars;
+  const { Bars, className } = FRAME[theme];
   const badges: Record<string, number> = { "/kejadian": incidentCount, "/laporan-tugas": pendingCount };
 
   return (
-    <div className={`print-unclip flex h-[100dvh] flex-col overflow-hidden bg-canvas ${theme === "bps" ? "md:flex-row" : ""}`}>
+    <div className={`print-unclip flex h-[100dvh] flex-col overflow-hidden bg-canvas ${className}`}>
       <a href="#main-content" className="skip-link no-print">Lewati ke isi utama</a>
       <Bars items={items} badges={badges} name={profile?.nama ?? ""} role={role === "MANAGER" ? "Manajer" : "Supervisor"} onLogout={logout} />
 
@@ -117,7 +124,7 @@ export default function DashboardLayout() {
       <main id="main-content" tabIndex={-1} className="print-unclip min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden p-4 focus:outline-none md:p-6 xl:px-8">
         <div className="mx-auto w-full max-w-[1680px] @container print:max-w-none">
           {notifPerm === "default" && !asked && (
-            <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-x-4 rounded-md border border-outline-variant bg-surface py-1 pl-4 pr-1 text-sm">
+            <div className="panel no-print mb-4 flex flex-wrap items-center justify-between gap-x-4 rounded-md bg-surface py-1 pl-4 pr-1 text-sm">
               <span className="py-2">Beri tahu di perangkat ini saat ada kejadian?</span>
               <span className="ml-auto flex font-semibold text-primary">
                 <button type="button" onClick={later} className="min-h-[44px] cursor-pointer rounded px-3 text-muted hover:bg-surface-2">Nanti</button>

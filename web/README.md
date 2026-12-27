@@ -6,7 +6,7 @@ Dashboard ini merupakan client ke-2 yang membaca dan menulis ke database **Fireb
 
 ## Tech Stack
 - **Vite + React 18 + TypeScript**
-- **Tailwind CSS 3** dengan dua tema, Tera dan BPS (`src/index.css`)
+- **Tailwind CSS 3** dengan tiga tema, Tera, BPS, dan Klasik (`src/index.css`)
 - **Firebase JS SDK v10 (modular)** — Auth (Google Sign-In), Firestore, Storage
 - **Leaflet** (peta lokasi), **qrcode** (generator & cetak A4 12 QR)
 
