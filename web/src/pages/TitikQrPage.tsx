@@ -8,7 +8,7 @@ import { COLLECTIONS, type CheckpointDoc, type Division, type WithId } from "../
 import { errorText } from "../lib/errors";
 import CheckpointFormModal, { FREQ_LABEL } from "../components/CheckpointFormModal";
 import { BulkQrPrintView, SingleRoomQrPrintView } from "../components/QrPrintViews";
-import { DivisionFilter, Empty, Notice, PageHeader, divisionLabel } from "../components/ui";
+import { ColNumbers, DivisionFilter, Empty, Notice, PageHeader, Source, divisionLabel } from "../components/ui";
 
 type Point = WithId<CheckpointDoc>;
 
@@ -44,15 +44,15 @@ export default function TitikQrPage() {
         <button type="button" disabled={list.length === 0} onClick={() => setPrint("ALL")} className="btn-secondary btn-sm">Cetak semua</button>
         <button type="button" onClick={() => setForm({ editing: null })} className="btn-primary btn-sm">Tambah titik</button>
       </PageHeader>
-      <div className="flex gap-3">
+      <div className="flex flex-wrap gap-3">
         <DivisionFilter value={division} onChange={setDivision} />
-        <input type="search" aria-label="Cari titik" placeholder="Cari ruangan" value={search} onChange={(e) => setSearch(e.target.value)} className="input min-w-0 flex-1 sm:!w-72 sm:flex-none" />
+        <input type="search" aria-label="Cari titik" placeholder="Cari ruangan" value={search} onChange={(e) => setSearch(e.target.value)} className="input min-w-0 flex-1 sm:max-w-72" />
       </div>
       {error && <Notice tone="warning">Data gagal dimuat. Muat ulang halaman.</Notice>}
       {failed && <Notice tone="danger">{failed}</Notice>}
       <div className="panel overflow-x-auto">
-        <table className="table-flat hidden sm:table">
-          <thead><tr><th>Ruangan</th><th className="hidden sm:table-cell">Unit</th><th className="hidden sm:table-cell">Dikerjakan</th><th className="hidden sm:table-cell">Kunci lokasi</th><th /></tr></thead>
+        <table className="table-flat hidden lg:table">
+          <thead><tr><th>Ruangan</th><th className="hidden sm:table-cell">Unit</th><th className="hidden sm:table-cell">Dikerjakan</th><th className="hidden sm:table-cell">Kunci lokasi</th><th /></tr><ColNumbers n={5} /></thead>
           <tbody>
             {list.map((c) => (
               <tr key={c.id}>
@@ -70,13 +70,14 @@ export default function TitikQrPage() {
               </tr>
             ))}
           </tbody>
+          <tfoot><tr><th scope="row" colSpan={5}>Jumlah: {list.length} titik</th></tr></tfoot>
         </table>
-        <ul className="divide-y divide-outline-variant sm:hidden">
+        <ul className="divide-y divide-outline-variant lg:hidden">
           {list.map((c) => (
             <li key={c.id} className="row">
               <div className="font-semibold">{c.title}</div>
               <div className="text-sm text-muted">{c.area}, {divisionLabel(c.division)}, {FREQ_LABEL[c.frequency].toLowerCase()}</div>
-              <div className="-mb-2 flex gap-6 font-semibold text-primary">
+              <div className="-mb-2 flex gap-6 font-bold text-primary">
                 <button type="button" className="min-h-[44px]" onClick={() => setPrint(c)}>Cetak</button>
                 <button type="button" className="min-h-[44px]" onClick={() => setForm({ editing: c })}>Ubah</button>
                 <button type="button" className="min-h-[44px] text-danger-text" onClick={() => remove(c)}>Hapus</button>
@@ -85,6 +86,7 @@ export default function TitikQrPage() {
           ))}
         </ul>
         {loading ? <Empty>Memuat...</Empty> : list.length === 0 && <Empty>Belum ada titik QR.</Empty>}
+        <Source>daftar titik yang stikernya dipindai petugas</Source>
       </div>
       {form && firebaseUser && (
         <CheckpointFormModal

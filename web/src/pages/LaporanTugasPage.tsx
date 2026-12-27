@@ -109,16 +109,17 @@ export default function LaporanTugasPage() {
             { value: "APPROVED", label: "Diterima" },
           ]}
         />
-        <div className="flex w-full gap-3 sm:w-auto"><DivisionFilter value={division} onChange={setDivision} />
+        <div className="flex w-full flex-wrap gap-3 lg:w-auto"><DivisionFilter value={division} onChange={setDivision} />
         <input
           type="search" aria-label="Cari lokasi atau petugas" placeholder="Cari lokasi atau petugas"
-          value={search} onChange={(e) => setSearch(e.target.value)} className="input min-w-0 flex-1 sm:!w-64"
+          value={search} onChange={(e) => setSearch(e.target.value)} className="input min-w-0 flex-1 sm:max-w-64"
         /></div>
       </div>
       {(pending.error || recent.error) && <Notice tone="warning">Laporan gagal dimuat. Muat ulang halaman.</Notice>}
 
       <div className="grid items-start gap-4 lg:grid-cols-[280px_minmax(0,1fr)] lg:gap-6">
         <section className={`panel overflow-y-auto lg:block lg:max-h-[calc(100dvh-220px)] ${wanted ? "hidden" : ""}`}>
+          <h2 className="modern-only bg-primary px-4 py-2.5 !text-sm !font-bold text-white">Daftar laporan ({list.length})</h2>
           {loading ? <Empty>Memuat...</Empty> : list.length === 0 ? (
             <Empty>{status === "PENDING" ? "Semua laporan sudah dicek." : "Belum ada laporan."}</Empty>
           ) : (
@@ -129,7 +130,7 @@ export default function LaporanTugasPage() {
                     type="button"
                     aria-current={r.id === current?.id}
                     onClick={() => { setParams({ id: r.id }, { replace: true }); requestAnimationFrame(() => detailRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" })); }}
-                    className={`row w-full text-left lg:px-3 focus-visible:-outline-offset-2 ${r.id === current?.id ? "lg:bg-primary-container" : "hover:bg-surface-2"}`}
+                    className={`row w-full text-left focus-visible:-outline-offset-2 ${r.id === current?.id ? "lg:bg-primary-container" : "hover:bg-surface-2"}`}
                   >
                     <div className="truncate font-semibold">{r.locationName}</div>
                     <div className="truncate text-sm text-muted">{r.userName}, {formatDateKey(r.dateKey)} {clock(r.timeLabel)}</div>
@@ -142,7 +143,7 @@ export default function LaporanTugasPage() {
 
         {current && (list.length > 0 || wanted) && (
           <section ref={detailRef} className={`box items-start gap-5 lg:grid xl:grid-cols-[minmax(0,max-content)_300px] xl:gap-x-8 ${wanted ? "grid" : "hidden"} xl:grid-rows-[auto_auto_1fr]`}>
-            <button type="button" onClick={() => setParams({}, { replace: true })} className="-ml-2 flex min-h-[44px] items-center gap-1 justify-self-start font-semibold text-primary lg:hidden"><Icon name="chevron" size={22} className="rotate-90" />Semua laporan</button>
+            <button type="button" onClick={() => setParams({}, { replace: true })} className="-ml-2 flex min-h-[48px] items-center gap-1 justify-self-start font-bold text-primary lg:hidden"><Icon name="chevron" size={22} className="rotate-90" />Semua laporan</button>
             <div className="flex flex-wrap items-start justify-between gap-3 xl:order-2 xl:col-start-2 xl:flex-col">
               <div>
                 <h2 className="text-xl leading-7">{current.locationName}</h2>
@@ -170,7 +171,7 @@ export default function LaporanTugasPage() {
               {current.rejectionReason && (<><dt className="text-muted">Diminta ulang karena</dt><dd className="text-danger-text">{current.rejectionReason}</dd></>)}
             </dl>
 
-            <div className="sticky -bottom-4 -mx-1 space-y-3 bg-surface px-1 py-3 md:-bottom-6 xl:static xl:order-4 xl:col-start-2 xl:py-0">
+            <div className="sticky -bottom-4 space-y-3 bg-surface py-3 md:-bottom-6 xl:static xl:order-4 xl:col-start-2 xl:py-0">
             {error && <Notice tone="danger">{error}</Notice>}
             {current.verificationStatus === "PENDING" && !asking && (
               <div className="grid grid-cols-2 gap-3 xl:grid-cols-1">

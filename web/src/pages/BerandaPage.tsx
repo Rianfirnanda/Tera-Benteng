@@ -14,8 +14,8 @@ import {
 } from "../lib/types";
 import { clock, formatDateKey, millis, toDateKey } from "../utils/date";
 import Icon from "../components/Icon";
-import ControlSheet from "../components/ControlSheet";
-import { Empty, Notice, PageHeader, VerificationChip, divisionLabel } from "../components/ui";
+import PointsTable from "../components/PointsTable";
+import { ColNumbers, Empty, Notice, PageHeader, Source, VerificationChip, divisionLabel } from "../components/ui";
 
 function Stat({ label, value, to, tint }: { label: string; value: string; to: string; tint: string }) {
   return (
@@ -27,13 +27,13 @@ function Stat({ label, value, to, tint }: { label: string; value: string; to: st
 }
 
 /** Satu hal yang menunggu keputusan; tidak ditampilkan kalau jumlahnya nol. */
-function Waiting({ count, label, action, to, urgent }: { count: number; label: string; action: string; to: string; urgent?: boolean }) {
+function Waiting({ count, label, action, to }: { count: number; label: string; action: string; to: string }) {
   if (count === 0) return null;
   return (
-    <Link to={to} className={`group flex min-h-[64px] flex-1 basis-60 items-center gap-3 rounded px-4 py-2 ${urgent ? "bg-danger text-white" : "bg-warning-container text-ink"}`}>
-      <span className="font-head text-[28px] font-semibold tabular-nums">{count}</span>
-      <span className="flex-1 leading-5">{label}</span>
-      <span className="font-semibold underline-offset-4 group-hover:underline">{action}</span>
+    <Link to={to} className="group flex min-h-[80px] flex-1 basis-[280px] items-center gap-4 bg-shell px-5 py-3 text-white focus-visible:-outline-offset-4 focus-visible:outline-white">
+      <span className="text-[48px] font-bold leading-none [font-stretch:80%]">{count}</span>
+      <span className="flex-1 font-medium leading-5">{label}</span>
+      <span className="rounded bg-white px-4 py-2.5 font-extrabold text-shell group-hover:bg-primary-container">{action}</span>
     </Link>
   );
 }
@@ -76,58 +76,78 @@ export default function BerandaPage() {
 
   if (theme === "modern") {
     const here = officers.filter((o) => present.has(o.id)).length;
-    const nothing = !loading && incidents.data.length + pending.data.length + (role === "MANAGER" ? waiting.length : 0) === 0;
+    const home = officers.filter((o) => present.get(o.id)?.checkOutTimeLabel).length;
+    const open = incidents.data.length - sos.length;
+    const newOfficers = role === "MANAGER" ? waiting.length : 0;
+    const nothing = !loading && incidents.data.length + pending.data.length + newOfficers === 0;
     return (
-      <div className="space-y-8">
-        <div className="space-y-4">
+      <div className="space-y-5">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-4">
           <h1>{formatDateKey(today, { weekday: "long", month: "long" })}</h1>
-          {all.some((c) => c.error) && <Notice tone="warning">Sebagian data gagal dimuat. Muat ulang halaman.</Notice>}
-          {sos.map((i) => (
-            <Link key={i.id} to="/kejadian" className="block rounded bg-danger px-4 py-3 text-lg font-semibold text-white">
-              Darurat: {i.title} di {i.location}, dilaporkan {i.pelaporNama}
-            </Link>
-          ))}
-          <div className="flex flex-wrap gap-3">
-            <Waiting count={incidents.data.length - sos.length} label="kejadian belum selesai" action="Tangani" to="/kejadian" />
-            <Waiting count={pending.data.length} label="laporan perlu dicek" action="Cek" to="/laporan-tugas" />
-            {role === "MANAGER" && <Waiting count={waiting.length} label="petugas baru menunggu persetujuan" action="Periksa" to="/petugas" />}
-          </div>
-          {nothing && <p className="status status-success"><Icon name="check" size={18} />Tidak ada yang menunggu Anda.</p>}
+          {latest[0] && <p className="text-muted">Laporan terakhir masuk {clock(latest[0].timeLabel)}</p>}
         </div>
+        {all.some((c) => c.error) && <Notice tone="warning">Sebagian data gagal dimuat. Muat ulang halaman.</Notice>}
+        {sos.map((i) => (
+          <Link key={i.id} to="/kejadian" className="flex items-center gap-3 rounded bg-danger px-5 py-4 text-lg font-extrabold text-white">
+            <Icon name="siren" size={24} className="shrink-0" />
+            Darurat: {i.title} di {i.location}, dilaporkan {i.pelaporNama}
+          </Link>
+        ))}
+        {open + pending.data.length + newOfficers > 0 && (
+          <div className="flex flex-wrap gap-px overflow-hidden rounded bg-white">
+            <Waiting count={pending.data.length} label="laporan perlu dicek" action="Cek laporan" to="/laporan-tugas" />
+            <Waiting count={open} label="kejadian belum selesai" action="Tangani" to="/kejadian" />
+            <Waiting count={newOfficers} label="petugas baru menunggu persetujuan" action="Periksa" to="/petugas" />
+          </div>
+        )}
+        {nothing && <p className="status status-success !flex bg-surface px-5 py-4"><Icon name="check" size={20} />Tidak ada yang menunggu Anda.</p>}
 
-        <div className="grid items-start gap-x-10 gap-y-8 xl:grid-cols-[minmax(0,1fr)_320px]">
-          <section>
-            <h2 className="panel-title">{loading ? "Titik hari ini" : `${servedCount} dari ${checkpoints.data.length} titik sudah dikerjakan`}</h2>
+        <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_350px]">
+          <section className="panel">
+            <div className="panel-title">
+              <h2>Titik yang dikerjakan hari ini</h2>
+              {!loading && checkpoints.data.length > 0 && <p className="text-sm text-muted">{servedCount} dari {checkpoints.data.length} titik sudah ada laporannya</p>}
+            </div>
             {loading ? <Empty>Memuat...</Empty> : checkpoints.data.length === 0
-              ? <Empty>Belum ada titik. <Link to="/titik-qr" className="font-semibold text-primary underline">Tambah titik QR</Link></Empty>
-              : <ControlSheet points={checkpoints.data} reports={reports.data} />}
+              ? <Empty>Belum ada titik. <Link to="/titik-qr" className="tap text-primary underline">Tambah titik QR</Link></Empty>
+              : <PointsTable points={checkpoints.data} reports={reports.data} />}
           </section>
 
-          <section>
-            <h2 className="panel-title">{loading ? "Kehadiran" : `${here} dari ${officers.length} petugas hadir`}</h2>
-            <table className="sheet">
-              <thead><tr><th scope="col">Nama</th><th scope="col" className="w-16 text-right">Masuk</th><th scope="col" className="w-16 text-right">Pulang</th></tr></thead>
+          <section className="panel">
+            <div className="panel-title">
+              <h2>Kehadiran petugas</h2>
+              {!loading && <p className="text-sm text-muted">{here} dari {officers.length} hadir</p>}
+            </div>
+            <table className="table-flat">
+              <thead>
+                <tr><th scope="col">Nama</th><th scope="col" className="w-20 text-right">Masuk</th><th scope="col" className="w-20 text-right">Pulang</th></tr>
+                <ColNumbers n={3} />
+              </thead>
               <tbody>
                 {officers.map((o) => {
                   const a = present.get(o.id);
                   return (
                     <tr key={o.id}>
-                      <th scope="row" className="py-1.5 font-normal">
-                        <span className="block font-semibold leading-5">{o.nama}</span>
-                        <span className="block text-muted">{divisionLabel(o.divisi)}</span>
+                      <th scope="row">
+                        <span className="block font-bold leading-5">{o.nama}</span>
+                        <span className="block text-sm text-muted">{divisionLabel(o.divisi)}</span>
                       </th>
                       {a ? (
                         <>
-                          <td className="text-right tabular-nums">{clock(a.checkInTimeLabel)}</td>
-                          <td className="text-right tabular-nums">{clock(a.checkOutTimeLabel)}</td>
+                          <td className="text-right">{clock(a.checkInTimeLabel)}</td>
+                          <td className="text-right">{clock(a.checkOutTimeLabel)}</td>
                         </>
-                      ) : <td colSpan={2} className="text-right font-semibold text-warning-text">{loading ? "" : "Belum absen"}</td>}
+                      ) : <td colSpan={2} className="text-right font-bold text-warning-text">{loading ? "" : "Belum absen"}</td>}
                     </tr>
                   );
                 })}
               </tbody>
+              <tfoot>
+                <tr><th scope="row">Jumlah</th><td className="text-right">{here}</td><td className="text-right">{home}</td></tr>
+              </tfoot>
             </table>
             {!loading && officers.length === 0 && <Empty>Belum ada petugas aktif.</Empty>}
+            <Source>absensi di aplikasi petugas</Source>
           </section>
         </div>
       </div>

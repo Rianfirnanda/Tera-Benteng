@@ -3,7 +3,7 @@ import { Navigate } from "react-router-dom";
 import { useTheme } from "../lib/theme";
 import { useAuth } from "../lib/AuthContext";
 import { isFirebaseConfigured } from "../lib/firebase";
-import { BpsLogo, Notice } from "../components/ui";
+import { BpsLogo, Notice, Tricolor } from "../components/ui";
 
 function GoogleG() {
   return (
@@ -50,11 +50,12 @@ export default function LoginPage() {
   if (theme === "modern") {
     return (
       <div className="grid min-h-[100dvh] md:grid-cols-[minmax(0,5fr)_minmax(0,4fr)]">
-        <div className="flex flex-col justify-between gap-10 bg-primary p-6 text-white md:p-12">
+        <div className="flex flex-col justify-between gap-10 bg-shell p-6 text-white md:p-12">
           <span className="grid h-16 w-16 place-items-center rounded bg-white"><BpsLogo size={40} /></span>
           <div>
-            <h1 className="!text-[40px] !leading-[1.1] md:!text-[64px]">Tera Benteng</h1>
-            <p className="mt-3 text-lg md:text-xl">BPS Kabupaten Bengkulu Tengah</p>
+            <h1 className="!text-[40px] !leading-[1.05] md:!text-[64px]">Tera Benteng</h1>
+            <p className="mt-3 text-lg text-shell-muted md:text-xl">BPS Kabupaten Bengkulu Tengah</p>
+            <Tricolor className="mt-8 max-w-[280px]" />
           </div>
         </div>
         <div className="flex items-start p-6 md:items-center md:p-12">

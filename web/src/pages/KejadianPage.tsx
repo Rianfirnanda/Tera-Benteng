@@ -55,11 +55,11 @@ export default function KejadianPage() {
       {loading ? <Empty>Memuat...</Empty> : list.length === 0 ? (
         <Empty>{view === "OPEN" ? "Tidak ada kejadian yang perlu ditangani." : "Belum ada kejadian."}</Empty>
       ) : (
-        <ul className="panel divide-y divide-outline-variant border-t border-outline">
+        <ul className="panel divide-y divide-outline-variant">
           {list.map((t) => {
             const at = t.gpsLabel ? parseCoordPair(t.gpsLabel.split("(")[0]!) : null;
             return (
-              <li key={t.id} className="row grid items-start gap-x-6 gap-y-3 !py-5 md:grid-cols-[minmax(0,1fr)_200px_180px]">
+              <li key={t.id} className="row grid items-start gap-x-6 gap-y-3 !py-5 lg:grid-cols-[minmax(0,1fr)_200px_180px]">
                 <div className="space-y-1">
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
                     <h2>{t.title}</h2>
@@ -68,11 +68,11 @@ export default function KejadianPage() {
                   <p className="break-words">{t.description}</p>
                   <p className="text-sm text-muted">
                     {t.location}
-                    {at && <> (<a className="font-semibold text-primary underline-offset-2 hover:underline" href={googleMapsUrl(at.lat, at.lng)} target="_blank" rel="noreferrer">lihat peta</a>)</>}
+                    {at && <> (<a className="tap text-primary" href={googleMapsUrl(at.lat, at.lng)} target="_blank" rel="noreferrer">lihat peta</a>)</>}
                     , {t.pelaporNama}, {formatDateTime(t.createdAt)}
                   </p>
                 </div>
-                <div className={t.photoRef ? "" : "hidden md:block"}>{t.photoRef && <Photo path={t.photoRef} alt={t.title} className="h-48 md:h-32" />}</div>
+                <div className={t.photoRef ? "" : "hidden lg:block"}>{t.photoRef && <Photo path={t.photoRef} alt={t.title} className="h-48 lg:h-32" />}</div>
                 {!t.resolved && (
                   <button type="button" disabled={busy === t.id} onClick={() => resolve(t)} className="btn-primary">
                     {busy === t.id ? "Menyimpan..." : "Tandai selesai"}

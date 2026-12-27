@@ -31,6 +31,22 @@ export function VerificationChip({ status }: { status: VerificationStatus }) {
 
 export const divisionLabel = (d: Division) => (d === "SECURITY" ? "Security" : "Cleaning");
 
+/** Baris nomor kolom (1) (2) (3) seperti tabel publikasi BPS; hanya tampil di Modern. */
+export function ColNumbers({ n }: { n: number }) {
+  return (
+    <tr className="col-no" aria-hidden="true">
+      {Array.from({ length: n }, (_, i) => <th key={i}>({i + 1})</th>)}
+    </tr>
+  );
+}
+
+/** Asal data di bawah tabel; hanya tampil di Modern. */
+export const Source = ({ children }: { children: ReactNode }) => <p className="source">Sumber: {children}</p>;
+
+export const Tricolor = ({ className = "" }: { className?: string }) => (
+  <div className={`tricolor ${className}`} aria-hidden="true"><i /><i /><i /></div>
+);
+
 /** Judul halaman + tombol aksi di kanan. */
 export function PageHeader({ title, children }: { title: string; children?: ReactNode }) {
   return (
@@ -122,9 +138,9 @@ export function Modal({
   return (
     <div className="fixed inset-0 z-40 !m-0 grid place-items-center overflow-y-auto bg-ink/50 p-3" role="dialog" aria-label={title}>
       <div className={`my-3 w-full ${wide ? "max-w-2xl" : "max-w-md"} rounded-lg bg-surface`}>
-        <div className="flex items-center justify-between gap-3 border-b border-outline px-5 py-3">
+        <div className="modal-head">
           <h2>{title}</h2>
-          <button type="button" onClick={onClose} aria-label="Tutup" className="grid h-10 w-10 place-items-center rounded hover:bg-surface-2">
+          <button type="button" onClick={onClose} aria-label="Tutup" className="grid h-11 w-11 place-items-center rounded hover:bg-ink/10">
             <Icon name="close" size={20} />
           </button>
         </div>

@@ -163,7 +163,7 @@ export default function DashboardLayout() {
   );
 
   return (
-    <div className="print-unclip flex h-[100dvh] flex-col overflow-hidden bg-canvas">
+    <div className={`print-unclip flex h-[100dvh] flex-col overflow-hidden bg-canvas ${classic ? "" : "lg:flex-row"}`}>
       {!classic && (
         <ModernBars items={items} badges={badges} name={profile?.nama ?? ""} role={role === "MANAGER" ? "Manajer" : "Supervisor"} onTheme={setTheme} onLogout={logout} />
       )}
@@ -176,7 +176,7 @@ export default function DashboardLayout() {
           </div>
         </header>
       )}
-      <div className="print-unclip flex min-h-0 flex-1">
+      <div className="print-unclip flex min-h-0 min-w-0 flex-1">
       {classic && <aside className="no-print hidden w-60 shrink-0 md:block">{sidebar}</aside>}
       {classic && open && (
         <div className="fixed inset-0 z-30 md:hidden">
@@ -197,9 +197,9 @@ export default function DashboardLayout() {
         <main className="print-unclip min-w-0 flex-1 overflow-y-auto overflow-x-hidden p-4 md:p-6">
           <div className={`w-full print:max-w-none ${classic ? "max-w-[1240px]" : "mx-auto max-w-[1360px]"}`}>
             {notifPerm === "default" && (
-              <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-3 rounded-md bg-primary-container px-4 py-3">
-                <span>Munculkan pemberitahuan di komputer ini saat ada kejadian?</span>
-                <button type="button" onClick={async () => setNotifPerm(await Notification.requestPermission())} className="btn-primary btn-sm">Izinkan</button>
+              <div className={`no-print mb-4 flex items-center justify-between gap-3 rounded-md px-4 py-2 text-sm ${classic ? "bg-primary-container" : "bg-surface"}`}>
+                <span>Beri tahu di perangkat ini saat ada kejadian?</span>
+                <button type="button" onClick={async () => setNotifPerm(await Notification.requestPermission())} className="btn-secondary btn-sm">Izinkan</button>
               </div>
             )}
             <Outlet />

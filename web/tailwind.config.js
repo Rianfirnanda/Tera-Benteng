@@ -22,6 +22,7 @@ export default {
         warning: { DEFAULT: color("warning"), container: color("warning-container"), text: color("warning-text") },
         danger: { DEFAULT: color("danger"), container: color("danger-container"), text: color("danger-text") },
         sos: color("sos"),
+        shell: { DEFAULT: color("shell"), muted: color("shell-muted") },
         launcher: color("launcher"),
         bps: { DEFAULT: "#0D3B7A", dark: "#092B5A" },
       },

@@ -2,31 +2,32 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Dua tema dengan isi halaman yang sama. Warna ditulis sebagai angka RGB agar opasitas Tailwind berfungsi. */
+/* Dua tema dengan isi halaman yang sama. Warna ditulis sebagai angka RGB agar opasitas Tailwind berfungsi.
+   Modern: tabel publikasi BPS. Klasik: rancangan web awal. */
 @layer base {
-  /* Tema Modern: tiga warna logo BPS dengan arti tetap. Biru = tindakan, oranye = menunggu, hijau = selesai. */
+  /* Modern: biru tua untuk bingkai, tiga warna logo BPS dengan arti tetap. Biru = tindakan, oranye = menunggu, hijau = selesai. */
   :root {
-    --font: "Source Sans 3";
-    --font-head: "Lexend";
-    --radius: 8px;
-    --radius-md: 8px;
-    --radius-lg: 12px;
+    --font: "Archivo Variable";
+    --font-head: "Archivo Variable";
+    --radius: 3px;
+    --radius-md: 3px;
+    --radius-lg: 6px;
     --card-border: rgb(var(--outline));
-    --canvas: 255 255 255;
+    --canvas: 233 239 246;
     --surface: 255 255 255;
-    --surface-2: 240 244 247;
-    --surface-high: 228 234 239;
-    --surface-highest: 209 218 225;
-    --ink: 16 33 46;
-    --muted: 77 94 107;
-    --outline: 201 211 219;
-    --outline-variant: 226 232 237;
-    --primary: 0 90 156;
-    --primary-container: 228 240 249;
-    --primary-on: 0 58 102;
-    --secondary: 0 90 156;
-    --secondary-container: 228 240 249;
-    --secondary-on: 0 58 102;
+    --surface-2: 241 245 250;
+    --surface-high: 213 227 241;
+    --surface-highest: 188 208 230;
+    --ink: 13 27 46;
+    --muted: 70 88 111;
+    --outline: 169 186 207;
+    --outline-variant: 221 229 238;
+    --primary: 11 92 158;
+    --primary-container: 213 227 241;
+    --primary-on: 11 42 79;
+    --secondary: 11 92 158;
+    --secondary-container: 213 227 241;
+    --secondary-on: 11 42 79;
     --success: 47 125 30;
     --success-container: 232 244 226;
     --success-text: 37 100 24;
@@ -37,9 +38,11 @@
     --danger-container: 252 231 231;
     --danger-text: 163 17 22;
     --sos: 196 22 28;
-    --launcher: 0 66 117;
+    --launcher: 11 42 79;
+    --shell: 11 42 79;
+    --shell-muted: 185 201 221;
   }
-  /* Tema Klasik: rancangan web awal, biru BPS dengan huruf Plus Jakarta Sans. */
+  /* Klasik: rancangan web awal, biru BPS dengan huruf Plus Jakarta Sans. */
   :root[data-theme="klasik"] {
     --font: "Plus Jakarta Sans";
     --font-head: "Plus Jakarta Sans";
@@ -73,6 +76,8 @@
     --danger-text: 163 47 42;
     --sos: 194 65 59;
     --launcher: 26 65 120;
+    --shell: 9 43 90;
+    --shell-muted: 196 210 232;
   }
   html,
   body,
@@ -83,24 +88,37 @@
   body {
     @apply bg-canvas font-sans text-base text-ink antialiased;
     overflow-x: hidden;
+    font-variant-numeric: tabular-nums;
   }
   [data-theme="klasik"] body {
     @apply text-sm;
+    font-variant-numeric: normal;
   }
   h1 {
-    @apply font-head text-[24px] font-semibold leading-8 tracking-headline sm:text-[28px] sm:leading-9;
+    @apply font-head text-[26px] font-extrabold leading-8 sm:text-[30px] sm:leading-9;
+    font-stretch: 114%;
+    text-wrap: balance;
   }
   [data-theme="klasik"] h1 {
-    @apply text-[20px] font-semibold leading-7 sm:text-[22px];
+    @apply text-[20px] font-bold leading-7 sm:text-[22px];
+    font-stretch: normal;
   }
   h2 {
-    @apply font-head text-lg font-medium leading-6;
+    @apply font-head text-lg font-bold leading-6;
   }
   [data-theme="klasik"] h2 {
     @apply text-base font-semibold leading-[22px];
   }
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-primary;
+  }
+  ::selection {
+    @apply bg-primary text-white;
+  }
+  /* Huruf terkecil 13px supaya nyaman dibaca. */
+  :root .text-xs {
+    font-size: 13px;
+    line-height: 18px;
   }
 }
 
@@ -110,8 +128,8 @@
 }
 
 .leaflet-popup-content-wrapper {
-  border-radius: 10px !important;
-  border: 1px solid #dde3ec;
+  border-radius: var(--radius) !important;
+  border: 1px solid rgb(var(--outline));
   box-shadow: 0 4px 16px rgba(15, 27, 45, 0.14) !important;
 }
 
@@ -139,73 +157,94 @@
 }
 
 @layer components {
-    .card {
+  .card {
     @apply min-w-0 rounded-md border bg-surface p-3.5 sm:p-4;
     border-color: var(--card-border);
-  }
-  /* Wadah daftar dan tabel: rata dengan halaman di Modern, berkotak di Klasik. */
-  .panel {
-    @apply min-w-0;
-  }
-  [data-theme="klasik"] .panel {
-    @apply rounded-md border border-outline bg-surface;
-  }
-  .panel-title {
-    @apply pb-2;
-  }
-  [data-theme="klasik"] .panel-title {
-    @apply px-4 pt-4;
-  }
-  .row {
-    @apply py-3;
-  }
-  /* Kotak isian dan rincian: tanpa garis di Modern. */
-  .box {
-    @apply min-w-0;
-  }
-  [data-theme="klasik"] .box {
-    @apply rounded-md border border-outline bg-surface p-4 sm:p-5;
-  }
-  [data-theme="klasik"] .row {
-    @apply px-4;
   }
   .card-pad-lg {
     @apply p-4 sm:p-5;
   }
 
-  /* Tombol: tinggi minimal 44–48 px, tanpa bayangan */
-  .btn {
-    @apply inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded px-4 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-60;
+  /* Wadah daftar dan tabel: bidang putih di atas dasar biru muda. */
+  .panel {
+    @apply min-w-0 bg-surface;
+  }
+  [data-theme="klasik"] .panel {
+    @apply rounded-md border border-outline;
+  }
+  .panel-title {
+    @apply px-4 pb-3 pt-4;
+  }
+  [data-theme="klasik"] .panel-title {
+    @apply pb-2;
+  }
+  .row {
+    @apply px-4 py-3;
+  }
+  /* Kotak isian dan rincian. */
+  .box {
+    @apply min-w-0 bg-surface p-4 sm:p-5;
+  }
+  [data-theme="klasik"] .box {
+    @apply rounded-md border border-outline;
+  }
+
+  /* Tombol: minimal 48 px di Modern, 44 px di Klasik, tanpa bayangan. */
+  .btn,
+  .btn-primary,
+  .btn-success,
+  .btn-danger,
+  .btn-secondary {
+    @apply inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded px-4 text-[15px] font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-55;
+  }
+  [data-theme="klasik"] :is(.btn, .btn-primary, .btn-success, .btn-danger, .btn-secondary) {
+    @apply min-h-[44px] text-sm font-semibold;
   }
   .btn-primary {
-    @apply inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded bg-primary px-4 text-sm font-semibold text-white transition-colors hover:bg-launcher disabled:cursor-not-allowed disabled:opacity-60;
+    @apply bg-primary text-white hover:bg-launcher;
   }
   .btn-success {
-    @apply inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded bg-success px-4 text-sm font-semibold text-white transition-colors hover:bg-success-text disabled:cursor-not-allowed disabled:opacity-60;
+    @apply bg-success text-white hover:bg-success-text;
   }
   .btn-danger {
-    @apply inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded bg-danger px-4 text-sm font-semibold text-white transition-colors hover:bg-danger-text disabled:cursor-not-allowed disabled:opacity-60;
+    @apply bg-danger text-white hover:bg-danger-text;
   }
   .btn-secondary {
-    @apply inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded border border-primary/45 bg-surface px-4 text-sm font-semibold text-primary transition-colors hover:bg-primary-container disabled:cursor-not-allowed disabled:opacity-60;
+    @apply border-2 border-primary bg-surface text-primary hover:bg-primary-container;
+  }
+  [data-theme="klasik"] .btn-secondary {
+    @apply border border-outline text-ink hover:bg-surface-2;
   }
   .btn-sm {
     @apply w-auto whitespace-nowrap;
   }
+  /* Tautan teks yang tetap mudah ditekan di HP. */
+  .tap {
+    @apply inline-flex min-h-[44px] items-center font-bold underline-offset-2 hover:underline sm:min-h-0;
+  }
+  [data-theme="klasik"] .tap {
+    @apply font-semibold;
+  }
 
   .input {
-    @apply min-h-[44px] w-full rounded border border-outline bg-surface px-3 text-sm text-ink placeholder:text-muted focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary;
+    @apply min-h-[48px] w-full rounded border border-outline bg-surface px-3 text-[15px] text-ink placeholder:text-muted focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary;
+  }
+  [data-theme="klasik"] .input {
+    @apply min-h-[44px] text-sm;
   }
   .label {
-    @apply mb-1 block text-sm font-medium text-ink;
+    @apply mb-1 block text-sm font-bold text-ink;
+  }
+  [data-theme="klasik"] .label {
+    @apply font-medium;
   }
 
   /* Status: ikon + teks. Klasik memakai kapsul berwarna. */
   .status {
-    @apply inline-flex max-w-full shrink-0 items-center gap-1.5 whitespace-nowrap text-sm font-semibold;
+    @apply inline-flex max-w-full shrink-0 items-center gap-1.5 whitespace-nowrap text-sm font-bold;
   }
   [data-theme="klasik"] .status {
-    @apply gap-1 rounded-full px-2.5 py-1 text-[11px] leading-[14px];
+    @apply gap-1 rounded-full px-2.5 py-1 text-[13px] font-semibold leading-4;
   }
   .status-success { @apply text-success-text; }
   .status-warning { @apply text-warning-text; }
@@ -219,90 +258,91 @@
   [data-theme="klasik"] .status-neutral { @apply bg-surface-2; }
 
   .tabs {
-    @apply flex w-fit max-w-full overflow-x-auto rounded border border-outline bg-surface;
+    @apply flex w-fit max-w-full overflow-x-auto rounded bg-surface;
   }
   .tab {
-    @apply min-h-[44px] whitespace-nowrap border-r border-outline px-4 text-sm font-semibold text-ink last:border-r-0 hover:bg-surface-2 focus-visible:-outline-offset-2;
+    @apply min-h-[48px] whitespace-nowrap border-r border-outline-variant px-4 text-[15px] font-bold text-ink last:border-r-0 hover:bg-surface-2 focus-visible:-outline-offset-2;
   }
   .tab[aria-pressed="true"] {
-    @apply bg-primary text-white;
+    @apply bg-shell text-white;
   }
   [data-theme="klasik"] .tabs {
-    @apply gap-1 border-0 bg-surface-high p-[3px];
+    @apply gap-1 bg-surface-high p-[3px];
   }
   [data-theme="klasik"] .tab {
-    @apply min-h-[38px] rounded-[6px] border-0 px-3 text-muted hover:text-ink;
+    @apply min-h-[44px] rounded-[6px] border-0 px-3 text-sm font-semibold text-muted hover:text-ink sm:min-h-[38px];
   }
   [data-theme="klasik"] .tab[aria-pressed="true"] {
     @apply bg-surface text-ink shadow-sm;
   }
 
-  /* Tab menu atas menyatu dengan halaman putih di bawahnya. */
-  .top-tab {
-    @apply flex h-[52px] items-center gap-2 self-end whitespace-nowrap rounded-t px-3 font-semibold text-white hover:bg-white/15 focus-visible:outline-white lg:px-4;
+  /* Tabel data. Modern: kepala biru, nomor kolom, baris "Jumlah" seperti publikasi BPS. */
+  .table-flat {
+    @apply w-full text-left text-[15px];
   }
-  .top-tab-on {
-    @apply bg-canvas text-primary hover:bg-canvas;
+  .table-flat thead th {
+    @apply whitespace-nowrap border-l border-white/25 bg-primary px-4 py-2.5 align-bottom text-sm font-bold text-white first:border-l-0;
   }
+  .table-flat tbody th,
+  .table-flat td {
+    @apply border-b border-outline-variant px-4 py-2.5 align-middle;
+  }
+  .table-flat tbody th {
+    @apply text-left font-normal;
+  }
+  .table-flat tr.col-no th {
+    @apply border-outline bg-surface-high py-0.5 text-center text-[13px] font-medium text-shell;
+  }
+  .table-flat tr.group th {
+    @apply bg-surface-2 py-2 font-extrabold text-shell;
+  }
+  .table-flat tfoot th,
+  .table-flat tfoot td {
+    @apply border-y-2 border-shell px-4 py-2.5 text-left font-extrabold;
+  }
+  .table-flat tfoot td.text-right {
+    text-align: right;
+  }
+  .source {
+    @apply px-4 py-2.5 text-[13px] text-muted;
+  }
+
+  [data-theme="klasik"] .table-flat {
+    @apply text-sm;
+  }
+  [data-theme="klasik"] .table-flat thead th {
+    @apply border-b border-l-0 border-outline bg-transparent py-3 text-[13px] font-semibold text-muted;
+  }
+  [data-theme="klasik"] .table-flat tbody th,
+  [data-theme="klasik"] .table-flat td {
+    @apply py-3;
+  }
+  [data-theme="klasik"] :is(.col-no, .source, tfoot, .modern-only) {
+    display: none !important;
+  }
+
+  /* Tiga warna logo BPS. */
+  .tricolor {
+    @apply grid h-[5px] grid-cols-3;
+  }
+  .tricolor > :nth-child(1) { background: #0093dd; }
+  .tricolor > :nth-child(2) { background: #68b92e; }
+  .tricolor > :nth-child(3) { background: #eb891b; }
+
+  /* Kepala jendela dialog. */
+  .modal-head {
+    @apply flex items-center justify-between gap-3 rounded-t-lg bg-shell px-5 py-2 text-white;
+  }
+  [data-theme="klasik"] .modal-head {
+    @apply border-b border-outline bg-transparent py-3 text-ink;
+  }
+
+  /* Menu bawah di HP (Modern). */
   .phone-tab {
-    @apply flex min-h-[60px] flex-1 flex-col items-center justify-center gap-0.5 text-[13px] font-semibold text-muted;
+    @apply flex min-h-[60px] flex-1 flex-col items-center justify-center gap-0.5 text-[13px] font-semibold text-shell-muted;
   }
   .phone-tab-on {
-    @apply text-primary shadow-[inset_0_3px_0_rgb(var(--primary))];
-  }
-
-  /* Lembar kontrol: baris = titik, kolom = jam. */
-  .sheet {
-    @apply w-full border-separate border-spacing-0 text-left text-sm;
-  }
-  .sheet th,
-  .sheet td {
-    @apply border-b border-outline-variant;
-  }
-  .sheet thead th {
-    @apply h-9 border-outline font-semibold text-muted;
-  }
-  .sheet .slot {
-    @apply w-12 min-w-[40px] border-l p-0 text-center tabular-nums;
-  }
-  .sheet .slot-now {
-    @apply bg-primary-container;
-  }
-  .sheet thead .slot-now {
-    @apply text-primary;
-  }
-
-  [data-theme="klasik"] .btn-secondary {
-    @apply border border-outline bg-surface text-ink hover:bg-surface-2;
-  }
-
-  .table-flat {
-    @apply w-full text-left text-sm;
-  }
-  .table-flat th {
-    @apply whitespace-nowrap border-b border-outline px-4 py-2.5 text-sm font-semibold text-muted;
-  }
-  :root:not([data-theme="klasik"]) .table-flat td > div + div {
-    font-size: 14px;
-    line-height: 20px;
-  }
-  .table-flat tr > :first-child {
-    @apply pl-0;
-  }
-  .table-flat tr > :last-child {
-    @apply pr-0;
-  }
-  [data-theme="klasik"] .table-flat th {
-    @apply py-3 text-xs;
-  }
-  [data-theme="klasik"] .table-flat tr > :first-child {
-    @apply pl-4;
-  }
-  [data-theme="klasik"] .table-flat tr > :last-child {
-    @apply pr-4;
-  }
-  .table-flat td {
-    @apply border-b border-outline-variant px-4 py-3;
+    @apply bg-canvas text-shell;
   }
 }
 
@@ -318,6 +358,10 @@
     min-height: 0 !important;
     overflow: visible !important;
     background: #ffffff !important;
+  }
+  body {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
   }
   .print-unclip {
     height: auto !important;

@@ -20,10 +20,13 @@ Bila skill bertentangan, aturan ini yang menang:
 - Bahasa Indonesia sehari-hari. Tanpa istilah teknis, kalimat penjelas, slogan, atau subjudul yang mengulang judul.
 - Tanpa gradien, kaca buram, bayangan berlapis, emoji, kartu di dalam kartu, atau angka hiasan.
 - Tampilkan hanya data nyata yang membantu pengguna memutuskan sesuatu.
-- Acuan bentuknya lembar kontrol di balik pintu toilet: baris titik, kolom jam, kotak tanda (`ControlSheet.tsx`, `TaskMark`).
+- Acuan bentuk Android: lembar kontrol di balik pintu toilet (baris titik, kolom jam, kotak tanda `TaskMark`).
+- Acuan bentuk web Modern: tabel publikasi statistik BPS. Latar biru pucat, blok putih, kepala tabel biru, nomor kolom (1)(2)(3),
+  baris Jumlah, dan baris Sumber (`ColNumbers`, `Source`, `PointsTable.tsx`). Menu biru tua di samping, di HP di bawah.
 - Warna punya arti tetap: biru = tindakan, oranye = menunggu, hijau = selesai, merah = masalah. Status selalu ikon + teks.
-- Daftar memakai garis pemisah, bukan kartu. Kotak bergaris hanya untuk isi yang berdiri sendiri. Sudut 8, kotak tanda 4.
-- Huruf: Lexend untuk judul dan angka besar, Source Sans 3 untuk teks.
+- Daftar memakai garis pemisah, bukan kartu. Kotak bergaris hanya untuk isi yang berdiri sendiri. Android: sudut 8, kotak tanda 4. Web Modern: sudut 3.
+- Huruf Android: Lexend untuk judul dan angka besar, Source Sans 3 untuk teks. Web Modern: Archivo. Huruf web paling kecil 13 px.
 - Klasik adalah rancangan rekan pemilik proyek: jangan ubah warna, menu samping, dan Beranda-nya.
 - Web punya dua tema, Modern dan Klasik (`web/src/index.css`). Setiap perubahan harus benar di keduanya.
-- Lihat hasil render di ukuran HP dan laptop sebelum menyatakan selesai.
+- Lihat hasil render di ukuran HP, tablet (768), dan laptop sebelum menyatakan selesai.
+  Di Klasik, menu samping muncul mulai 768, jadi tabel lebar baru dipakai mulai `lg`.

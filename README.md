@@ -14,13 +14,13 @@ Gambar memakai data contoh.
 
 ### Dashboard web, tema Modern
 
-Beranda berbentuk lembar kontrol: baris titik, kolom jam, dan tanda untuk tiap laporan.
+Bergaya tabel publikasi statistik BPS: daftar titik hari ini beserta jam laporan, jumlah, dan hasilnya, di samping kehadiran petugas.
 
 ![Beranda tema Modern](docs/web-modern.png)
 
 ### Dashboard web, tema Klasik
 
-Tema diganti lewat menu nama di kanan atas (Modern) atau di bawah menu samping (Klasik).
+Tema diganti lewat bagian bawah menu samping. Di HP pada tema Modern, lewat menu Lainnya.
 
 ![Beranda tema Klasik](docs/web-klasik.png)
 

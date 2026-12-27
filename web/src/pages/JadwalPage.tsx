@@ -7,7 +7,7 @@ import { COLLECTIONS, type Division, type ShiftScheduleDoc, type UserProfileDoc,
 import { errorText } from "../lib/errors";
 import { addDaysKey, formatDateKey, toDateKey, weekdayOf } from "../utils/date";
 import Icon from "../components/Icon";
-import { DivisionFilter, Empty, Notice, PageHeader, divisionLabel } from "../components/ui";
+import { ColNumbers, DivisionFilter, Empty, Notice, PageHeader, Source, divisionLabel } from "../components/ui";
 
 const SHIFTS = [
   { name: "Shift Pagi", short: "Pagi", range: "07.00 - 15.00 WIB", cls: "bg-primary-container text-primary" },
@@ -136,8 +136,9 @@ export default function JadwalPage() {
           <thead>
             <tr>
               <th>Petugas</th>
-              {days.map((d) => <th key={d} className={d === today ? "!text-primary" : ""}>{formatDateKey(d, { month: undefined })}</th>)}
+              {days.map((d) => <th key={d} className={d === today ? "!bg-shell [[data-theme=klasik]_&]:!bg-transparent [[data-theme=klasik]_&]:!text-primary" : ""}>{formatDateKey(d, { month: undefined })}</th>)}
             </tr>
+            <ColNumbers n={8} />
           </thead>
           <tbody>
             {people.map((o) => (
@@ -149,7 +150,7 @@ export default function JadwalPage() {
           </tbody>
         </table>
         <div className="xl:hidden">
-          <div className="flex gap-1 border-b border-outline pb-2 [[data-theme=klasik]_&]:p-2" role="group" aria-label="Hari">
+          <div className="flex gap-1 border-b border-outline p-2" role="group" aria-label="Hari">
             {days.map((d) => (
               <button key={d} type="button" aria-pressed={d === shown} onClick={() => setDay(d)} className={`min-h-[52px] flex-1 rounded text-sm leading-5 ${d === shown ? "bg-primary font-semibold text-white" : d === today ? "font-semibold text-primary" : "text-muted"}`}>
                 {DAY[weekdayOf(d)]!.slice(0, 3)}<br />{Number(d.slice(8))}
@@ -166,6 +167,7 @@ export default function JadwalPage() {
           </ul>
         </div>
         {officers.loading ? <Empty>Memuat...</Empty> : people.length === 0 && <Empty>Belum ada petugas aktif.</Empty>}
+        <Source>jadwal yang diisi Manajer</Source>
       </div>
       <p className="text-sm text-muted">Pagi 07.00–15.00, siang 15.00–23.00, malam 23.00–07.00</p>
     </div>

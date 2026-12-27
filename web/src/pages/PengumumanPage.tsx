@@ -61,7 +61,7 @@ export default function PengumumanPage() {
   return (
     <div className="space-y-4">
       <PageHeader title="Pengumuman" />
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,520px)_1fr] lg:gap-10">
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,520px)_1fr] xl:gap-6">
         <form onSubmit={send} className="box space-y-4">
           <div>
             <span className="label">Kirim ke</span>
@@ -86,7 +86,7 @@ export default function PengumumanPage() {
         <section className="panel">
           <h2 className="panel-title">Sudah dikirim</h2>
           {error && <Notice tone="warning">Data gagal dimuat. Muat ulang halaman.</Notice>}
-          <ul className="mt-2 divide-y divide-outline-variant">
+          <ul className="divide-y divide-outline-variant border-t border-outline-variant">
             {data.map((b) => (
               <li key={b.id} className="row space-y-1">
                 <div className="flex items-start justify-between gap-2">
@@ -96,7 +96,7 @@ export default function PengumumanPage() {
                 <p className="break-words text-sm">{b.body}</p>
                 <div className="flex justify-between gap-3 text-sm text-muted">
                   <span>{b.targetDivision === "ALL" ? "Semua" : divisionLabel(b.targetDivision)}, {b.senderName}, {formatDateTime(b.createdAt)}</span>
-                  {role === "MANAGER" && <button type="button" onClick={() => remove(b.id)} className="font-semibold text-danger-text hover:underline">Hapus</button>}
+                  {role === "MANAGER" && <button type="button" onClick={() => remove(b.id)} className="tap text-danger-text">Hapus</button>}
                 </div>
               </li>
             ))}

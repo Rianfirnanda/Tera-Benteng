@@ -9,7 +9,7 @@ import {
 import { downloadCsv } from "../utils/csv";
 import { addDaysKey, toDateKey } from "../utils/date";
 import { officerRows } from "../utils/sla";
-import { DivisionFilter, Empty, Notice, PageHeader, divisionLabel } from "../components/ui";
+import { ColNumbers, DivisionFilter, Empty, Notice, PageHeader, Source, divisionLabel } from "../components/ui";
 
 const monthEnd = (ym: string) => {
   const [y, m] = ym.split("-").map(Number);
@@ -47,6 +47,8 @@ export default function RekapPage() {
     [officers.data, attendance.data, executions.data, incidents.data, shifts.data, division, start, end],
   );
 
+  const total = (key: "present" | "expected" | "sent" | "accepted" | "rejected" | "score") => rows.reduce((sum, r) => sum + r[key], 0);
+
   return (
     <div className="space-y-4">
       <PageHeader title="Rekap bulanan">
@@ -67,9 +69,10 @@ export default function RekapPage() {
       </div>
       {all.some((c) => c.error) && <Notice tone="warning">Sebagian data gagal dimuat. Muat ulang halaman.</Notice>}
       <div className="panel overflow-x-auto">
-        <table className="table-flat hidden sm:table print:table">
+        <table className="table-flat hidden lg:table print:table">
           <thead>
             <tr><th>Nama</th><th className="text-right">Hadir</th><th className="text-right">Laporan</th><th className="text-right">Diterima</th><th className="text-right">Diminta ulang</th><th className="text-right">Nilai</th></tr>
+            <ColNumbers n={6} />
           </thead>
           <tbody className="tabular-nums">
             {!loading && rows.map((r) => (
@@ -83,8 +86,20 @@ export default function RekapPage() {
               </tr>
             ))}
           </tbody>
+          {!loading && rows.length > 0 && (
+            <tfoot>
+              <tr>
+                <th scope="row">Jumlah</th>
+                <td className="text-right">{total("present")} / {total("expected")} hari</td>
+                <td className="text-right">{total("sent")}</td>
+                <td className="text-right">{total("accepted")}</td>
+                <td className="text-right">{total("rejected")}</td>
+                <td className="text-right">rata-rata {Math.round(total("score") / rows.length)}</td>
+              </tr>
+            </tfoot>
+          )}
         </table>
-        <ul className="divide-y divide-outline-variant sm:hidden print:hidden">
+        <ul className="divide-y divide-outline-variant lg:hidden print:hidden">
           {!loading && rows.map((r) => (
             <li key={r.user.id} className="row flex items-center justify-between gap-3">
               <div className="min-w-0">
@@ -97,6 +112,7 @@ export default function RekapPage() {
           ))}
         </ul>
         {loading ? <Empty>Memuat...</Empty> : rows.length === 0 && <Empty>Belum ada data.</Empty>}
+        <Source>absensi, laporan, dan kejadian pada bulan terpilih</Source>
       </div>
       <p className="text-sm text-muted">Nilai: kehadiran 25%, checklist tugas 35%, laporan diterima 25%, kejadian terselesaikan 15%.</p>
     </div>
