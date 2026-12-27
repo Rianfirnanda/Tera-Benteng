@@ -104,7 +104,7 @@ fun OfficerHomeScreen(
     // Scan QR tidak diulang di sini: tombolnya selalu ada di tengah menu bawah.
     Page(top = 0.dp) {
         item {
-            HomeHeader(user.name, unread, onOpenNotifications) {
+            HomeHeader(user, unread, onOpenNotifications) {
                 if (loading) {
                     FortLoader(Modifier.align(Alignment.CenterHorizontally).padding(vertical = 12.dp))
                 } else if (attendance.checkInTime == null) {
@@ -120,6 +120,13 @@ fun OfficerHomeScreen(
                     }
                 }
             }
+        }
+        // Di atas daftar tugas, supaya semua petugas melihatnya tanpa menggulir.
+        item {
+            SecondaryFlatButton(
+                "Laporkan kejadian", onClick = onReportIncident, leadingIcon = Icons.Rounded.Warning,
+                contentColor = SipantauThemeTokens.status.dangerText, modifier = Modifier.testTag("report_incident")
+            )
         }
         if (!loading) item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -143,12 +150,6 @@ fun OfficerHomeScreen(
             }
         }
         if (!loading && remaining.isNotEmpty()) groupedItems(remaining.take(4), key = { it.id }, onClick = onOpenTask) { TaskRow(it) }
-        item {
-            SecondaryFlatButton(
-                "Laporkan kejadian", onClick = onReportIncident, leadingIcon = Icons.Rounded.Warning,
-                contentColor = SipantauThemeTokens.status.dangerText, modifier = Modifier.padding(top = 8.dp).testTag("report_incident")
-            )
-        }
     }
 
     if (confirmOut) {

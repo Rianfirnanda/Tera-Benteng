@@ -293,4 +293,18 @@ class ScreenFlowTest {
         rule.mainClock.advanceTimeBy(1_200)
         assertTrue(done)
     }
+
+    @Test
+    fun `cleaning dan security sama-sama melihat perannya dan bisa melaporkan kejadian`() {
+        var division by mutableStateOf(Division.CLEANING)
+        var reported = 0
+        show { OfficerHomeScreen(user(division), AttendanceState(), listOf(task(division)), 0, {}, {}, {}, {}, {}, { reported++ }) }
+        listOf(Division.CLEANING to "Petugas Cleaning Service", Division.SECURITY to "Petugas Security").forEachIndexed { i, (d, role) ->
+            division = d
+            rule.waitForIdle()
+            rule.onNodeWithText(role).assertExists()
+            rule.onNodeWithTag("report_incident").performClick()
+            assertEquals(i + 1, reported)
+        }
+    }
 }

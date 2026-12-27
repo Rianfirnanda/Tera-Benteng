@@ -104,7 +104,7 @@ fun StaffHomeScreen(
     val newAccounts = if (user.isManager) waitingAccounts else 0
     Page(top = 0.dp) {
         item {
-            HomeHeader(user.name, unread, onOpenNotifications) {
+            HomeHeader(user, unread, onOpenNotifications) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     HeaderFigure(
                         "Petugas hadir", people?.let { p -> "${p.count { it.checkIn != null }} / ${p.size}" } ?: "–",

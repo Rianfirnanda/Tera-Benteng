@@ -59,6 +59,14 @@ data class UserProfile(
     val email: String = ""
 ) {
     val isManager: Boolean get() = role == "MANAGER"
+
+    /** Peran yang ditampilkan ke pengguna. Dihitung dari peran dan unit, bukan dari teks jabatan yang bisa usang. */
+    val roleName: String
+        get() = when (role) {
+            "MANAGER" -> "Manajer"
+            "SUPERVISOR" -> "Supervisor"
+            else -> "Petugas ${division.label}"
+        }
     val isStaff: Boolean get() = role == "SUPERVISOR" || isManager
     val isActive: Boolean get() = status == "ACTIVE"
     val isPending: Boolean get() = status == "PENDING"

@@ -167,7 +167,8 @@ fun RegisterScreen(
         Text(email, color = MaterialTheme.colorScheme.onSurfaceVariant)
         FormField("Nama lengkap", name, { name = it })
         FormField("NIP atau nomor petugas", nip, { nip = it }, maxLength = 40)
-        Choices(listOf(Division.CLEANING to "Cleaning", Division.SECURITY to "Security"), division, { division = it })
+        Text("Bekerja sebagai", Modifier.fillMaxWidth(), style = MaterialTheme.typography.titleMedium)
+        Choices(listOf(Division.CLEANING to "Cleaning Service", Division.SECURITY to "Security (satpam)"), division, { division = it })
         errorMessage?.let { MessageBox(it) }
         PrimaryFlatButton(
             text = if (isSaving) "Mengirim..." else "Daftar",
@@ -212,7 +213,23 @@ fun ProfileScreen(
         item {
             Column(Modifier.padding(bottom = 8.dp)) {
                 Text(user.name, style = MaterialTheme.typography.titleLarge)
-                Text("${user.roleLabel}, NIP ${user.nip}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(user.email, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+        item {
+            val facts = listOf(
+                "Peran" to if (user.isStaff) user.roleName else "Petugas",
+                "Unit" to user.division.label,
+                "NIP" to user.nip,
+                "Status akun" to if (user.isActive) "Aktif" else user.statusLabel
+            )
+            FlatCard(contentPadding = PaddingValues(0.dp)) {
+                facts.forEachIndexed { i, (label, value) ->
+                    GroupRow(showDivider = i < facts.lastIndex, inset = 16.dp) {
+                        Text(label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(value, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.End)
+                    }
+                }
             }
         }
         if (links.isNotEmpty()) {

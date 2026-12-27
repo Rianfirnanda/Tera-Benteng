@@ -288,7 +288,7 @@ private fun Session(
             val binding = DeviceBindingGuard.evaluate(profile, deviceId)
             when {
                 profile.isPending ->
-                    BlockedScreen("Menunggu persetujuan", "Pendaftaran ${profile.name} sudah terkirim. Halaman ini terbuka sendiri setelah disetujui Manajer.", onSignOut)
+                    BlockedScreen("Menunggu persetujuan", "Pendaftaran ${profile.name} sebagai ${profile.roleName} sudah terkirim. Halaman ini terbuka sendiri setelah disetujui Manajer.", onSignOut)
                 !profile.isActive -> BlockedScreen("Akun nonaktif", "Hubungi Manajer untuk mengaktifkan akun ini.", onSignOut)
                 binding == DeviceBindingStatus.MISMATCH_BLOCKED ->
                     BlockedScreen("Akun ini terdaftar di HP lain", "Kalau Anda ganti HP, minta Manajer menekan \"Izinkan ganti HP\".", onSignOut)

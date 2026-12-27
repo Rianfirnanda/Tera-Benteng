@@ -1,5 +1,13 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CleaningServices
+import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.SupervisorAccount
+import androidx.compose.material3.Icon
+import com.example.data.Division
+import com.example.data.UserProfile
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ColumnScope
@@ -50,10 +58,9 @@ fun Page(top: Dp = 8.dp, content: LazyListScope.() -> Unit) {
  */
 @Composable
 fun HomeHeader(
-    name: String,
+    user: UserProfile,
     unread: Int,
     onOpenNotifications: () -> Unit,
-    subtitle: String? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     val brand = SipantauThemeTokens.status.brand
@@ -68,13 +75,11 @@ fun HomeHeader(
         Box(Modifier.matchParentSize().padding(bottom = overlap).background(brand).fortBackdrop())
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
             CompositionLocalProvider(LocalContentColor provides Color.White) {
-                Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.padding(top = 12.dp)) {
                     Column(Modifier.weight(1f)) {
                         Text(WorkTime.longDate(), style = MaterialTheme.typography.headlineMedium)
-                        Text(
-                            listOfNotNull(name.trim(), subtitle?.trim()).filter { it.isNotEmpty() }.joinToString(", "),
-                            style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.85f)
-                        )
+                        Text(user.name.trim(), style = MaterialTheme.typography.bodyLarge)
+                        RoleBadge(user, Modifier.padding(top = 8.dp))
                     }
                     NotificationBell(unread, onOpenNotifications)
                 }
@@ -98,5 +103,22 @@ fun HeaderFigure(label: String, value: String, modifier: Modifier = Modifier) {
     Column(modifier) {
         Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(value, style = MaterialTheme.typography.displaySmall)
+    }
+}
+
+/** Peran pengguna dengan ikon unitnya, untuk bidang biru. */
+@Composable
+private fun RoleBadge(user: UserProfile, modifier: Modifier = Modifier) {
+    Row(
+        modifier.background(Color.White.copy(alpha = 0.16f), RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        val icon = when {
+            user.isStaff -> Icons.Rounded.SupervisorAccount
+            user.division == Division.SECURITY -> Icons.Rounded.Security
+            else -> Icons.Rounded.CleaningServices
+        }
+        Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+        Text(user.roleName, style = MaterialTheme.typography.labelMedium)
     }
 }
