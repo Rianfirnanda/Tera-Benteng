@@ -30,12 +30,15 @@ import com.example.data.UserProfile
 import com.example.data.VerificationStatus
 import com.example.data.WorkTime
 import com.example.ui.screens.OfficerHomeScreen
+import com.example.ui.screens.ProfileScreen
 import com.example.ui.screens.ReportIncidentScreen
+import com.example.ui.screens.StaffHomeScreen
 import com.example.ui.screens.StaffIncidentsScreen
 import com.example.ui.screens.StaffPeopleScreen
 import com.example.ui.screens.StaffReportsScreen
 import com.example.ui.screens.TaskDetailScreen
 import com.example.ui.theme.SipantauTheme
+import com.example.ui.theme.ThemeMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -188,5 +191,85 @@ class ScreenFlowTest {
         rule.onNodeWithText("Ya, selesai").performClick()
         rule.waitForIdle()
         assertTrue(resolved == 1)
+    }
+
+    @Test
+    fun `ketuk laporan terbaru di beranda staf membuka laporan tersebut`() {
+        val log = ExecutionLogItem(
+            id = "e99", dateLabel = "", timeLabel = "09.15 WIB", qrCode = "QR", locationName = "Ruang Rapat", division = Division.CLEANING,
+            summary = "", checklistDone = 2, checklistTotal = 2, verificationStatus = VerificationStatus.PENDING,
+            userName = "Budi", dateKey = WorkTime.dateKey()
+        )
+        var opened: ExecutionLogItem? = null
+        show {
+            StaffHomeScreen(
+                user = user(role = "MANAGER"),
+                people = emptyList(),
+                progress = 1 to 2,
+                reports = listOf(log),
+                incidents = emptyList(),
+                waitingAccounts = 0,
+                unread = 0,
+                onOpenNotifications = {},
+                onOpenReports = {},
+                onOpenPeople = {},
+                onOpenIncidents = {},
+                onAnnounce = {},
+                onOpenReport = { opened = it }
+            )
+        }
+        rule.onNodeWithText("Ruang Rapat").performClick()
+        assertEquals("e99", opened?.id)
+    }
+
+    @Test
+    fun `initialReportId langsung membuka detail laporan`() {
+        val log = ExecutionLogItem(
+            id = "e42", dateLabel = "", timeLabel = "10.00 WIB", qrCode = "QR", locationName = "Mushola", division = Division.CLEANING,
+            summary = "Sudah rapi", checklistDone = 1, checklistTotal = 1, verificationStatus = VerificationStatus.APPROVED,
+            userName = "Sari", dateKey = WorkTime.dateKey()
+        )
+        var consumed = 0
+        show {
+            StaffReportsScreen(
+                reports = listOf(log),
+                onAccept = { Result.success(Unit) },
+                onAskAgain = { _, _ -> Result.success(Unit) },
+                onMessage = {},
+                initialReportId = "e42",
+                onConsumeInitialReportId = { consumed++ }
+            )
+        }
+        rule.waitForIdle()
+        assertEquals(1, consumed)
+        rule.onNodeWithText("Sudah rapi").assertExists()
+    }
+
+    @Test
+    fun `ketuk baris tampilan gelap mengubah tema`() {
+        var mode by mutableStateOf(ThemeMode.LIGHT)
+        show {
+            ProfileScreen(
+                user = user(),
+                links = emptyList(),
+                themeMode = mode,
+                onToggleTheme = { mode = it },
+                onLogout = {}
+            )
+        }
+        rule.onNodeWithText("Tampilan gelap").performClick()
+        assertEquals(ThemeMode.DARK, mode)
+    }
+
+    @Test
+    fun `beranda petugas menampilkan tanggal tanpa sapaan`() {
+        show {
+            OfficerHomeScreen(user(), AttendanceState(), listOf(task()), 0, {}, {}, {}, {}, {}, {}, {})
+        }
+        rule.onNodeWithText(WorkTime.longDate()).assertExists()
+        rule.onNodeWithText("Selamat pagi", substring = true).assertDoesNotExist()
+        rule.onNodeWithText("Selamat siang", substring = true).assertDoesNotExist()
+        rule.onNodeWithText("Selamat sore", substring = true).assertDoesNotExist()
+        rule.onNodeWithText("Selamat malam", substring = true).assertDoesNotExist()
     }
 }

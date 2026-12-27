@@ -9,7 +9,7 @@ import {
 import { downloadCsv } from "../utils/csv";
 import { addDaysKey, toDateKey } from "../utils/date";
 import { officerRows } from "../utils/sla";
-import { ColNumbers, DivisionFilter, Empty, Notice, PageHeader, Source, divisionLabel } from "../components/ui";
+import { ColNumbers, DivisionFilter, Empty, Notice, PageHeader, SkeletonRows, Source, divisionLabel } from "../components/ui";
 
 const monthEnd = (ym: string) => {
   const [y, m] = ym.split("-").map(Number);
@@ -68,50 +68,63 @@ export default function RekapPage() {
         <div className="no-print"><DivisionFilter value={division} onChange={setDivision} /></div>
       </div>
       {all.some((c) => c.error) && <Notice tone="warning">Sebagian data gagal dimuat. Muat ulang halaman.</Notice>}
-      <div className="panel overflow-x-auto">
-        <table className="table-flat hidden @2xl:table print:table">
-          <thead>
-            <tr><th>Nama</th><th className="text-right">Hadir</th><th className="text-right">Laporan</th><th className="text-right">Diterima</th><th className="text-right">Diminta ulang</th><th className="text-right">Nilai</th></tr>
-            <ColNumbers n={6} />
-          </thead>
-          <tbody className="tabular-nums">
-            {!loading && rows.map((r) => (
-              <tr key={r.user.id}>
-                <td><div className="font-semibold">{r.user.nama}</div><div className="text-xs text-muted">{divisionLabel(r.user.divisi)}</div></td>
-                <td className="text-right">{r.present} / {r.expected} hari</td>
-                <td className="text-right">{r.sent}</td>
-                <td className="text-right">{r.accepted}</td>
-                <td className="text-right">{r.rejected}</td>
-                <td className="text-right text-lg font-bold">{r.score}</td>
-              </tr>
-            ))}
-          </tbody>
-          {!loading && rows.length > 0 && (
-            <tfoot>
-              <tr>
-                <th scope="row">Jumlah</th>
-                <td className="text-right">{total("present")} / {total("expected")} hari</td>
-                <td className="text-right">{total("sent")}</td>
-                <td className="text-right">{total("accepted")}</td>
-                <td className="text-right">{total("rejected")}</td>
-                <td className="text-right">rata-rata {Math.round(total("score") / rows.length)}</td>
-              </tr>
-            </tfoot>
-          )}
-        </table>
-        <ul className="divide-y divide-outline-variant @2xl:hidden print:hidden">
-          {!loading && rows.map((r) => (
-            <li key={r.user.id} className="row flex items-center justify-between gap-3">
-              <div className="min-w-0">
-                <div className="font-semibold">{r.user.nama}</div>
-                <div className="text-sm text-muted">Hadir {r.present} dari {r.expected} hari</div>
-                <div className="text-sm text-muted">{r.sent} laporan, {r.rejected} diminta ulang</div>
-              </div>
-              <div className="text-right"><div className="text-sm text-muted">Nilai</div><div className="font-head text-2xl font-semibold tabular-nums">{r.score}</div></div>
-            </li>
-          ))}
-        </ul>
-        {loading ? <Empty>Memuat...</Empty> : rows.length === 0 && <Empty>Belum ada data.</Empty>}
+      <div className="panel overflow-x-auto" tabIndex={0} role="region" aria-label="Tabel rekap bulanan">
+        {loading ? (
+          <SkeletonRows rows={5} />
+        ) : rows.length === 0 ? (
+          <Empty>Belum ada data</Empty>
+        ) : (
+          <>
+            <table className="table-flat hidden @2xl:table print:table">
+              <caption className="sr-only">Rekap bulanan petugas</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Nama</th>
+                  <th scope="col" className="text-right">Hadir</th>
+                  <th scope="col" className="text-right">Laporan</th>
+                  <th scope="col" className="text-right">Diterima</th>
+                  <th scope="col" className="text-right">Diminta ulang</th>
+                  <th scope="col" className="text-right">Nilai</th>
+                </tr>
+                <ColNumbers n={6} />
+              </thead>
+              <tbody className="tabular-nums">
+                {rows.map((r) => (
+                  <tr key={r.user.id}>
+                    <th scope="row"><div className="font-semibold">{r.user.nama}</div><div className="text-xs text-muted">{divisionLabel(r.user.divisi)}</div></th>
+                    <td className="text-right">{r.present} / {r.expected} hari</td>
+                    <td className="text-right">{r.sent}</td>
+                    <td className="text-right">{r.accepted}</td>
+                    <td className="text-right">{r.rejected}</td>
+                    <td className="text-right text-lg font-bold">{r.score}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot>
+                <tr>
+                  <th scope="row">Jumlah</th>
+                  <td className="text-right">{total("present")} / {total("expected")} hari</td>
+                  <td className="text-right">{total("sent")}</td>
+                  <td className="text-right">{total("accepted")}</td>
+                  <td className="text-right">{total("rejected")}</td>
+                  <td className="text-right">rata-rata {Math.round(total("score") / rows.length)}</td>
+                </tr>
+              </tfoot>
+            </table>
+            <ul className="divide-y divide-outline-variant @2xl:hidden print:hidden">
+              {rows.map((r) => (
+                <li key={r.user.id} className="row flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="font-semibold">{r.user.nama}</div>
+                    <div className="text-sm tabular-nums text-muted">Hadir {r.present} dari {r.expected} hari</div>
+                    <div className="text-sm tabular-nums text-muted">{r.sent} laporan, {r.rejected} diminta ulang</div>
+                  </div>
+                  <div className="text-right"><div className="text-sm text-muted">Nilai</div><div className="font-head text-2xl font-semibold tabular-nums">{r.score}</div></div>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
         <Source>absensi, laporan, dan kejadian pada bulan terpilih</Source>
       </div>
       <p className="text-sm text-muted">Nilai: kehadiran 25%, checklist tugas 35%, laporan diterima 25%, kejadian terselesaikan 15%.</p>

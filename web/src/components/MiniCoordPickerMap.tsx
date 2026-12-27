@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { Circle, MapContainer, useMapEvents } from "react-leaflet";
+import { useTheme } from "../lib/theme";
 import { isValidLatLng } from "../utils/office";
 import {
   BaseMapLayers,
@@ -47,6 +48,8 @@ export function MiniCoordPickerMap({
   office: OfficeTarget;
   onPick: (lat: number, lng: number) => void;
 }) {
+  const [theme] = useTheme();
+  const accent = theme === "tera" ? "#0D4F45" : "#0B5C9E";
   const [layerMode, setLayerMode] = useMapLayerMode();
   const officeCenter = useMemo<[number, number]>(
     () => [office.latitude, office.longitude],
@@ -57,7 +60,11 @@ export function MiniCoordPickerMap({
   const hasPin = lat !== null && lng !== null && isValidLatLng(lat, lng);
 
   return (
-    <div className="relative h-56 w-full overflow-hidden rounded-md border border-outline sm:h-64">
+    <div
+      role="region"
+      aria-label="Peta pilih lokasi titik QR"
+      className="relative h-56 w-full overflow-hidden rounded-md border border-outline sm:h-64"
+    >
       <MapContainer
         center={[centerLat, centerLng]}
         zoom={19}
@@ -81,7 +88,7 @@ export function MiniCoordPickerMap({
           radius={office.geofenceRadiusMeters}
           pathOptions={{
             color: "#ffffff",
-            fillColor: "#005A9C",
+            fillColor: accent,
             fillOpacity: 0.08,
             weight: 1.5,
             dashArray: "5 4",
@@ -95,8 +102,8 @@ export function MiniCoordPickerMap({
               center={[lat as number, lng as number]}
               radius={radiusMeters}
               pathOptions={{
-                color: "#005A9C",
-                fillColor: "#005A9C",
+                color: accent,
+                fillColor: accent,
                 fillOpacity: 0.2,
                 weight: 2,
               }}
@@ -104,7 +111,7 @@ export function MiniCoordPickerMap({
             <DraggablePinMarker
               lat={lat as number}
               lng={lng as number}
-              color="#005A9C"
+              color={accent}
               onMove={onPick}
             />
           </>

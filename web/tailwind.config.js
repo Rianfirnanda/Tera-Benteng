@@ -35,11 +35,6 @@ export default {
         lg: "var(--radius-lg)",
         xl: "24px",
       },
-      letterSpacing: { display: "-0.3px", headline: "-0.2px", title: "-0.1px" },
-      keyframes: {
-        sosPulse: { "0%,100%": { opacity: "1" }, "50%": { opacity: "0.55" } },
-      },
-      animation: { sos: "sosPulse 1.2s ease-in-out infinite" },
     },
   },
   plugins: [containerQueries],

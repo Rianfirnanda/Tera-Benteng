@@ -3,6 +3,7 @@ package com.example.ui.screens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
@@ -30,12 +31,12 @@ import com.example.data.GuestLogEntry
 import com.example.data.GuestStatus
 import com.example.data.IncidentPriority
 import com.example.data.IncidentTicket
-import com.example.ui.components.groupedItems
 import com.example.ui.components.ChoiceList
 import com.example.ui.components.Choices
 import com.example.ui.components.FlatCard
 import com.example.ui.components.FormField
 import com.example.ui.components.LocalPhotoPreview
+import com.example.ui.components.MessageBox
 import com.example.ui.components.PrimaryFlatButton
 import com.example.ui.components.ScreenTitle
 import com.example.ui.components.SecondaryFlatButton
@@ -43,6 +44,7 @@ import com.example.ui.components.SectionHeader
 import com.example.ui.components.StatusChip
 import com.example.ui.components.StatusTone
 import com.example.ui.components.SubmitButton
+import com.example.ui.components.groupedItems
 import com.example.ui.theme.SipantauThemeTokens
 import kotlinx.coroutines.launch
 import java.io.File
@@ -62,11 +64,11 @@ fun GuestListScreen(
         item { ScreenTitle("Buku tamu", onBack = onBack) }
         if (onAdd != null) item { PrimaryFlatButton("Catat tamu masuk", onClick = onAdd, modifier = Modifier.testTag("add_guest")) }
         item { SectionHeader("Di dalam (${inside.size})") }
-        if (inside.isEmpty()) item { Text("Tidak ada tamu.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        if (inside.isEmpty()) item { Text("Tidak ada tamu", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         itemsIndexed(inside, key = { i, g -> "${g.id}_$i" }) { _, g ->
             FlatCard(onClick = { selected = g }) {
                 GuestSummary(g)
-                if (onCheckOut != null) SecondaryFlatButton("Tamu keluar", onClick = { onCheckOut(g) }, modifier = Modifier.padding(top = 10.dp))
+                if (onCheckOut != null) SecondaryFlatButton("Tamu keluar", onClick = { onCheckOut(g) }, modifier = Modifier.padding(top = 12.dp))
             }
         }
         if (left.isNotEmpty()) item { SectionHeader("Sudah keluar") }
@@ -78,9 +80,18 @@ fun GuestListScreen(
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = MaterialTheme.colorScheme.surface
         ) {
-            Column(Modifier.padding(start = 20.dp, end = 20.dp, bottom = 32.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(
+                Modifier.navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 32.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 GuestSummary(g)
-                LocalPhotoPreview(photoPath = g.idCardPhotoPath, placeholderText = "Tanpa foto KTP", height = 240.dp, contentScale = ContentScale.Fit)
+                LocalPhotoPreview(
+                    photoPath = g.idCardPhotoPath,
+                    contentDescription = "Foto KTP ${g.visitorName}",
+                    placeholderText = "Tanpa foto KTP",
+                    height = 240.dp,
+                    contentScale = ContentScale.Fit
+                )
             }
         }
     }
@@ -108,12 +119,24 @@ fun AddGuestScreen(
     var purpose by rememberSaveable { mutableStateOf("") }
     var badge by rememberSaveable { mutableStateOf("") }
     var photo by rememberSaveable { mutableStateOf<String?>(null) }
+    var photoError by remember { mutableStateOf<String?>(null) }
     Page {
         item { ScreenTitle("Tamu masuk", onBack = onBack) }
         item { FormField("Nama", name, { name = it }) }
         item { FormField("Instansi dan keperluan", purpose, { purpose = it }, maxLength = 240) }
         item { FormField("Nomor kartu tamu", badge, { badge = it }, maxLength = 30) }
-        item { PhotoField("Foto KTP", photo, "ktp") { file -> scope.launch { photo = onPhoto(name, file) } } }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                PhotoField("Foto KTP", photo, "ktp") { file ->
+                    scope.launch {
+                        val saved = onPhoto(name, file)
+                        photo = saved
+                        photoError = if (saved == null) "Foto gagal diproses. Ambil ulang." else null
+                    }
+                }
+                photoError?.let { MessageBox(it) }
+            }
+        }
         item {
             SubmitButton(
                 text = "Simpan",
@@ -130,7 +153,7 @@ fun AddGuestScreen(
 fun IncidentCard(ticket: IncidentTicket, action: (@Composable () -> Unit)? = null) {
     FlatCard {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(ticket.title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                 when {
                     ticket.isResolved -> StatusChip("Selesai", Icons.Rounded.CheckCircle, StatusTone.SUCCESS)
@@ -144,7 +167,9 @@ fun IncidentCard(ticket: IncidentTicket, action: (@Composable () -> Unit)? = nul
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             if (ticket.description.isNotBlank()) Text(ticket.description)
-            if (!ticket.photoPath.isNullOrBlank()) LocalPhotoPreview(photoPath = ticket.photoPath, height = 200.dp)
+            if (!ticket.photoPath.isNullOrBlank()) {
+                LocalPhotoPreview(photoPath = ticket.photoPath, contentDescription = "Foto kejadian ${ticket.title}", height = 200.dp)
+            }
             action?.invoke()
         }
     }
@@ -166,6 +191,7 @@ fun ReportIncidentScreen(
     var location by rememberSaveable { mutableStateOf("") }
     var description by rememberSaveable { mutableStateOf("") }
     var photo by rememberSaveable { mutableStateOf<String?>(null) }
+    var photoError by remember { mutableStateOf<String?>(null) }
     val urgent = priority == IncidentPriority.SOS
     Page {
         item { ScreenTitle("Laporkan kejadian", onBack = onBack) }
@@ -174,7 +200,18 @@ fun ReportIncidentScreen(
         item { FormField("Apa yang terjadi?", description, { description = it }, maxLength = 1000, minLines = 2) }
         item { SectionHeader("Seberapa mendesak?") }
         item { Choices(IncidentPriority.entries.map { it to it.label }, priority, { priority = it }) }
-        item { PhotoField("Foto (boleh dilewati)", photo, "kejadian") { file -> scope.launch { photo = onPhoto(type, file) } } }
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                PhotoField("Foto (boleh dilewati)", photo, "kejadian") { file ->
+                    scope.launch {
+                        val saved = onPhoto(type, file)
+                        photo = saved
+                        photoError = if (saved == null) "Foto gagal diproses. Ambil ulang." else null
+                    }
+                }
+                photoError?.let { MessageBox(it) }
+            }
+        }
         item {
             SubmitButton(
                 text = if (urgent) "Kirim darurat" else "Kirim laporan",

@@ -16,7 +16,17 @@ const firebaseConfig = {
 
 export const isFirebaseConfigured = Boolean(firebaseConfig.apiKey && firebaseConfig.projectId);
 
-const app = getApps().length ? getApp() : initializeApp(firebaseConfig);
+const app = getApps().length
+  ? getApp()
+  : initializeApp(
+      isFirebaseConfigured
+        ? firebaseConfig
+        : {
+            apiKey: "AIzaSyUnconfiguredLocalPlaceholder0000",
+            authDomain: "localhost",
+            projectId: "demo-unconfigured",
+          },
+    );
 
 export const auth = getAuth(app);
 

@@ -22,6 +22,7 @@ import android.provider.Settings
 import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -65,12 +66,16 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -97,6 +102,8 @@ import com.example.data.firebase.SipantauFirestoreRepository
 import com.example.push.PushMessage
 import com.example.push.PushTokens
 import com.example.ui.components.BroadcastInboxSheet
+import com.example.ui.components.EmptyText
+import com.example.ui.components.ScreenTitle
 import com.example.ui.screens.AddCheckpointScreen
 import com.example.ui.screens.AddGuestScreen
 import com.example.ui.screens.AnnounceScreen
@@ -108,6 +115,7 @@ import com.example.ui.screens.GuestListScreen
 import com.example.ui.screens.HistoryScreen
 import com.example.ui.screens.LoginScreen
 import com.example.ui.screens.OfficerHomeScreen
+import com.example.ui.screens.Page
 import com.example.ui.screens.ProfileLink
 import com.example.ui.screens.ProfileScreen
 import com.example.ui.screens.RegisterScreen
@@ -154,7 +162,13 @@ private object Routes {
     const val ADD_CHECKPOINT = "add_checkpoint"
 }
 
-private data class Tab(val route: String, val label: String, val icon: ImageVector, val badge: Int = 0)
+private data class Tab(
+    val route: String,
+    val label: String,
+    val icon: ImageVector,
+    val badge: Int = 0,
+    val badgeNote: String = ""
+)
 
 @Composable
 fun SipantauApp(openRequest: OpenRequest = OpenRequest()) {
@@ -288,6 +302,7 @@ internal fun Shell(
     val feedback by viewModel.feedbackMessage.collectAsStateWithLifecycle()
     val broadcasts by viewModel.broadcastNotifications.collectAsStateWithLifecycle()
     var showInbox by remember { mutableStateOf(false) }
+    var pendingReportId by rememberSaveable { mutableStateOf<String?>(null) }
     var canNotify by remember { mutableStateOf(BroadcastNotificationHelper.canPostNotifications(context)) }
 
     val askNotification = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -332,16 +347,16 @@ internal fun Shell(
         val incidents by staff.incidents.collectAsStateWithLifecycle()
         listOf(
             Tab(Routes.HOME, "Beranda", Icons.Rounded.Home),
-            Tab(Routes.REPORTS, "Laporan", Icons.AutoMirrored.Rounded.Assignment, reports.orEmpty().count { it.verificationStatus == VerificationStatus.PENDING }),
+            Tab(Routes.REPORTS, "Laporan", Icons.AutoMirrored.Rounded.Assignment, reports.orEmpty().count { it.verificationStatus == VerificationStatus.PENDING }, "perlu dicek"),
             Tab(Routes.PEOPLE, "Petugas", Icons.Rounded.People),
-            Tab(Routes.INCIDENTS, "Kejadian", Icons.Rounded.Warning, incidents.orEmpty().count { !it.isResolved }),
+            Tab(Routes.INCIDENTS, "Kejadian", Icons.Rounded.Warning, incidents.orEmpty().count { !it.isResolved }, "belum selesai"),
             Tab(Routes.PROFILE, "Profil", Icons.Rounded.Person)
         )
     } else {
         val tasks by viewModel.checkpointTasks.collectAsStateWithLifecycle()
         listOf(
             Tab(Routes.HOME, "Beranda", Icons.Rounded.Home),
-            Tab(Routes.TASKS, "Tugas", Icons.AutoMirrored.Rounded.Assignment, tasks.count { it.status == TaskStatus.REJECTED }),
+            Tab(Routes.TASKS, "Tugas", Icons.AutoMirrored.Rounded.Assignment, tasks.count { it.status == TaskStatus.REJECTED }, "perlu diulang"),
             Tab(Routes.SCAN, "Scan QR", Icons.Rounded.QrCodeScanner),
             if (user.division == Division.SECURITY) Tab(Routes.GUESTS, "Tamu", Icons.Rounded.Groups)
             else Tab(Routes.HISTORY, "Riwayat", Icons.Rounded.History),
@@ -373,14 +388,23 @@ internal fun Shell(
         ) {
             // Pindah tab memudar; membuka layar turunan bergeser dari kanan dan kembali ke kanan.
             fun isTab(entry: NavBackStackEntry) = tabs.any { it.route == entry.destination.route }
+            val easeOut = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)
             NavHost(
                 nav, startDestination = Routes.HOME, modifier = Modifier.widthIn(max = 640.dp).fillMaxSize(),
-                enterTransition = { if (isTab(targetState)) fadeIn(tween(150)) else slideInHorizontally(tween(280)) { it } },
-                exitTransition = { fadeOut(tween(150)) },
-                popEnterTransition = { fadeIn(tween(150)) },
-                popExitTransition = { if (isTab(initialState)) fadeOut(tween(150)) else slideOutHorizontally(tween(280)) { it } }
+                enterTransition = { if (isTab(targetState)) fadeIn(tween(180, easing = easeOut)) else slideInHorizontally(tween(260, easing = easeOut)) { it } },
+                exitTransition = { fadeOut(tween(160, easing = easeOut)) },
+                popEnterTransition = { fadeIn(tween(180, easing = easeOut)) },
+                popExitTransition = { if (isTab(initialState)) fadeOut(tween(160, easing = easeOut)) else slideOutHorizontally(tween(180, easing = easeOut)) { it } }
             ) {
-                if (staff != null) staffRoutes(user, viewModel, staff, nav, openInbox, ::openTab)
+                if (staff != null) staffRoutes(
+                    user, viewModel, staff, nav, openInbox, ::openTab,
+                    pendingReportId = pendingReportId,
+                    onRequestOpenReport = {
+                        pendingReportId = it
+                        openTab(Routes.REPORTS)
+                    },
+                    onConsumePendingReport = { pendingReportId = null }
+                )
                 else officerRoutes(user, viewModel, nav, openInbox, ::openTab)
                 composable(Routes.PROFILE) {
                     val links = if (staff != null) listOf(
@@ -422,14 +446,23 @@ private fun BottomTabs(tabs: List<Tab>, current: String, onOpen: (String) -> Uni
             tabs.forEach { tab ->
                 val on = current == tab.route
                 val color = if (on) scheme.primary else scheme.onSurfaceVariant
+                val badgeLabel = if (tab.badge > 99) "99+" else "${tab.badge}"
                 Column(
-                    Modifier.weight(1f).selectable(on, role = Role.Tab) { onOpen(tab.route) }.testTag("tab_${tab.route}")
-                        .heightIn(min = 66.dp).padding(bottom = 6.dp),
+                    Modifier.weight(1f)
+                        .selectable(on, role = Role.Tab) { onOpen(tab.route) }
+                        .semantics {
+                            if (tab.badge > 0 && tab.badgeNote.isNotEmpty()) {
+                                contentDescription = "${tab.label}, ${tab.badge} ${tab.badgeNote}"
+                            }
+                        }
+                        .testTag("tab_${tab.route}")
+                        .heightIn(min = 64.dp)
+                        .padding(bottom = 6.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
                     Box(Modifier.fillMaxWidth().height(3.dp).background(if (on) scheme.primary else Color.Transparent))
-                    BadgedBox(badge = { if (tab.badge > 0) Badge(containerColor = SipantauThemeTokens.status.sosRed, contentColor = Color.White) { Text("${tab.badge}") } }) {
+                    BadgedBox(badge = { if (tab.badge > 0) Badge(containerColor = SipantauThemeTokens.status.sosRed, contentColor = Color.White) { Text(badgeLabel) } }) {
                         // Scan adalah pekerjaan utama petugas, jadi ikonnya diberi bidang biru.
                         if (tab.route == Routes.SCAN) {
                             Box(Modifier.size(width = 52.dp, height = 32.dp).background(scheme.primary, MaterialTheme.shapes.small), contentAlignment = Alignment.Center) {
@@ -437,7 +470,7 @@ private fun BottomTabs(tabs: List<Tab>, current: String, onOpen: (String) -> Uni
                             }
                         } else Icon(tab.icon, contentDescription = null, tint = color, modifier = Modifier.padding(vertical = 4.dp))
                     }
-                    Text(tab.label, style = MaterialTheme.typography.labelSmall, color = color, maxLines = 1)
+                    Text(tab.label, style = MaterialTheme.typography.labelSmall, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -476,7 +509,13 @@ private fun NavGraphBuilder.officerRoutes(
         val tasks by vm.checkpointTasks.collectAsStateWithLifecycle()
         val drafts by vm.drafts.collectAsStateWithLifecycle()
         val progress by vm.uploadProgress.collectAsStateWithLifecycle()
-        tasks.firstOrNull { it.id == id }?.let { task ->
+        val task = tasks.firstOrNull { it.id == id }
+        if (task == null) {
+            Page {
+                item { ScreenTitle("Tugas", onBack = back) }
+                item { EmptyText("Tugas tidak ditemukan") }
+            }
+        } else {
             TaskDetailScreen(
                 task = task,
                 unlocked = drafts[id]?.isUnlocked() == true,
@@ -538,7 +577,10 @@ private fun NavGraphBuilder.staffRoutes(
     staff: MonitorViewModel,
     nav: NavHostController,
     openInbox: () -> Unit,
-    openTab: (String) -> Unit
+    openTab: (String) -> Unit,
+    pendingReportId: String?,
+    onRequestOpenReport: (String) -> Unit,
+    onConsumePendingReport: () -> Unit
 ) {
     val back: () -> Unit = { nav.popBackStack() }
     composable(Routes.HOME) {
@@ -555,12 +597,20 @@ private fun NavGraphBuilder.staffRoutes(
             onOpenReports = { openTab(Routes.REPORTS) },
             onOpenPeople = { openTab(Routes.PEOPLE) },
             onOpenIncidents = { openTab(Routes.INCIDENTS) },
-            onAnnounce = { nav.navigate(Routes.ANNOUNCE) }
+            onAnnounce = { nav.navigate(Routes.ANNOUNCE) },
+            onOpenReport = { onRequestOpenReport(it.id) }
         )
     }
     composable(Routes.REPORTS) {
         val reports by staff.reports.collectAsStateWithLifecycle()
-        StaffReportsScreen(reports, staff::accept, staff::askAgain, vm::showMessage)
+        StaffReportsScreen(
+            reports,
+            staff::accept,
+            staff::askAgain,
+            vm::showMessage,
+            initialReportId = pendingReportId,
+            onConsumeInitialReportId = onConsumePendingReport
+        )
     }
     composable(Routes.PEOPLE) {
         val people by staff.people.collectAsStateWithLifecycle()

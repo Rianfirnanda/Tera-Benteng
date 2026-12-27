@@ -92,6 +92,9 @@ export function MapResizeGuard() {
   return null;
 }
 
+const prefersReducedMotion = () =>
+  typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
 /** Pindahkan pusat peta secara halus tanpa remount komponen (tidak berkedip & tidak reset layer). */
 export function MapSmoothCenter({
   lat,
@@ -115,7 +118,12 @@ export function MapSmoothCenter({
     }
     if (prevRef.current !== key) {
       prevRef.current = key;
-      map.flyTo([lat, lng], Math.max(map.getZoom(), zoom ?? 18), { duration: 0.45 });
+      const targetZoom = Math.max(map.getZoom(), zoom ?? 18);
+      if (prefersReducedMotion()) {
+        map.setView([lat, lng], targetZoom, { animate: false });
+      } else {
+        map.flyTo([lat, lng], targetZoom, { duration: 0.45 });
+      }
     }
   }, [lat, lng, zoom, map]);
 
@@ -154,7 +162,7 @@ export function MapOverlayControls({
   return (
     <div
       ref={wrapperRef}
-      className="pointer-events-auto flex max-w-[calc(100%-56px)] flex-col items-end gap-1.5"
+      className="pointer-events-auto flex max-w-[calc(100%-56px)] flex-col items-end gap-2"
       style={{
         position: "absolute",
         top: 8,
@@ -165,14 +173,15 @@ export function MapOverlayControls({
       <div
         role="group"
         aria-label="Mode peta"
-        className="flex flex-wrap justify-end overflow-hidden rounded-md border border-outline bg-surface/95 shadow-sm backdrop-blur-sm"
+        className="flex flex-wrap justify-end overflow-hidden rounded border border-outline bg-surface"
       >
         {options.map((opt) => (
           <button
             key={opt.id}
             type="button"
+            aria-pressed={mode === opt.id}
             onClick={() => onChangeMode(opt.id)}
-            className={`min-h-[28px] whitespace-nowrap px-2 text-[10px] font-semibold transition-colors sm:min-h-[30px] sm:px-2.5 sm:text-[11px] ${
+            className={`min-h-[36px] cursor-pointer whitespace-nowrap border-r border-outline-variant px-3 text-[13px] font-semibold transition-colors duration-150 last:border-r-0 ${
               mode === opt.id
                 ? "bg-shell text-white"
                 : "text-ink hover:bg-surface-2"
@@ -184,12 +193,12 @@ export function MapOverlayControls({
       </div>
 
       {(onRecenter || onFitAll) && (
-        <div className="flex flex-wrap justify-end gap-1">
+        <div className="flex flex-wrap justify-end gap-2">
           {onRecenter && (
             <button
               type="button"
               onClick={onRecenter}
-              className="min-h-[26px] whitespace-nowrap rounded border border-outline bg-surface/95 px-2 text-[10px] font-semibold text-ink shadow-sm backdrop-blur-sm hover:bg-surface-2"
+              className="min-h-[36px] cursor-pointer whitespace-nowrap rounded border border-outline bg-surface px-3 text-[13px] font-semibold text-ink transition-colors duration-150 hover:bg-surface-2"
             >
               Pusat kantor
             </button>
@@ -198,7 +207,7 @@ export function MapOverlayControls({
             <button
               type="button"
               onClick={onFitAll}
-              className="min-h-[26px] whitespace-nowrap rounded border border-outline bg-surface/95 px-2 text-[10px] font-semibold text-ink shadow-sm backdrop-blur-sm hover:bg-surface-2"
+              className="min-h-[36px] cursor-pointer whitespace-nowrap rounded border border-outline bg-surface px-3 text-[13px] font-semibold text-ink transition-colors duration-150 hover:bg-surface-2"
             >
               {fitAllLabel}
             </button>
@@ -226,14 +235,18 @@ export function MapControlBridge({
   const map = useMap();
 
   const handleRecenter = () => {
-    map.flyTo(officeCenter, fitZoom, { duration: 0.45 });
+    if (prefersReducedMotion()) {
+      map.setView(officeCenter, fitZoom, { animate: false });
+    } else {
+      map.flyTo(officeCenter, fitZoom, { duration: 0.45 });
+    }
   };
 
   const handleFitAll =
     fitPoints && fitPoints.length > 0
       ? () => {
           const bounds = L.latLngBounds([officeCenter, ...fitPoints]);
-          map.fitBounds(bounds, { padding: [36, 36], maxZoom: 19 });
+          map.fitBounds(bounds, { padding: [36, 36], maxZoom: 19, animate: !prefersReducedMotion() });
         }
       : undefined;
 

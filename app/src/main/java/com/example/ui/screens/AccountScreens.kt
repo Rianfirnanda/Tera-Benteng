@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -41,6 +42,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.semantics.Role
 import com.example.ui.theme.SipantauThemeTokens
 import com.example.ui.theme.StatusBarOnBrand
 import androidx.compose.ui.graphics.Color
@@ -55,6 +57,7 @@ import com.example.data.Division
 import com.example.data.UserProfile
 import com.example.data.firebase.AuthHelper
 import com.example.ui.components.BpsLogo
+import com.example.ui.components.BpsTricolorBar
 import com.example.ui.components.Choices
 import com.example.ui.components.FlatCard
 import com.example.ui.components.FormField
@@ -77,7 +80,7 @@ fun CenteredPage(content: @Composable () -> Unit) {
         Column(
             Modifier.widthIn(max = 420.dp).fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) { content() }
     }
 }
@@ -105,12 +108,13 @@ fun LoginScreen(
             Box(Modifier.size(72.dp).clip(MaterialTheme.shapes.medium).background(Color.White), contentAlignment = Alignment.Center) { BpsLogo(heightDp = 44) }
             Column {
                 Text("Tera Benteng", style = MaterialTheme.typography.displaySmall, color = Color.White)
-                Text("BPS Kabupaten Bengkulu Tengah", style = MaterialTheme.typography.bodyLarge, color = Color.White)
+                Text("BPS Kabupaten Bengkulu Tengah", style = MaterialTheme.typography.bodyLarge, color = Color.White.copy(alpha = 0.88f))
             }
         }
+        BpsTricolorBar()
         Column(
-            Modifier.fillMaxWidth().navigationBarsPadding().padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).navigationBarsPadding().padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             if (!errorMessage.isNullOrBlank()) MessageBox(errorMessage)
             val busy = isLoading || opening
@@ -134,14 +138,13 @@ fun LoginScreen(
             ) {
                 if (!busy) {
                     Box(Modifier.size(24.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
-                        Image(painterResource(R.drawable.ic_google_g), contentDescription = null, modifier = Modifier.size(15.dp))
+                        Image(painterResource(R.drawable.ic_google_g), contentDescription = null, modifier = Modifier.size(16.dp))
                     }
-                    Spacer(Modifier.width(10.dp))
+                    Spacer(Modifier.width(8.dp))
                 }
                 Text(if (busy) "Memeriksa akun..." else "Masuk dengan Google", style = MaterialTheme.typography.labelLarge)
             }
             LastCrashDiagnosticCard()
-       
         }
     }
 }
@@ -202,6 +205,7 @@ fun ProfileScreen(
     onLogout: () -> Unit
 ) {
     var confirm by remember { mutableStateOf(false) }
+    val isDark = themeMode == ThemeMode.DARK
     Page {
         item { ScreenTitle("Profil") }
         item {
@@ -224,22 +228,44 @@ fun ProfileScreen(
         }
         item {
             Column {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 56.dp)
+                        .toggleable(
+                            value = isDark,
+                            role = Role.Switch,
+                            onValueChange = { onToggleTheme(if (it) ThemeMode.DARK else ThemeMode.LIGHT) }
+                        )
+                        .padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Text("Tampilan gelap", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                     Switch(
-                        checked = themeMode == ThemeMode.DARK,
-                        onCheckedChange = { onToggleTheme(if (it) ThemeMode.DARK else ThemeMode.LIGHT) },
+                        checked = isDark,
+                        onCheckedChange = null,
                         thumbContent = {},
                         colors = SwitchDefaults.colors(
-                            checkedThumbColor = Color.White, checkedTrackColor = SipantauThemeTokens.status.brand,
-                            uncheckedThumbColor = Color.White, uncheckedBorderColor = Color.Transparent
+                            checkedThumbColor = Color.White,
+                            checkedTrackColor = SipantauThemeTokens.status.brand,
+                            uncheckedThumbColor = Color.White,
+                            uncheckedBorderColor = Color.Transparent
                         )
                     )
                 }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
         }
         item { LastCrashDiagnosticCard() }
-        item { SecondaryFlatButton("Keluar", onClick = { confirm = true }, contentColor = SipantauThemeTokens.status.dangerText, modifier = Modifier.testTag("logout")) }
+        item {
+            SecondaryFlatButton(
+                "Keluar",
+                onClick = { confirm = true },
+                contentColor = SipantauThemeTokens.status.dangerText,
+                modifier = Modifier.padding(top = 12.dp).testTag("logout")
+            )
+        }
         item {
             Text(
                 "Versi ${BuildConfig.VERSION_NAME}",

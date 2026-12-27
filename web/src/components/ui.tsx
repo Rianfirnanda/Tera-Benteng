@@ -1,5 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { useStorageUrl } from "../lib/hooks/useStorageUrl";
 import type { Division, VerificationStatus } from "../lib/types";
 import Icon, { type IconName } from "./Icon";
@@ -71,6 +70,34 @@ export function Notice({ tone, children }: { tone: "success" | "danger" | "warni
   );
 }
 
+export function FieldError({ id, children }: { id: string; children?: string | null }) {
+  if (!children) return null;
+  return (
+    <p id={id} role="alert" className="mt-1 flex items-start gap-1.5 text-sm font-medium text-danger-text">
+      <Icon name="error" size={16} className="mt-0.5 shrink-0" />
+      <span>{children}</span>
+    </p>
+  );
+}
+
+/** Placeholder loading statis (tanpa animasi loop) agar tata letak tidak melompat. */
+export function SkeletonRows({ rows = 4 }: { rows?: number }) {
+  const widths = ["w-2/5", "w-1/2", "w-1/3", "w-3/5"];
+  return (
+    <div role="status" aria-label="Memuat data" className="divide-y divide-outline-variant">
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="row flex items-center justify-between gap-4">
+          <div className="min-w-0 flex-1 space-y-2">
+            <div className={`h-4 rounded bg-surface-2 ${widths[i % widths.length]}`} />
+            <div className="h-3 w-1/4 rounded bg-surface-2" />
+          </div>
+          <div className="h-5 w-20 shrink-0 rounded bg-surface-2" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function Empty({ children }: { children: ReactNode }) {
   return <div className="px-4 py-10 text-center text-sm text-muted">{children}</div>;
 }
@@ -131,24 +158,130 @@ export function Modal({
   wide?: boolean;
   children: ReactNode;
 }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const titleId = useId();
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-  return createPortal(
-    <div className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-ink/55 p-3" role="dialog" aria-modal="true" aria-label={title}>
-      <div className={`my-3 w-full ${wide ? "max-w-2xl" : "max-w-md"} rounded-lg bg-surface`}>
-        <div className="modal-head">
-          <h2>{title}</h2>
-          <button type="button" onClick={onClose} aria-label="Tutup" className="grid h-11 w-11 place-items-center rounded hover:bg-ink/10">
-            <Icon name="close" size={20} />
-          </button>
-        </div>
-        <div className="space-y-4 p-4 sm:p-5">{children}</div>
+    const el = ref.current;
+    const prevFocus = document.activeElement as HTMLElement | null;
+    if (el && !el.open) el.showModal();
+    return () => {
+      if (el?.open) el.close();
+      prevFocus?.focus?.();
+    };
+  }, []);
+
+  return (
+    <dialog
+      ref={ref}
+      aria-labelledby={titleId}
+      onCancel={(e) => {
+        e.preventDefault();
+        onCloseRef.current();
+      }}
+      onClick={(e) => {
+        if (e.target === ref.current) onCloseRef.current();
+      }}
+      className={`tb-dialog m-auto max-h-[calc(100dvh-24px)] w-[calc(100%-24px)] ${wide ? "max-w-2xl" : "max-w-md"} overflow-y-auto rounded-lg border border-outline-variant bg-surface p-0 text-ink`}
+    >
+      <div className="modal-head">
+        <h2 id={titleId}>{title}</h2>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Tutup"
+          className="grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded hover:bg-ink/10 focus-visible:-outline-offset-2"
+        >
+          <Icon name="close" size={20} />
+        </button>
       </div>
-    </div>,
-    document.body,
+      <div className="space-y-4 p-4 sm:p-5">{children}</div>
+    </dialog>
+  );
+}
+
+/** Dialog konfirmasi pengganti window.confirm agar konsisten dengan tema & aksesibel. */
+export function ConfirmDialog({
+  title,
+  description,
+  confirmLabel,
+  cancelLabel = "Batal",
+  tone = "primary",
+  busy = false,
+  onConfirm,
+  onCancel,
+}: {
+  title: string;
+  description?: string;
+  confirmLabel: string;
+  cancelLabel?: string;
+  tone?: "primary" | "danger";
+  busy?: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}) {
+  return (
+    <Modal title={title} onClose={() => !busy && onCancel()}>
+      {description && <p className="text-[15px] leading-6 text-muted">{description}</p>}
+      <div className="grid gap-3 sm:grid-cols-2">
+        <button type="button" disabled={busy} onClick={onCancel} className="btn-secondary">
+          {cancelLabel}
+        </button>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={onConfirm}
+          className={tone === "danger" ? "btn-danger" : "btn-primary"}
+        >
+          {busy ? "Memproses..." : confirmLabel}
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
+function PhotoLightbox({ url, alt, onClose }: { url: string; alt: string; onClose: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
+  useEffect(() => {
+    const el = ref.current;
+    const prevFocus = document.activeElement as HTMLElement | null;
+    if (el && !el.open) el.showModal();
+    return () => {
+      if (el?.open) el.close();
+      prevFocus?.focus?.();
+    };
+  }, []);
+
+  return (
+    <dialog
+      ref={ref}
+      aria-label={alt}
+      onCancel={(e) => {
+        e.preventDefault();
+        onCloseRef.current();
+      }}
+      onClick={(e) => {
+        if (e.target === ref.current) onCloseRef.current();
+      }}
+      className="tb-lightbox m-auto max-h-dvh w-full max-w-none overflow-visible border-0 bg-transparent p-4"
+    >
+      <div className="relative flex min-h-[calc(100dvh-32px)] flex-col items-center justify-center" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Tutup foto"
+          className="fixed right-4 top-4 z-10 grid min-h-[44px] min-w-[44px] cursor-pointer place-items-center rounded bg-surface text-ink hover:bg-surface-2 focus-visible:outline-white"
+        >
+          <Icon name="close" size={20} />
+        </button>
+        <img src={url} alt={alt} className="max-h-[90dvh] max-w-full rounded object-contain" />
+      </div>
+    </dialog>
   );
 }
 
@@ -165,20 +298,10 @@ export function Photo({ path, alt, className = "h-64", hug = false }: { path?: s
   }
   return (
     <>
-      <button type="button" onClick={() => setZoom(true)} className={hug ? "block max-w-full" : "block w-full"} title="Perbesar">
+      <button type="button" onClick={() => setZoom(true)} className={`cursor-zoom-in ${hug ? "block max-w-full" : "block w-full"}`} aria-label={`Perbesar foto ${alt}`}>
         <img src={url} alt={alt} className={`rounded-md object-contain ${hug ? "w-auto max-w-full" : "w-full bg-surface-2"} ${className}`} />
       </button>
-      {zoom && createPortal(
-        <button
-          type="button"
-          onClick={() => setZoom(false)}
-          aria-label="Tutup foto"
-          className="fixed inset-0 z-[60] grid cursor-zoom-out place-items-center bg-ink/90 p-4"
-        >
-          <img src={url} alt={alt} className="max-h-[94vh] max-w-full object-contain" />
-        </button>,
-        document.body,
-      )}
+      {zoom && <PhotoLightbox url={url} alt={alt} onClose={() => setZoom(false)} />}
     </>
   );
 }

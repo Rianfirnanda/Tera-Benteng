@@ -81,8 +81,8 @@ fun CheckInScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     when {
                         searching -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
-                        problem == null -> Icon(Icons.Rounded.CheckCircle, null, tint = status.successText, modifier = Modifier.size(28.dp))
-                        else -> Icon(Icons.Rounded.LocationOff, null, tint = status.dangerText, modifier = Modifier.size(28.dp))
+                        problem == null -> Icon(Icons.Rounded.CheckCircle, null, tint = status.successText, modifier = Modifier.size(24.dp))
+                        else -> Icon(Icons.Rounded.LocationOff, null, tint = status.dangerText, modifier = Modifier.size(24.dp))
                     }
                     Spacer(Modifier.width(12.dp))
                     Text(

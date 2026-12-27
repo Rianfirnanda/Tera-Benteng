@@ -207,14 +207,14 @@ fun LiveQrScannerView(
                 )
         )
 
-        // Bottom caption pill
+        // Bottom caption box
         Box(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 10.dp)
-                .clip(CircleShape)
-                .background(Color(0xBF0F1B2D))
-                .padding(horizontal = 12.dp, vertical = 5.dp)
+                .padding(bottom = 12.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(Color(0xCC0D1B2E))
+                .padding(horizontal = 12.dp, vertical = 8.dp)
         ) {
             Text(
                 text = hintText,
@@ -233,9 +233,10 @@ fun LiveQrScannerView(
                 },
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(6.dp)
+                    .padding(8.dp)
+                    .size(48.dp)
                     .clip(CircleShape)
-                    .background(Color(0x990F1B2D))
+                    .background(Color(0xCC0D1B2E))
                     .testTag("qr_scanner_torch_button")
             ) {
                 Icon(

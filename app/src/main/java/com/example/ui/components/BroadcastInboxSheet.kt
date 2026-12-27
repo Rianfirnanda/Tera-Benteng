@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -34,6 +35,7 @@ fun BroadcastInboxSheet(
         containerColor = MaterialTheme.colorScheme.surface
     ) {
         LazyColumn(
+            modifier = Modifier.navigationBarsPadding(),
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -47,7 +49,7 @@ fun BroadcastInboxSheet(
                     )
                 }
             }
-            if (notifications.isEmpty()) item { EmptyText("Belum ada pengumuman.") }
+            if (notifications.isEmpty()) item { EmptyText("Belum ada pengumuman") }
             itemsIndexed(notifications, key = { i, n -> "${n.id}_$i" }) { _, n ->
                 FlatCard {
                     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {

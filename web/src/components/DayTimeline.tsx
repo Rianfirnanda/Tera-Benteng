@@ -7,24 +7,31 @@ import { StatusChip, divisionLabel } from "./ui";
 
 const KIND: Record<Report["verificationStatus"], SealKind> = { APPROVED: "done", PENDING: "waiting", REJECTED: "redo" };
 
-/** "07.10 WIB" menjadi 7,17. */
-const hourOf = (label: string) => {
+/** "07.10 WIB" menjadi menit dari tengah malam (0..1439). */
+const minutesOf = (label: string) => {
   const [h = 0, m = 0] = clock(label).split(/[.:]/).map(Number);
-  return h + m / 60;
+  return h * 60 + m;
 };
-const nowInWib = () => hourOf(new Date().toLocaleTimeString("en-GB", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit" }));
+const hourOf = (label: string) => minutesOf(label) / 60;
+const nowMinutesInWib = () =>
+  minutesOf(new Date().toLocaleTimeString("en-GB", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit" }));
+const formatClockMinutes = (total: number) => {
+  const safe = ((Math.round(total) % 1440) + 1440) % 1440;
+  return `${String(Math.floor(safe / 60)).padStart(2, "0")}.${String(safe % 60).padStart(2, "0")}`;
+};
 
 /** Jarak antartanda minimal (persen), supaya laporan yang berdekatan tidak saling menutup. */
 const GAP = 5;
 
 /** Garis waktu hari ini: satu baris per titik, satu cap per laporan. Jeda kosong langsung kelihatan. */
 export default function DayTimeline({ points, reports }: { points: Point[]; reports: Report[] }) {
-  const [now, setNow] = useState(nowInWib);
+  const [nowMinutes, setNowMinutes] = useState(nowMinutesInWib);
   useEffect(() => {
-    const t = window.setInterval(() => setNow(nowInWib()), 60_000);
+    const t = window.setInterval(() => setNowMinutes(nowMinutesInWib()), 60_000);
     return () => window.clearInterval(t);
   }, []);
 
+  const now = nowMinutes / 60;
   const groups = groupPoints(points, reports);
   const hours = groups.flatMap((g) => g.rows.flatMap((r) => r.done.map((d) => hourOf(d.timeLabel))));
   const from = Math.floor(Math.min(6, ...hours) / 2) * 2;
@@ -45,25 +52,34 @@ export default function DayTimeline({ points, reports }: { points: Point[]; repo
 
   return (
     <div className="timeline">
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 px-4 pb-2 text-sm text-muted @2xl:px-6" aria-label="Keterangan cap">
+        <span className="inline-flex items-center gap-1.5"><Seal kind="done" size={16} />Diterima</span>
+        <span className="inline-flex items-center gap-1.5"><Seal kind="waiting" size={16} />Perlu dicek</span>
+        <span className="inline-flex items-center gap-1.5"><Seal kind="redo" size={16} />Diminta ulang</span>
+      </div>
       <div className="timeline-row !min-h-0 !py-0 text-[13px] text-muted" aria-hidden="true">
         <div className="timeline-track !h-8 !min-h-0">
-          {ticks.filter((h) => nowAt === null || Math.abs(at(h) - nowAt) > 12).map((h) => <span key={h} className="absolute bottom-1 -translate-x-1/2" style={{ left: `${at(h)}%` }}>{String(h).padStart(2, "0")}</span>)}
+          {ticks.filter((h) => nowAt === null || Math.abs(at(h) - nowAt) > 12).map((h) => (
+            <span key={h} className="absolute bottom-1 -translate-x-1/2 tabular-nums" style={{ left: `${at(h)}%` }}>
+              {String(h).padStart(2, "0")}
+            </span>
+          ))}
           {nowAt !== null && (
-            <span className="absolute bottom-0 -translate-x-1/2 rounded-sm bg-ink px-1.5 leading-6 text-white" style={{ left: `${nowAt}%` }}>
-              {String(Math.floor(now)).padStart(2, "0")}.{String(Math.round((now % 1) * 60)).padStart(2, "0")}
+            <span className="absolute bottom-0 -translate-x-1/2 rounded-sm bg-ink px-1.5 leading-6 text-white tabular-nums" style={{ left: `${nowAt}%` }}>
+              {formatClockMinutes(nowMinutes)}
             </span>
           )}
         </div>
       </div>
       {groups.map(({ division, rows }) => (
         <section key={division} aria-label={divisionLabel(division)}>
-          <h3 className="px-4 pb-1 pt-4 text-sm font-bold text-primary @2xl:px-6">{divisionLabel(division)}</h3>
+          <h3 className="px-4 pb-1 pt-4 text-sm font-semibold text-primary @2xl:px-6">{divisionLabel(division)}</h3>
           <ul>
             {rows.map(({ point, done, result, latest }) => (
-              <li key={point.id} className={`timeline-row ${latest ? "hover:bg-surface-2" : ""}`}>
+              <li key={point.id} className={`timeline-row transition-colors duration-150 ${latest ? "hover:bg-surface-2" : ""}`}>
                 <div className="min-w-0">
                   {latest ? (
-                    <Link to={`/laporan-tugas?id=${latest.id}`} className="block truncate font-semibold after:absolute after:inset-0">{point.title}</Link>
+                    <Link to={`/laporan-tugas?id=${latest.id}`} className="block truncate font-semibold after:absolute after:inset-0 focus-visible:outline-offset-2">{point.title}</Link>
                   ) : <span className="block truncate font-semibold">{point.title}</span>}
                   <span className="block truncate text-sm text-muted">{latest ? latest.userName : point.area}</span>
                 </div>
@@ -73,16 +89,18 @@ export default function DayTimeline({ points, reports }: { points: Point[]; repo
                   {nowAt !== null && <i className="absolute inset-y-0 w-0.5 -translate-x-1/2 bg-ink" style={{ left: `${nowAt}%` }} />}
                   {place(done).map(({ report, left }) => {
                     const text = `${clock(report.timeLabel)}, ${report.userName}: ${MARK[report.verificationStatus].label}`;
+                    const tipAlign = left < 12 ? "left-0 translate-x-0" : left > 88 ? "left-auto right-0 translate-x-0" : "";
                     return (
-                      <Link key={report.id} to={`/laporan-tugas?id=${report.id}`} title={text} aria-label={`${point.title}, ${text}`} style={{ left: `${left}%` }} className="timeline-mark">
-                        <Seal kind={KIND[report.verificationStatus]} size={26} />
+                      <Link key={report.id} to={`/laporan-tugas?id=${report.id}`} aria-label={`${point.title}, ${text}`} style={{ left: `${left}%` }} className="timeline-mark">
+                        <Seal kind={KIND[report.verificationStatus]} size={24} />
+                        <span className={`timeline-tip ${tipAlign}`} aria-hidden="true">{text}</span>
                       </Link>
                     );
                   })}
                 </div>
                 <div className="flex flex-col items-end text-right @2xl:items-start @2xl:text-left">
                   <StatusChip label={result.label} icon={result.icon} tone={result.tone} />
-                  <span className="text-sm text-muted">{latest ? `Terakhir ${clock(latest.timeLabel)}` : "Belum ada laporan"}</span>
+                  <span className="text-sm text-muted tabular-nums">{latest ? `Terakhir ${clock(latest.timeLabel)}` : "Belum ada laporan"}</span>
                 </div>
               </li>
             ))}

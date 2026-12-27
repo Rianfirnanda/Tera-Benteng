@@ -26,6 +26,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -107,7 +109,7 @@ fun GroupRow(
 ) {
     Column(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = inset, vertical = 10.dp),
+            Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = inset, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -160,7 +162,7 @@ fun StatusChip(label: String, icon: ImageVector, tone: StatusTone, modifier: Mod
         StatusTone.PRIMARY -> MaterialTheme.colorScheme.primary
         StatusTone.NEUTRAL -> MaterialTheme.colorScheme.onSurfaceVariant
     }
-    Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+    Row(modifier.semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(18.dp))
         Text(label, style = MaterialTheme.typography.labelMedium, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
@@ -168,7 +170,7 @@ fun StatusChip(label: String, icon: ImageVector, tone: StatusTone, modifier: Mod
 
 /** Kotak tanda seperti di lembar kontrol: kosong, dikerjakan, selesai, atau perlu diulang. */
 @Composable
-fun TaskMark(status: TaskStatus, size: Dp = 32.dp) {
+fun TaskMark(status: TaskStatus, size: Dp = 32.dp, contentDescription: String? = status.label) {
     val colors = SipantauThemeTokens.status
     val scheme = MaterialTheme.colorScheme
     val (icon, tint, line) = when (status) {
@@ -179,10 +181,21 @@ fun TaskMark(status: TaskStatus, size: Dp = 32.dp) {
     }
     val shape = RoundedCornerShape(4.dp)
     Box(
-        Modifier.size(size).clip(shape).background(if (status == TaskStatus.DONE) colors.success else scheme.surface).border(2.dp, line, shape),
+        Modifier.size(size).clip(shape).background(if (status == TaskStatus.DONE) colors.success else scheme.surface).border(2.dp, line, shape)
+            .semantics { if (contentDescription != null) this.contentDescription = contentDescription },
         contentAlignment = Alignment.Center
     ) {
-        if (icon != null) Icon(icon, contentDescription = status.label, tint = tint, modifier = Modifier.size(size * 0.65f))
+        if (icon != null) Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(size * 0.65f))
+    }
+}
+
+/** Garis tiga warna logo BPS: biru, hijau, oranye. */
+@Composable
+fun BpsTricolorBar(modifier: Modifier = Modifier) {
+    Row(modifier.fillMaxWidth().height(4.dp)) {
+        Box(Modifier.weight(1f).fillMaxHeight().background(Color(0xFF0093DD)))
+        Box(Modifier.weight(1f).fillMaxHeight().background(Color(0xFF68B92E)))
+        Box(Modifier.weight(1f).fillMaxHeight().background(Color(0xFFEB891B)))
     }
 }
 
@@ -201,7 +214,7 @@ fun PrimaryFlatButton(
         enabled = enabled,
         modifier = modifier
             .fillMaxWidth()
-            .heightIn(min = 54.dp),
+            .heightIn(min = 52.dp),
         shape = MaterialTheme.shapes.medium,
         colors = ButtonDefaults.buttonColors(
             containerColor = containerColor,
@@ -217,7 +230,7 @@ fun PrimaryFlatButton(
             Icon(
                 imageVector = leadingIcon,
                 contentDescription = null,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(20.dp)
             )
             Spacer(modifier = Modifier.width(8.dp))
         }
@@ -238,7 +251,7 @@ fun SecondaryFlatButton(
     OutlinedButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.fillMaxWidth().heightIn(min = 54.dp),
+        modifier = modifier.fillMaxWidth().heightIn(min = 52.dp),
         shape = MaterialTheme.shapes.medium,
         border = BorderStroke(1.dp, contentColor.copy(alpha = if (enabled) 0.55f else 0.2f)),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = contentColor)
@@ -259,7 +272,7 @@ fun SectionHeader(
     onActionClick: (() -> Unit)? = null
 ) {
     Row(modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+        Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
         if (actionLabel != null && onActionClick != null) TextButton(onClick = onActionClick) { Text(actionLabel, style = MaterialTheme.typography.labelMedium) }
     }
 }
@@ -315,15 +328,16 @@ fun ScreenTitle(title: String, onBack: (() -> Unit)? = null) {
     Column(Modifier.fillMaxWidth()) {
         if (onBack != null) {
             Row(
-                Modifier.offset(x = (-8).dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onBack).heightIn(min = 48.dp).padding(end = 10.dp).testTag("back"),
+                Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onBack).heightIn(min = 48.dp).padding(end = 12.dp).testTag("back"),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(30.dp))
+                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
                 Text("Kembali", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary)
             }
         }
         Text(
-            title, modifier = Modifier.padding(top = if (onBack == null) 16.dp else 0.dp, bottom = 4.dp),
+            title,
+            modifier = Modifier.padding(top = if (onBack == null) 16.dp else 0.dp, bottom = 4.dp).semantics { heading() },
             style = MaterialTheme.typography.headlineMedium
         )
     }
@@ -357,8 +371,17 @@ fun EmptyText(text: String) {
 fun MessageBox(text: String, danger: Boolean = true, onClick: (() -> Unit)? = null) {
     val status = SipantauThemeTokens.status
     val bg = if (danger) MaterialTheme.colorScheme.errorContainer else status.warningContainer
-    FlatCard(containerColor = bg, onClick = onClick, contentPadding = PaddingValues(14.dp)) {
-        Text(text, style = MaterialTheme.typography.bodyMedium, color = if (danger) status.dangerText else status.warningText)
+    val fg = if (danger) status.dangerText else status.warningText
+    FlatCard(
+        modifier = Modifier.semantics(mergeDescendants = true) {},
+        containerColor = bg,
+        onClick = onClick,
+        contentPadding = PaddingValues(16.dp)
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Top) {
+            Icon(Icons.Rounded.ErrorOutline, contentDescription = null, tint = fg, modifier = Modifier.padding(top = 1.dp).size(20.dp))
+            Text(text, style = MaterialTheme.typography.bodyMedium, color = fg)
+        }
     }
 }
 
@@ -377,8 +400,8 @@ fun <T> Choices(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Un
                 contentColor = if (on) scheme.onPrimary else scheme.onSurface,
                 modifier = Modifier.weight(1f).fillMaxHeight().semantics { this.selected = on }
             ) {
-                Box(Modifier.heightIn(min = 50.dp).padding(horizontal = 4.dp, vertical = 6.dp), contentAlignment = Alignment.Center) {
-                    Text(label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center)
+                Box(Modifier.heightIn(min = 48.dp).padding(horizontal = 8.dp, vertical = 8.dp), contentAlignment = Alignment.Center) {
+                    Text(label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -437,7 +460,7 @@ fun SubmitButton(
     val scope = rememberCoroutineScope()
     var sending by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
-    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         error?.let { MessageBox(it) }
         if (sending && uploadProgress != null) FlatProgressBar(uploadProgress, indicatorColor = MaterialTheme.colorScheme.primary)
         PrimaryFlatButton(

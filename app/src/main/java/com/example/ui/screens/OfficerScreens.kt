@@ -1,25 +1,34 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.QrCodeScanner
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -33,9 +42,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import com.example.data.AttendanceState
 import com.example.data.CheckpointTask
@@ -47,7 +58,6 @@ import com.example.data.SopStandards
 import com.example.data.TaskStatus
 import com.example.data.UserProfile
 import com.example.data.WorkTime
-import com.example.ui.components.groupedItems
 import com.example.ui.components.Choices
 import com.example.ui.components.EmptyText
 import com.example.ui.components.FlatCard
@@ -58,17 +68,12 @@ import com.example.ui.components.PrimaryFlatButton
 import com.example.ui.components.ScreenTitle
 import com.example.ui.components.SecondaryFlatButton
 import com.example.ui.components.SectionHeader
-import com.example.ui.components.SubmitButton
 import com.example.ui.components.StatusChip
 import com.example.ui.components.StatusTone
+import com.example.ui.components.SubmitButton
 import com.example.ui.components.TaskMark
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.rounded.CheckCircle
-import androidx.compose.material.icons.rounded.Warning
-import androidx.compose.material3.Icon
-import androidx.compose.ui.graphics.Color
 import com.example.ui.components.VerificationStatusChip
+import com.example.ui.components.groupedItems
 import com.example.ui.components.rememberCamera
 import com.example.ui.theme.SipantauThemeTokens
 import java.io.File
@@ -96,7 +101,7 @@ fun OfficerHomeScreen(
 
     Page(top = 0.dp) {
         item {
-            HomeHeader(user.name, unread, onOpenNotifications) {
+            HomeHeader(user.name, unread, onOpenNotifications, subtitle = user.division.label) {
                 if (attendance.checkInTime == null) {
                     Text("Belum absen", style = MaterialTheme.typography.displaySmall)
                     PrimaryFlatButton(
@@ -125,8 +130,12 @@ fun OfficerHomeScreen(
                     style = MaterialTheme.typography.titleLarge
                 )
                 if (tasks.isNotEmpty()) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        tasks.sortedBy { it.routeOrder }.forEach { TaskMark(it.status, 28.dp) }
+                    FlowRow(
+                        modifier = Modifier.clearAndSetSemantics {},
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        tasks.sortedBy { it.routeOrder }.forEach { TaskMark(it.status, 28.dp, contentDescription = null) }
                     }
                     // Satu tombol utama per layar: sebelum absen, tombol utamanya "Absen masuk".
                     if (attendance.checkInTime == null) {
@@ -162,7 +171,7 @@ fun OfficerHomeScreen(
 
 @Composable
 private fun RowScope.TaskRow(task: CheckpointTask) {
-    TaskMark(task.status)
+    TaskMark(task.status, contentDescription = null)
     Column(Modifier.weight(1f)) {
         Text(task.title, style = MaterialTheme.typography.titleMedium)
         Text(
@@ -211,22 +220,26 @@ fun TaskDetailScreen(
         item { ScreenTitle(task.title, onBack = onBack) }
         item { Text("${task.area}, ${task.frequency.label.lowercase()}", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         if (task.status == TaskStatus.REJECTED) {
-            item { MessageBox("Perlu diulang: ${task.rejectionReason ?: "foto atau hasilnya belum sesuai."}") }
+            item { MessageBox("Perlu diulang: ${task.rejectionReason ?: "foto atau hasilnya belum sesuai"}") }
         }
 
         if (done) {
             item { StatusChip("Selesai, dikirim ${task.completedAt.orEmpty()}", Icons.Rounded.CheckCircle, StatusTone.SUCCESS) }
             if (!task.note.isNullOrBlank()) item { Text(task.note) }
-            listOfNotNull(task.beforePhotoPath, task.afterPhotoPath).forEach { path ->
-                item { LocalPhotoPreview(photoPath = path, height = 260.dp) }
+            task.beforePhotoPath?.let { path ->
+                item { LocalPhotoPreview(photoPath = path, contentDescription = "Foto sebelum ${task.title}", height = 260.dp) }
+            }
+            task.afterPhotoPath?.let { path ->
+                val desc = if (task.beforePhotoPath != null) "Foto sesudah ${task.title}" else "Foto bukti ${task.title}"
+                item { LocalPhotoPreview(photoPath = path, contentDescription = desc, height = 260.dp) }
             }
             return@Page
         }
 
         if (!unlocked) {
             item {
-                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Text("Pindai stiker QR di lokasi untuk mulai.", style = MaterialTheme.typography.bodyLarge)
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("Pindai stiker QR di lokasi untuk mulai", style = MaterialTheme.typography.bodyLarge)
                     PrimaryFlatButton("Scan QR", onClick = onScan, leadingIcon = Icons.Rounded.QrCodeScanner, modifier = Modifier.testTag("task_scan"))
                 }
             }
@@ -239,8 +252,8 @@ fun TaskDetailScreen(
             item { PhotoField("Foto sebelum", task.beforePhotoPath, "sebelum_${task.qrCode}") { onPhoto(true, it) } }
         }
         item {
-            FlatCard(contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 4.dp)) {
-                task.checklist.forEach { item ->
+            FlatCard(contentPadding = PaddingValues(vertical = 4.dp)) {
+                task.checklist.forEachIndexed { idx, item ->
                     Row(
                         Modifier.fillMaxWidth()
                             .toggleable(item.isChecked, role = Role.Checkbox) { onToggleItem(item.id) }
@@ -249,6 +262,9 @@ fun TaskDetailScreen(
                     ) {
                         Checkbox(checked = item.isChecked, onCheckedChange = null, modifier = Modifier.padding(8.dp))
                         Text(item.label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                    }
+                    if (idx < task.checklist.lastIndex) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     }
                 }
             }
@@ -266,10 +282,10 @@ fun TaskDetailScreen(
             val allChecked = task.checklist.all { it.isChecked }
             val needNote = !allChecked || (isPatrol && condition != "Aman")
             val missing = when {
-                task.proofMode == ProofMode.BEFORE_AFTER && task.beforePhotoPath == null -> "Ambil foto sebelum."
-                task.afterPhotoPath == null -> "Ambil foto bukti."
+                task.proofMode == ProofMode.BEFORE_AFTER && task.beforePhotoPath == null -> "Ambil foto sebelum"
+                task.afterPhotoPath == null -> "Ambil foto bukti"
                 needNote && note.trim().length < 3 ->
-                    if (allChecked) "Tulis di catatan apa yang terjadi." else "Centang semua, atau tulis di catatan kenapa belum."
+                    if (allChecked) "Tulis di catatan apa yang terjadi" else "Centang semua, atau tulis di catatan kenapa belum"
                 else -> null
             }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -301,15 +317,20 @@ fun PhotoField(label: String, path: String?, filePrefix: String, selfie: Boolean
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(label, style = MaterialTheme.typography.titleMedium)
         if (path != null) {
-            LocalPhotoPreview(photoPath = path, height = 240.dp, contentScale = ContentScale.Fit)
+            LocalPhotoPreview(photoPath = path, contentDescription = label, height = 240.dp, contentScale = ContentScale.Fit)
             SecondaryFlatButton("Foto ulang", onClick = open, leadingIcon = Icons.Rounded.CameraAlt, modifier = tag)
         } else {
-            FlatCard(containerColor = SipantauThemeTokens.status.surface2, onClick = open, modifier = tag) {
+            FlatCard(
+                containerColor = SipantauThemeTokens.status.surface2,
+                onClick = open,
+                modifier = tag.border(1.dp, MaterialTheme.colorScheme.outline, MaterialTheme.shapes.medium)
+            ) {
                 Column(
-                    Modifier.fillMaxWidth().padding(vertical = 14.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)
+                    Modifier.fillMaxWidth().padding(vertical = 20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(Icons.Rounded.CameraAlt, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(36.dp))
+                    Icon(Icons.Rounded.CameraAlt, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
                     Text("Ambil foto", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
                 }
             }
@@ -324,7 +345,7 @@ fun HistoryScreen(logs: List<ExecutionLogItem>, onBack: (() -> Unit)?) {
     var selected by remember { mutableStateOf<ExecutionLogItem?>(null) }
     Page {
         item { ScreenTitle("Riwayat", onBack = onBack) }
-        if (logs.isEmpty()) item { EmptyText("Belum ada laporan.") }
+        if (logs.isEmpty()) item { EmptyText("Belum ada laporan") }
         logs.take(200).groupBy { it.dateKey }.forEach { (day, list) ->
             item(key = "h_$day") { SectionHeader(WorkTime.labelForKey(day)) }
             groupedItems(list, key = { it.id }, onClick = { selected = it }) { log ->
@@ -342,7 +363,7 @@ fun HistoryScreen(logs: List<ExecutionLogItem>, onBack: (() -> Unit)?) {
             sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = MaterialTheme.colorScheme.surface
         ) {
-            Column(Modifier.verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 32.dp)) { ReportDetail(log) }
+            Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 32.dp)) { ReportDetail(log) }
         }
     }
 }
@@ -364,10 +385,15 @@ fun ReportDetail(log: ExecutionLogItem) {
         if (!log.rejectionReason.isNullOrBlank()) MessageBox("Perlu diulang: ${log.rejectionReason}")
         log.beforePhotoPath?.let {
             Text("Sebelum", style = MaterialTheme.typography.titleMedium)
-            LocalPhotoPreview(photoPath = it, height = 320.dp, contentScale = ContentScale.Fit)
+            LocalPhotoPreview(photoPath = it, contentDescription = "Foto sebelum ${log.locationName}", height = 320.dp, contentScale = ContentScale.Fit)
             Text("Sesudah", style = MaterialTheme.typography.titleMedium)
         }
-        LocalPhotoPreview(photoPath = log.afterPhotoPath, height = 320.dp, contentScale = ContentScale.Fit)
+        LocalPhotoPreview(
+            photoPath = log.afterPhotoPath,
+            contentDescription = if (log.beforePhotoPath != null) "Foto sesudah ${log.locationName}" else "Foto bukti ${log.locationName}",
+            height = 320.dp,
+            contentScale = ContentScale.Fit
+        )
         Text("Checklist: ${log.checklistDone} dari ${log.checklistTotal}", style = MaterialTheme.typography.bodyLarge)
         if (log.summary.isNotBlank()) Text(log.summary, style = MaterialTheme.typography.bodyLarge)
     }
@@ -379,7 +405,7 @@ fun ScheduleScreen(user: UserProfile, shifts: List<ShiftScheduleItem>, onBack: (
     var showSteps by rememberSaveable { mutableStateOf(false) }
     Page {
         item { ScreenTitle("Jadwal", onBack = onBack) }
-        if (shifts.isEmpty()) item { EmptyText("Jadwal belum diisi Manajer.") }
+        if (shifts.isEmpty()) item { EmptyText("Jadwal belum diisi Manajer") }
         groupedItems(shifts, key = { it.id }) { s ->
             Column(Modifier.weight(1f)) {
                 Text(s.dayLabel, style = MaterialTheme.typography.titleMedium)
@@ -399,7 +425,7 @@ fun ScheduleScreen(user: UserProfile, shifts: List<ShiftScheduleItem>, onBack: (
             FlatCard {
                 Text("${step.no}. ${step.tahapan}", style = MaterialTheme.typography.titleMedium)
                 Text(step.waktu, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(6.dp))
+                Spacer(Modifier.height(8.dp))
                 Text(step.prosedur)
             }
         }

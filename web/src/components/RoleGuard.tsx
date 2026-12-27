@@ -18,7 +18,7 @@ export default function RoleGuard({ allow }: { allow: DashboardRole[] }) {
       <div className="grid h-full place-items-center p-10 text-center">
         <div>
           <h2>Akses ditolak</h2>
-          <p className="text-muted">Role {role} tidak diizinkan membuka halaman ini.</p>
+          <p className="mt-1 text-muted">Akun Anda tidak memiliki akses ke halaman ini</p>
         </div>
       </div>
     );

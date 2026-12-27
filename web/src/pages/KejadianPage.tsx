@@ -6,7 +6,7 @@ import { COLLECTIONS, type IncidentTicketDoc, type WithId } from "../lib/types";
 import { errorText } from "../lib/errors";
 import { formatDateTime } from "../utils/date";
 import { googleMapsUrl, parseCoordPair } from "../utils/office";
-import { Empty, Notice, PageHeader, Photo, StatusChip, Tabs } from "../components/ui";
+import { ConfirmDialog, Empty, Notice, PageHeader, Photo, SkeletonRows, StatusChip, Tabs } from "../components/ui";
 
 function PriorityChip({ t }: { t: IncidentTicketDoc }) {
   if (t.resolved) return <StatusChip label="Selesai" icon="check" tone="success" />;
@@ -22,18 +22,20 @@ export default function KejadianPage() {
     [],
   );
   const [view, setView] = useState<"OPEN" | "DONE">("OPEN");
+  const [confirming, setConfirming] = useState<WithId<IncidentTicketDoc> | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [failed, setFailed] = useState<string | null>(null);
   const list = data.filter((t) => t.resolved === (view === "DONE"));
 
   async function resolve(t: WithId<IncidentTicketDoc>) {
-    if (!window.confirm(`Tandai "${t.title}" di ${t.location} sudah selesai ditangani?`)) return;
     setBusy(t.id);
     setFailed(null);
     try {
       await updateDoc(doc(db, COLLECTIONS.incidentTickets, t.id), { resolved: true, updatedAt: serverTimestamp() });
+      setConfirming(null);
     } catch (e) {
       setFailed(errorText(e));
+      setConfirming(null);
     } finally {
       setBusy(null);
     }
@@ -52,8 +54,10 @@ export default function KejadianPage() {
       />
       {error && <Notice tone="warning">Data gagal dimuat. Muat ulang halaman.</Notice>}
       {failed && <Notice tone="danger">{failed}</Notice>}
-      {loading ? <Empty>Memuat...</Empty> : list.length === 0 ? (
-        <Empty>{view === "OPEN" ? "Tidak ada kejadian yang perlu ditangani." : "Belum ada kejadian."}</Empty>
+      {loading ? (
+        <div className="panel"><SkeletonRows rows={4} /></div>
+      ) : list.length === 0 ? (
+        <div className="panel"><Empty>{view === "OPEN" ? "Tidak ada kejadian yang perlu ditangani" : "Belum ada kejadian"}</Empty></div>
       ) : (
         <ul className="panel divide-y divide-outline-variant">
           {list.map((t) => {
@@ -74,7 +78,7 @@ export default function KejadianPage() {
                 </div>
                 <div className={t.photoRef ? "" : "hidden @4xl:block"}>{t.photoRef && <Photo path={t.photoRef} alt={t.title} className="h-48 @lg:h-32" />}</div>
                 {!t.resolved && (
-                  <button type="button" disabled={busy === t.id} onClick={() => resolve(t)} className="btn-primary @lg:w-auto @lg:justify-self-start @4xl:w-full">
+                  <button type="button" disabled={busy === t.id} onClick={() => setConfirming(t)} className="btn-primary @lg:w-auto @lg:justify-self-start @4xl:w-full">
                     {busy === t.id ? "Menyimpan..." : "Tandai selesai"}
                   </button>
                 )}
@@ -82,6 +86,16 @@ export default function KejadianPage() {
             );
           })}
         </ul>
+      )}
+      {confirming && (
+        <ConfirmDialog
+          title="Tandai kejadian selesai?"
+          description={`"${confirming.title}" di ${confirming.location} sudah selesai ditangani?`}
+          confirmLabel="Tandai selesai"
+          busy={busy === confirming.id}
+          onCancel={() => setConfirming(null)}
+          onConfirm={() => resolve(confirming)}
+        />
       )}
     </div>
   );

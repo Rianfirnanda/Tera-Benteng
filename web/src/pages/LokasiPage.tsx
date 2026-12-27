@@ -19,7 +19,8 @@ import {
   MapSmoothCenter,
   useMapLayerMode,
 } from "../components/MapBase";
-import { Empty, Notice, PageHeader } from "../components/ui";
+import { useTheme } from "../lib/theme";
+import { FieldError, Notice, PageHeader, SkeletonRows } from "../components/ui";
 
 function MapClickPicker({
   onPick,
@@ -37,9 +38,18 @@ function MapClickPicker({
   return null;
 }
 
+type LokasiFieldErrors = {
+  siteName?: string;
+  radius?: string;
+  lat?: string;
+  lng?: string;
+};
+
 export default function LokasiPage() {
   const { firebaseUser, role } = useAuth();
   const isManager = role === "MANAGER";
+  const [theme] = useTheme();
+  const pinColor = theme === "tera" ? "#0D4F45" : "#0B5C9E";
   const live = useOfficeConfig();
   const [layerMode, setLayerMode] = useMapLayerMode();
 
@@ -52,6 +62,7 @@ export default function LokasiPage() {
   const [locating, setLocating] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<LokasiFieldErrors>({});
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
@@ -74,21 +85,26 @@ export default function LokasiPage() {
       ? parsedRadius
       : live.geofenceRadiusMeters;
 
+  function clearField(key: keyof LokasiFieldErrors) {
+    setFieldErrors((prev) => (prev[key] ? { ...prev, [key]: undefined } : prev));
+  }
+
   function handleLatChange(raw: string) {
     const pair = parseCoordPair(raw);
     if (pair) {
       setLatText(String(pair.lat));
       setLngText(String(pair.lng));
+      setFieldErrors((prev) => ({ ...prev, lat: undefined, lng: undefined }));
       setError(null);
-      
       return;
     }
     setLatText(raw);
+    clearField("lat");
   }
 
   function handleUseCurrentLocation() {
     if (!navigator.geolocation) {
-      setError("Browser tidak mendukung pembacaan GPS (Geolocation).");
+      setError("Browser tidak mendukung pembacaan lokasi GPS.");
       return;
     }
     setLocating(true);
@@ -98,6 +114,7 @@ export default function LokasiPage() {
       (pos) => {
         setLatText(pos.coords.latitude.toFixed(6));
         setLngText(pos.coords.longitude.toFixed(6));
+        setFieldErrors((prev) => ({ ...prev, lat: undefined, lng: undefined }));
         setNotice("Lokasi Anda sudah dipilih. Tekan Simpan.");
         setLocating(false);
       },
@@ -112,6 +129,7 @@ export default function LokasiPage() {
   function pick(lat: number, lng: number) {
     setLatText(String(lat));
     setLngText(String(lng));
+    setFieldErrors((prev) => ({ ...prev, lat: undefined, lng: undefined }));
     setNotice(null);
   }
 
@@ -121,19 +139,41 @@ export default function LokasiPage() {
 
     const cleanSiteId = siteId.trim();
     const cleanSiteName = siteName.trim();
+    const errs: LokasiFieldErrors = {};
+    if (!Number.isFinite(parsedRadius) || parsedRadius < 10 || parsedRadius > 5000) {
+      errs.radius = "Isi antara 10 sampai 5000 meter";
+    }
     if (cleanSiteId.length < 2 || cleanSiteName.length < 2) {
-      setError("Nama kantor belum diisi.");
-      return;
+      errs.siteName = "Nama kantor minimal 2 karakter";
     }
     if (!isValidLatLng(parsedLat, parsedLng)) {
-      setError("Koordinat tidak valid. Contoh: -3.719684, 102.317756");
-      return;
+      if (!Number.isFinite(parsedLat) || parsedLat < -90 || parsedLat > 90) {
+        errs.lat = "Lintang tidak valid, contoh: -3.719684";
+      }
+      if (!Number.isFinite(parsedLng) || parsedLng < -180 || parsedLng > 180) {
+        errs.lng = "Bujur tidak valid, contoh: 102.317756";
+      }
+      if (!errs.lat && !errs.lng) {
+        errs.lat = "Koordinat tidak valid";
+      }
     }
-    if (!Number.isFinite(parsedRadius) || parsedRadius < 10 || parsedRadius > 5000) {
-      setError("Jarak harus antara 10 sampai 5000 meter.");
+
+    if (Object.keys(errs).length > 0) {
+      setFieldErrors(errs);
+      setError(null);
+      setNotice(null);
+      const firstId = errs.radius
+        ? "cfg-radius"
+        : errs.siteName
+          ? "cfg-site-name"
+          : errs.lat
+            ? "cfg-lat"
+            : "cfg-lng";
+      document.getElementById(firstId)?.focus();
       return;
     }
 
+    setFieldErrors({});
     setSaving(true);
     setError(null);
     setNotice(null);
@@ -147,7 +187,7 @@ export default function LokasiPage() {
         updatedBy: firebaseUser.uid,
         updatedAt: serverTimestamp(),
       });
-      setNotice("Lokasi kantor disimpan.");
+      setNotice("Lokasi kantor disimpan");
     } catch (err) {
       setError(errorText(err));
     } finally {
@@ -155,41 +195,96 @@ export default function LokasiPage() {
     }
   }
 
-  if (live.loading) return <Empty>Memuat...</Empty>;
+  if (live.loading) {
+    return (
+      <div className="space-y-4">
+        <PageHeader title="Lokasi kantor" />
+        <div className="panel"><SkeletonRows rows={4} /></div>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4">
       <PageHeader title="Lokasi kantor" />
       <p className="text-muted">Petugas hanya bisa absen di dalam lingkaran ini. Klik peta atau geser pin untuk memindahkan.</p>
       {live.error && <Notice tone="warning">Pengaturan gagal dimuat. Muat ulang halaman.</Notice>}
-      <div className="relative h-[46vh] min-h-[300px] w-full overflow-hidden rounded-md border border-outline">
+      <div
+        role="region"
+        aria-label="Peta batas lokasi kantor"
+        className="relative h-[46vh] min-h-[300px] w-full overflow-hidden rounded-md border border-outline"
+      >
         <MapContainer center={officeCenter} zoom={18} maxZoom={20} className="h-full w-full">
           <BaseMapLayers mode={layerMode} />
           <MapResizeGuard />
           <MapSmoothCenter lat={mapLat} lng={mapLng} zoom={18} />
           <MapControlBridge mode={layerMode} onChangeMode={setLayerMode} officeCenter={officeCenter} fitZoom={18} />
           <MapClickPicker enabled={isManager} onPick={pick} />
-          <Circle center={officeCenter} radius={mapRadius} pathOptions={{ color: "#005A9C", fillColor: "#005A9C", fillOpacity: 0.16, weight: 2 }} />
-          <DraggablePinMarker lat={mapLat} lng={mapLng} color="#005A9C" onMove={pick} />
+          <Circle center={officeCenter} radius={mapRadius} pathOptions={{ color: pinColor, fillColor: pinColor, fillOpacity: 0.16, weight: 2 }} />
+          <DraggablePinMarker lat={mapLat} lng={mapLng} color={pinColor} onMove={pick} />
         </MapContainer>
       </div>
-      <form onSubmit={handleSave} className="box space-y-4">
+      <p className="text-sm tabular-nums text-muted">
+        Titik aktif: {mapLat.toFixed(6)}, {mapLng.toFixed(6)} · radius {Math.round(mapRadius)} m
+      </p>
+      <form onSubmit={handleSave} noValidate className="box space-y-4">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           <div>
             <label htmlFor="cfg-radius" className="label">Jarak absen maksimal (m)</label>
-            <input id="cfg-radius" type="number" min={10} max={5000} required value={radiusText} onChange={(e) => setRadiusText(e.target.value)} className="input tabular-nums" />
+            <input
+              id="cfg-radius"
+              type="number"
+              min={10}
+              max={5000}
+              required
+              value={radiusText}
+              aria-invalid={Boolean(fieldErrors.radius)}
+              aria-describedby={fieldErrors.radius ? "cfg-radius-err" : undefined}
+              onChange={(e) => { setRadiusText(e.target.value); clearField("radius"); }}
+              className="input tabular-nums"
+            />
+            <FieldError id="cfg-radius-err">{fieldErrors.radius}</FieldError>
           </div>
           <div>
             <label htmlFor="cfg-site-name" className="label">Nama kantor</label>
-            <input id="cfg-site-name" required value={siteName} onChange={(e) => setSiteName(e.target.value)} className="input" />
+            <input
+              id="cfg-site-name"
+              required
+              value={siteName}
+              aria-invalid={Boolean(fieldErrors.siteName)}
+              aria-describedby={fieldErrors.siteName ? "cfg-site-name-err" : undefined}
+              onChange={(e) => { setSiteName(e.target.value); clearField("siteName"); }}
+              className="input"
+            />
+            <FieldError id="cfg-site-name-err">{fieldErrors.siteName}</FieldError>
           </div>
           <div>
             <label htmlFor="cfg-lat" className="label">Lintang</label>
-            <input id="cfg-lat" inputMode="decimal" required value={latText} onChange={(e) => handleLatChange(e.target.value)} className="input tabular-nums" />
+            <input
+              id="cfg-lat"
+              inputMode="decimal"
+              required
+              value={latText}
+              aria-invalid={Boolean(fieldErrors.lat)}
+              aria-describedby={fieldErrors.lat ? "cfg-lat-err" : undefined}
+              onChange={(e) => handleLatChange(e.target.value)}
+              className="input tabular-nums"
+            />
+            <FieldError id="cfg-lat-err">{fieldErrors.lat}</FieldError>
           </div>
           <div>
             <label htmlFor="cfg-lng" className="label">Bujur</label>
-            <input id="cfg-lng" inputMode="decimal" required value={lngText} onChange={(e) => setLngText(e.target.value)} className="input tabular-nums" />
+            <input
+              id="cfg-lng"
+              inputMode="decimal"
+              required
+              value={lngText}
+              aria-invalid={Boolean(fieldErrors.lng)}
+              aria-describedby={fieldErrors.lng ? "cfg-lng-err" : undefined}
+              onChange={(e) => { setLngText(e.target.value); clearField("lng"); }}
+              className="input tabular-nums"
+            />
+            <FieldError id="cfg-lng-err">{fieldErrors.lng}</FieldError>
           </div>
         </div>
         {notice && <Notice tone="success">{notice}</Notice>}

@@ -12,6 +12,7 @@
     --radius: 3px;
     --radius-md: 3px;
     --radius-lg: 6px;
+    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
     --card-border: rgb(var(--outline));
     --canvas: 233 239 246;
     --surface: 255 255 255;
@@ -65,9 +66,9 @@
     --secondary: 13 79 69;
     --secondary-container: 219 234 228;
     --secondary-on: 14 47 41;
-    --success: 26 130 82;
+    --success: 21 116 72;
     --success-container: 222 242 231;
-    --success-text: 17 100 63;
+    --success-text: 15 92 56;
     --warning: 244 180 38;
     --warning-container: 253 242 213;
     --warning-text: 126 78 0;
@@ -91,21 +92,21 @@
     font-variant-numeric: tabular-nums;
   }
   h1 {
-    @apply font-head text-[26px] font-extrabold leading-8 sm:text-[30px] sm:leading-9;
-    font-stretch: 114%;
+    @apply font-head text-[26px] font-bold leading-8 sm:text-[30px] sm:leading-9;
+    font-stretch: 112%;
     text-wrap: balance;
   }
   [data-theme="tera"] h1 {
     @apply text-[28px] font-semibold leading-[34px] sm:text-[34px] sm:leading-10;
     font-stretch: normal;
-    letter-spacing: -0.022em;
+    letter-spacing: -0.02em;
   }
   h2 {
     @apply font-head text-lg font-bold leading-6;
   }
   [data-theme="tera"] h2 {
     @apply text-xl font-semibold leading-7;
-    letter-spacing: -0.012em;
+    letter-spacing: -0.01em;
   }
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-primary;
@@ -120,6 +121,37 @@
   }
 }
 
+/* Skip link untuk navigasi keyboard. */
+.skip-link:not(:focus-visible) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+.skip-link:focus-visible {
+  @apply fixed left-3 top-3 z-[70] rounded bg-shell px-4 py-3 text-sm font-semibold text-white outline-2 outline-offset-2 outline-white;
+}
+
+/* Dialog & lightbox native dengan pembatasan scroll ke halaman di bawahnya. */
+dialog.tb-dialog:modal,
+dialog.tb-lightbox:modal {
+  overscroll-behavior: contain;
+}
+dialog.tb-dialog::backdrop,
+dialog.tb-lightbox::backdrop {
+  background: rgb(var(--ink) / 0.55);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+dialog.tb-lightbox::backdrop {
+  background: rgb(var(--ink) / 0.88);
+}
+
 .tb-pin-icon {
   background: transparent !important;
   border: none !important;
@@ -128,7 +160,7 @@
 .leaflet-popup-content-wrapper {
   border-radius: var(--radius) !important;
   border: 1px solid rgb(var(--outline));
-  box-shadow: 0 4px 16px rgba(15, 27, 45, 0.14) !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.08) !important;
 }
 
 .leaflet-popup-content {
@@ -143,8 +175,8 @@
 
 .leaflet-control-attribution {
   max-width: 100% !important;
-  font-size: 9px !important;
-  line-height: 1.25 !important;
+  font-size: 11px !important;
+  line-height: 1.3 !important;
   white-space: nowrap !important;
   overflow: hidden !important;
   text-overflow: ellipsis !important;
@@ -156,16 +188,16 @@
 
 @layer components {
   .card {
-    @apply min-w-0 rounded-md border bg-surface p-3.5 sm:p-4;
+    @apply min-w-0 rounded-md border bg-surface p-4;
     border-color: var(--card-border);
   }
   .card-pad-lg {
     @apply p-4 sm:p-5;
   }
 
-  /* Wadah daftar dan tabel. */
+  /* Wadah daftar dan tabel dengan hairline border halus agar terpisah dari canvas. */
   .panel {
-    @apply min-w-0 bg-surface;
+    @apply min-w-0 border border-outline-variant bg-surface;
   }
   .panel-title {
     @apply px-4 pb-3 pt-4;
@@ -175,7 +207,7 @@
   }
   /* Kotak isian dan rincian. */
   .box {
-    @apply min-w-0 bg-surface p-4 sm:p-5;
+    @apply min-w-0 border border-outline-variant bg-surface p-4 sm:p-5;
   }
   [data-theme="tera"] :is(.panel, .box) {
     @apply rounded-lg;
@@ -193,7 +225,17 @@
   .btn-success,
   .btn-danger,
   .btn-secondary {
-    @apply inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded px-4 text-[15px] font-bold transition-colors duration-150 active:opacity-85 disabled:cursor-not-allowed disabled:opacity-55;
+    @apply inline-flex min-h-[48px] w-full cursor-pointer items-center justify-center gap-2 rounded px-4 text-[15px] font-semibold transition-[color,background-color,border-color,opacity,transform] duration-150 active:opacity-85 disabled:cursor-not-allowed disabled:opacity-55;
+    transition-timing-function: var(--ease-out);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .btn:active:not(:disabled),
+    .btn-primary:active:not(:disabled),
+    .btn-success:active:not(:disabled),
+    .btn-danger:active:not(:disabled),
+    .btn-secondary:active:not(:disabled) {
+      transform: scale(0.985);
+    }
   }
   [data-theme="tera"] :is(.btn, .btn-primary, .btn-success, .btn-danger, .btn-secondary) {
     @apply px-5 font-semibold;
@@ -211,7 +253,7 @@
     @apply border-2 border-primary bg-surface text-primary hover:bg-primary-container;
   }
   [data-theme="tera"] .btn-secondary {
-    @apply border border-outline text-ink hover:border-primary hover:bg-surface;
+    @apply border border-outline text-ink hover:border-primary hover:bg-surface-2;
   }
   .btn-sm {
     @apply w-auto whitespace-nowrap;
@@ -221,20 +263,23 @@
   }
   /* Tautan teks yang tetap mudah ditekan di HP. */
   .tap {
-    @apply inline-flex min-h-[44px] items-center font-bold underline-offset-4 hover:underline sm:min-h-0;
+    @apply inline-flex min-h-[44px] cursor-pointer items-center font-semibold underline-offset-4 hover:underline sm:min-h-0;
   }
 
   /* 16 px di HP supaya iPhone tidak memperbesar halaman saat mengetik. */
   .input {
     @apply min-h-[48px] w-full rounded border border-outline bg-surface px-3 text-base text-ink placeholder:text-muted focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary sm:text-[15px];
   }
+  .input[aria-invalid="true"] {
+    @apply border-danger focus:border-danger focus:ring-danger;
+  }
   .label {
-    @apply mb-1 block text-sm font-bold text-ink;
+    @apply mb-1 block text-sm font-semibold text-ink;
   }
 
   /* Status: ikon + teks. */
   .status {
-    @apply inline-flex max-w-full shrink-0 items-center gap-1.5 whitespace-nowrap text-sm font-bold;
+    @apply inline-flex max-w-full shrink-0 items-center gap-1.5 whitespace-nowrap text-sm font-semibold;
   }
   .status-success { @apply text-success-text; }
   .status-warning { @apply text-warning-text; }
@@ -244,16 +289,17 @@
 
   /* Pilihan: di HP dibagi rata selebar layar, jadi tidak ada yang tersembunyi. */
   .tabs {
-    @apply flex w-full overflow-hidden rounded bg-surface sm:w-fit;
+    @apply flex w-full overflow-hidden rounded border border-outline bg-surface sm:w-fit;
   }
   .tab {
-    @apply min-h-[48px] flex-1 border-r border-outline-variant px-1.5 text-sm font-bold leading-[18px] text-ink last:border-r-0 hover:bg-surface-2 focus-visible:-outline-offset-2 sm:flex-none sm:whitespace-nowrap sm:px-4 sm:text-[15px];
+    @apply min-h-[48px] flex-1 cursor-pointer border-r border-outline-variant px-2 text-sm font-semibold leading-[18px] text-ink transition-colors duration-150 last:border-r-0 hover:bg-surface-2 focus-visible:-outline-offset-2 sm:flex-none sm:whitespace-nowrap sm:px-4 sm:text-[15px];
+    transition-timing-function: var(--ease-out);
   }
   .tab[aria-pressed="true"] {
     @apply bg-shell text-white;
   }
   [data-theme="tera"] .tabs {
-    @apply rounded-none border-b border-outline bg-transparent sm:gap-6;
+    @apply rounded-none border-x-0 border-t-0 border-b border-outline bg-transparent sm:gap-6;
   }
   [data-theme="tera"] .tab {
     @apply border-b-[3px] border-r-0 border-transparent px-1 font-semibold text-muted hover:bg-transparent hover:text-ink sm:px-0;
@@ -267,11 +313,11 @@
     @apply w-full text-left text-[15px];
   }
   .table-flat thead th {
-    @apply whitespace-nowrap border-l border-white/25 bg-primary px-4 py-2.5 align-bottom text-sm font-bold text-white first:border-l-0;
+    @apply whitespace-nowrap border-l border-white/25 bg-primary px-4 py-3 align-bottom text-sm font-semibold text-white first:border-l-0;
   }
   .table-flat tbody th,
   .table-flat td {
-    @apply border-b border-outline-variant px-4 py-2.5 align-middle;
+    @apply border-b border-outline-variant px-4 py-3 align-middle;
   }
   .table-flat tbody th {
     @apply text-left font-normal;
@@ -280,29 +326,30 @@
     @apply bg-shell;
   }
   .table-flat tr.col-no th {
-    @apply border-outline bg-surface-high py-0.5 text-center text-[13px] font-medium text-shell;
+    @apply border-outline bg-surface-high py-1 text-center text-[13px] font-medium text-shell;
   }
   .table-flat tr.group th {
-    @apply bg-surface-2 py-2 font-extrabold text-shell;
+    @apply bg-surface-2 py-2 font-bold text-shell;
   }
   .table-flat tfoot th,
   .table-flat tfoot td {
-    @apply border-y-2 border-shell px-4 py-2.5 text-left font-extrabold;
+    @apply border-y-2 border-shell px-4 py-3 text-left font-bold;
   }
   .table-flat tfoot td.text-right {
     text-align: right;
   }
   .source {
-    @apply px-4 py-2.5 text-[13px] text-muted;
+    @apply px-4 py-3 text-[13px] text-muted;
   }
   [data-theme="tera"] .table-flat thead th {
-    @apply border-b border-l-0 border-outline bg-transparent pb-2.5 pt-4 font-medium text-muted;
+    @apply border-b border-l-0 border-outline bg-transparent pb-3 pt-4 font-medium text-muted;
   }
   [data-theme="tera"] .table-flat thead th.is-today {
-    @apply font-bold text-primary;
+    @apply font-semibold text-primary;
   }
   [data-theme="tera"] .table-flat tbody tr {
-    @apply hover:bg-surface-2;
+    @apply transition-colors duration-150 hover:bg-surface-2;
+    transition-timing-function: var(--ease-out);
   }
   [data-theme="tera"] .table-flat :is(tbody th, td) {
     @apply py-3;
@@ -317,7 +364,7 @@
     @apply @2xl:pr-6;
   }
   [data-theme="tera"] .table-flat tfoot :is(th, td) {
-    @apply border-b-0 border-t border-outline py-3.5 font-semibold;
+    @apply border-b-0 border-t border-outline py-3 font-semibold;
   }
   [data-theme="tera"] :is(.col-no, .source, .bps-only) {
     display: none !important;
@@ -325,7 +372,7 @@
 
   /* Tiga warna logo BPS. */
   .tricolor {
-    @apply grid h-[5px] grid-cols-3;
+    @apply grid h-[4px] grid-cols-3;
   }
   .tricolor > :nth-child(1) { background: #0093dd; }
   .tricolor > :nth-child(2) { background: #68b92e; }
@@ -341,39 +388,42 @@
 
   /* Menu. */
   .count {
-    @apply inline-block min-w-[22px] rounded-sm px-1 text-center text-[13px] font-extrabold leading-[20px];
+    @apply inline-block min-w-[22px] rounded-sm px-1 text-center text-[13px] font-bold leading-[20px] tabular-nums;
   }
   [data-theme="tera"] .count {
-    @apply rounded-[7px] font-bold;
+    @apply rounded-[6px] font-semibold;
   }
   .popover {
     @apply absolute z-40 w-64 overflow-hidden rounded-md border border-outline bg-surface py-1 text-base font-normal text-ink;
-    box-shadow: 0 12px 28px -8px rgb(var(--ink) / 0.28);
+    box-shadow: 0 8px 24px rgb(var(--ink) / 0.12);
   }
   .theme-switch {
     @apply grid grid-cols-2 gap-1 rounded bg-surface-high p-1;
   }
   .theme-switch button {
-    @apply min-h-[44px] rounded text-[15px] font-semibold text-muted hover:text-ink;
+    @apply min-h-[44px] cursor-pointer rounded text-[15px] font-semibold text-muted transition-colors duration-150 hover:text-ink;
+    transition-timing-function: var(--ease-out);
   }
   .theme-switch button[aria-pressed="true"] {
     @apply bg-surface text-ink;
   }
   .top-link {
-    @apply relative flex items-center gap-1.5 whitespace-nowrap rounded px-2.5 text-[15px] font-medium text-muted transition-colors duration-150 hover:text-ink focus-visible:-outline-offset-4;
+    @apply relative flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded px-3 text-[15px] font-medium text-muted transition-colors duration-150 hover:text-ink focus-visible:-outline-offset-4;
+    transition-timing-function: var(--ease-out);
   }
   .top-link-on {
     @apply font-semibold text-ink;
   }
   .top-link-on::after {
     content: "";
-    @apply absolute inset-x-2.5 -bottom-px h-[3px] bg-primary;
+    @apply absolute inset-x-3 -bottom-px h-[3px] bg-primary;
   }
   .phone-nav {
     @apply relative z-40 order-last flex shrink-0 bg-shell pb-[env(safe-area-inset-bottom)] md:hidden;
   }
   .phone-tab {
-    @apply flex min-h-[60px] min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-[13px] font-semibold text-shell-muted focus-visible:-outline-offset-4;
+    @apply flex min-h-[60px] min-w-0 flex-1 cursor-pointer flex-col items-center justify-center gap-0.5 text-[13px] font-semibold text-shell-muted transition-colors duration-150 focus-visible:-outline-offset-4;
+    transition-timing-function: var(--ease-out);
   }
   .phone-tab-on {
     @apply bg-canvas text-shell;
@@ -385,7 +435,7 @@
     @apply font-medium text-muted;
   }
   [data-theme="tera"] .phone-tab-on {
-    @apply bg-transparent font-bold text-primary;
+    @apply bg-transparent font-semibold text-primary;
   }
 
   /* Garis waktu hari ini (Tera). */
@@ -393,25 +443,36 @@
     @apply pb-3;
   }
   .timeline-row {
-    @apply relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 py-2.5 @2xl:min-h-[60px] @2xl:grid-cols-[168px_minmax(0,1fr)_152px] @2xl:gap-x-7 @2xl:px-6 @2xl:py-0;
+    @apply relative grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1 px-4 py-3 @2xl:min-h-[60px] @2xl:grid-cols-[168px_minmax(0,1fr)_152px] @2xl:gap-x-7 @2xl:px-6 @2xl:py-0;
   }
   .timeline-track {
     @apply relative col-span-2 row-start-2 mx-3 h-9 @2xl:col-span-1 @2xl:col-start-2 @2xl:row-start-1 @2xl:h-full @2xl:min-h-[60px];
   }
   /* Di HP seluruh baris yang ditekan; cap kecilnya hanya bisa ditekan di layar lebar. */
   .timeline-mark {
-    @apply pointer-events-none absolute top-1/2 -translate-x-1/2 -translate-y-1/2 @2xl:pointer-events-auto @2xl:z-10 @2xl:hover:z-20;
+    @apply pointer-events-none absolute top-1/2 -translate-x-1/2 -translate-y-1/2 rounded-sm @2xl:pointer-events-auto @2xl:z-10 @2xl:hover:z-30 @2xl:focus-visible:z-30;
+  }
+  .timeline-tip {
+    @apply pointer-events-none absolute bottom-full left-1/2 mb-2 hidden w-max max-w-[220px] -translate-x-1/2 rounded bg-ink px-2 py-1 text-center text-[13px] font-medium leading-4 text-white;
+    box-shadow: 0 4px 12px rgb(var(--ink) / 0.16);
+  }
+  .timeline-mark:hover .timeline-tip,
+  .timeline-mark:focus-visible .timeline-tip {
+    @apply @2xl:block;
   }
   .timeline-mark svg {
-    @apply transition-transform duration-150 ease-out;
+    @apply transition-transform duration-150;
+    transition-timing-function: var(--ease-out);
   }
-  .timeline-mark:hover svg {
-    transform: scale(1.2);
-  }
-
   @media (prefers-reduced-motion: no-preference) {
+    .timeline-mark:hover svg {
+      transform: scale(1.1);
+    }
     .sheet-up {
-      animation: sheet-up 220ms cubic-bezier(0.2, 0.8, 0.2, 1);
+      animation: sheet-up 220ms var(--ease-out);
+    }
+    dialog.tb-dialog[open] {
+      animation: dialog-in 180ms var(--ease-out);
     }
   }
 }
@@ -419,6 +480,13 @@
 @keyframes sheet-up {
   from {
     transform: translateY(32px);
+    opacity: 0;
+  }
+}
+
+@keyframes dialog-in {
+  from {
+    transform: translateY(8px) scale(0.985);
     opacity: 0;
   }
 }

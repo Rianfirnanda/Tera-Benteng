@@ -16,23 +16,23 @@ val LightColors = lightColorScheme(
     onSecondary = Color(0xFFFFFFFF),
     secondaryContainer = Color(0xFFE4F0F9),
     onSecondaryContainer = Color(0xFF003A66),
-    background = Color(0xFFFFFFFF),
-    onBackground = Color(0xFF10212E),
+    background = Color(0xFFF5F7FA),
+    onBackground = Color(0xFF0D1B2E),
     surface = Color(0xFFFFFFFF),
-    onSurface = Color(0xFF10212E),
-    surfaceVariant = Color(0xFFE4EAEF),
-    onSurfaceVariant = Color(0xFF4D5E6B),
-    outline = Color(0xFFC9D3DB),
-    outlineVariant = Color(0xFFE2E8ED),
+    onSurface = Color(0xFF0D1B2E),
+    surfaceVariant = Color(0xFFEAEFF5),
+    onSurfaceVariant = Color(0xFF47586B),
+    outline = Color(0xFFC2CEDB),
+    outlineVariant = Color(0xFFDCE4ED),
     error = Color(0xFFC4161C),
     onError = Color(0xFFFFFFFF),
     errorContainer = Color(0xFFFCE7E7),
     onErrorContainer = Color(0xFFA31116),
     surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFFFFFFF),
+    surfaceContainerLow = Color(0xFFF0F4F8),
     surfaceContainer = Color(0xFFFFFFFF),
-    surfaceContainerHigh = Color(0xFFFFFFFF),
-    surfaceContainerHighest = Color(0xFFE4EAEF)
+    surfaceContainerHigh = Color(0xFFF0F4F8),
+    surfaceContainerHighest = Color(0xFFEAEFF5)
 )
 
 val DarkColors = darkColorScheme(
@@ -44,23 +44,23 @@ val DarkColors = darkColorScheme(
     onSecondary = Color(0xFF00263F),
     secondaryContainer = Color(0xFF12395A),
     onSecondaryContainer = Color(0xFFD3E9FA),
-    background = Color(0xFF101A22),
-    onBackground = Color(0xFFEEF3F6),
-    surface = Color(0xFF101A22),
-    onSurface = Color(0xFFEEF3F6),
-    surfaceVariant = Color(0xFF22313C),
-    onSurfaceVariant = Color(0xFFA9B8C3),
-    outline = Color(0xFF3A4B58),
-    outlineVariant = Color(0xFF263641),
+    background = Color(0xFF0E141B),
+    onBackground = Color(0xFFEDF2F7),
+    surface = Color(0xFF151E27),
+    onSurface = Color(0xFFEDF2F7),
+    surfaceVariant = Color(0xFF1E2A36),
+    onSurfaceVariant = Color(0xFFA4B3C2),
+    outline = Color(0xFF2F3E4D),
+    outlineVariant = Color(0xFF222F3C),
     error = Color(0xFFFF8A85),
     onError = Color(0xFF3A0608),
     errorContainer = Color(0xFF4A1A1D),
     onErrorContainer = Color(0xFFFFC9C6),
-    surfaceContainerLowest = Color(0xFF101A22),
-    surfaceContainerLow = Color(0xFF16232D),
-    surfaceContainer = Color(0xFF16232D),
-    surfaceContainerHigh = Color(0xFF1B2A35),
-    surfaceContainerHighest = Color(0xFF22313C)
+    surfaceContainerLowest = Color(0xFF0E141B),
+    surfaceContainerLow = Color(0xFF151E27),
+    surfaceContainer = Color(0xFF151E27),
+    surfaceContainerHigh = Color(0xFF1D2834),
+    surfaceContainerHighest = Color(0xFF1E2A36)
 )
 
 @Immutable
@@ -84,19 +84,19 @@ val LightStatusColors = StatusColors(
     warningContainer = Color(0xFFFDEFDC),
     warningText = Color(0xFF8A4A00),
     dangerText = Color(0xFFA31116),
-    surface2 = Color(0xFFF0F4F7),
-    brand = Color(0xFF005A9C)
+    surface2 = Color(0xFFF0F4F8),
+    brand = Color(0xFF0B2E59)
 )
 
 val DarkStatusColors = StatusColors(
-    success = Color(0xFF2F7D1E),
+    success = Color(0xFF2B7A22),
     successContainer = Color(0xFF1B3A15),
     successText = Color(0xFF9AD48A),
-    warningContainer = Color(0xFF43300F),
+    warningContainer = Color(0xFF3B290D),
     warningText = Color(0xFFFFC98A),
-    dangerText = Color(0xFFFF9D99),
-    surface2 = Color(0xFF1B2A35),
-    brand = Color(0xFF0B416B)
+    dangerText = Color(0xFFFFA4A0),
+    surface2 = Color(0xFF1D2834),
+    brand = Color(0xFF0A2442)
 )
 
 val LocalStatusColors = staticCompositionLocalOf { LightStatusColors }

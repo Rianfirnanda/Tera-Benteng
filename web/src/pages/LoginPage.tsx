@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { useTheme } from "../lib/theme";
 import { useAuth } from "../lib/AuthContext";
@@ -24,6 +24,10 @@ export default function LoginPage() {
   const [theme] = useTheme();
   const [launching, setLaunching] = useState(false);
 
+  useEffect(() => {
+    document.title = "Masuk — Tera Benteng";
+  }, []);
+
   if (!loading && firebaseUser && role) return <Navigate to="/beranda" replace />;
 
   async function onGoogle() {
@@ -39,9 +43,9 @@ export default function LoginPage() {
 
   const actions = (
     <div className="space-y-4">
-      {!isFirebaseConfigured && <Notice tone="warning">Konfigurasi Firebase belum diisi (.env.local).</Notice>}
+      {!isFirebaseConfigured && <Notice tone="warning">Konfigurasi Firebase belum diisi (.env.local)</Notice>}
       {error && <Notice tone="danger">{error}</Notice>}
-      <button type="button" onClick={onGoogle} disabled={busy} className="btn-primary" data-testid="google_sign_in_button">
+      <button type="button" onClick={onGoogle} disabled={busy || !isFirebaseConfigured} className="btn-primary" data-testid="google_sign_in_button">
         {!busy && <GoogleG />}
         {busy ? "Memeriksa akun..." : "Masuk dengan Google"}
       </button>

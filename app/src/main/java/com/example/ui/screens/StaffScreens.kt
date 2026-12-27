@@ -1,28 +1,42 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.Campaign
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,6 +45,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
@@ -48,27 +63,21 @@ import com.example.data.TaskFrequency
 import com.example.data.UserProfile
 import com.example.data.VerificationStatus
 import com.example.data.WorkTime
-import com.example.ui.components.groupedItems
 import com.example.ui.components.ChoiceList
 import com.example.ui.components.Choices
 import com.example.ui.components.EmptyText
 import com.example.ui.components.FlatCard
-import com.example.ui.components.StatusChip
-import com.example.ui.components.StatusTone
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.material.icons.rounded.Campaign
-import androidx.compose.material.icons.rounded.CheckCircle
 import com.example.ui.components.FormField
 import com.example.ui.components.LocalPhotoPreview
-import com.example.ui.components.MessageBox
 import com.example.ui.components.PrimaryFlatButton
 import com.example.ui.components.ScreenTitle
 import com.example.ui.components.SecondaryFlatButton
 import com.example.ui.components.SectionHeader
+import com.example.ui.components.StatusChip
+import com.example.ui.components.StatusTone
 import com.example.ui.components.SubmitButton
 import com.example.ui.components.VerificationStatusChip
+import com.example.ui.components.groupedItems
 import com.example.ui.theme.SipantauThemeTokens
 import kotlinx.coroutines.launch
 
@@ -85,7 +94,8 @@ fun StaffHomeScreen(
     onOpenReports: () -> Unit,
     onOpenPeople: () -> Unit,
     onOpenIncidents: () -> Unit,
-    onAnnounce: () -> Unit
+    onAnnounce: () -> Unit,
+    onOpenReport: (ExecutionLogItem) -> Unit = { onOpenReports() }
 ) {
     val toCheck = reports?.count { it.verificationStatus == VerificationStatus.PENDING }
     val open = incidents?.filter { !it.isResolved }
@@ -94,15 +104,25 @@ fun StaffHomeScreen(
     val newAccounts = if (user.isManager) waitingAccounts else 0
     Page(top = 0.dp) {
         item {
-            HomeHeader(user.name, unread, onOpenNotifications) {
-                Row {
+            HomeHeader(user.name, unread, onOpenNotifications, subtitle = user.roleLabel) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     HeaderFigure(
                         "Petugas hadir", people?.let { p -> "${p.count { it.checkIn != null }} / ${p.size}" } ?: "–",
-                        Modifier.weight(1f).clickable(onClick = onOpenPeople)
+                        Modifier
+                            .weight(1f)
+                            .clip(MaterialTheme.shapes.small)
+                            .clickable(onClick = onOpenPeople)
+                            .heightIn(min = 56.dp)
+                            .padding(vertical = 4.dp, horizontal = 4.dp)
                     )
                     HeaderFigure(
                         "Titik dikerjakan", progress?.let { "${it.first} / ${it.second}" } ?: "–",
-                        Modifier.weight(1f).clickable(onClick = onOpenReports)
+                        Modifier
+                            .weight(1f)
+                            .clip(MaterialTheme.shapes.small)
+                            .clickable(onClick = onOpenReports)
+                            .heightIn(min = 56.dp)
+                            .padding(vertical = 4.dp, horizontal = 4.dp)
                     )
                 }
             }
@@ -122,7 +142,7 @@ fun StaffHomeScreen(
         val latest = reports.orEmpty().filter { it.dateKey == WorkTime.dateKey() }.take(5)
         if (latest.isNotEmpty()) {
             item { SectionHeader("Laporan terbaru") }
-            groupedItems(latest, key = { it.id }, onClick = { onOpenReports() }) { ReportRow(it) }
+            groupedItems(latest, key = { it.id }, onClick = { onOpenReport(it) }) { ReportRow(it) }
         }
         item {
             SecondaryFlatButton("Kirim pengumuman", onClick = onAnnounce, leadingIcon = Icons.Rounded.Campaign, modifier = Modifier.padding(top = 8.dp).testTag("announce"))
@@ -133,30 +153,40 @@ fun StaffHomeScreen(
 /** Satu hal yang menunggu keputusan pengawas. */
 @Composable
 private fun WaitingRow(count: Int, label: String, action: String, onClick: () -> Unit) {
-    FlatCard(containerColor = SipantauThemeTokens.status.warningContainer, onClick = onClick, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)) {
-        Row(Modifier.heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("$count", style = MaterialTheme.typography.headlineMedium)
+    val warningText = SipantauThemeTokens.status.warningText
+    FlatCard(
+        containerColor = SipantauThemeTokens.status.warningContainer,
+        onClick = onClick,
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)
+    ) {
+        Row(Modifier.heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("$count", style = MaterialTheme.typography.headlineMedium, color = warningText)
             Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-            Text(action, style = MaterialTheme.typography.labelLarge)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(action, style = MaterialTheme.typography.labelLarge, color = warningText)
+                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null, tint = warningText, modifier = Modifier.size(20.dp))
+            }
         }
     }
 }
 
 @Composable
 private fun RowScope.ReportRow(log: ExecutionLogItem, showStatus: Boolean = true) {
-            Column(Modifier.weight(1f)) {
-                Text(log.locationName, style = MaterialTheme.typography.titleMedium)
-                Text(
-                    "${log.userName}, " + (if (log.dateKey == WorkTime.dateKey()) "" else "${WorkTime.labelForKey(log.dateKey)}, ") + log.timeLabel.removeSuffix(" WIB"),
-                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            if (showStatus) VerificationStatusChip(log.verificationStatus)
+    Column(Modifier.weight(1f)) {
+        Text(log.locationName, style = MaterialTheme.typography.titleMedium)
+        Text(
+            "${log.userName}, " + (if (log.dateKey == WorkTime.dateKey()) "" else "${WorkTime.labelForKey(log.dateKey)}, ") + log.timeLabel.removeSuffix(" WIB"),
+            style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    }
+    if (showStatus) VerificationStatusChip(log.verificationStatus)
 }
 
 @Composable
 private fun Loading() {
-    Column(Modifier.padding(40.dp)) { CircularProgressIndicator() }
+    Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) {
+        CircularProgressIndicator()
+    }
 }
 
 private val askAgainReasons = listOf("Foto buram atau gelap", "Area belum bersih", "Foto tidak sesuai lokasi")
@@ -167,10 +197,19 @@ fun StaffReportsScreen(
     reports: List<ExecutionLogItem>?,
     onAccept: suspend (ExecutionLogItem) -> Result<Unit>,
     onAskAgain: suspend (ExecutionLogItem, String) -> Result<Unit>,
-    onMessage: (String) -> Unit
+    onMessage: (String) -> Unit,
+    initialReportId: String? = null,
+    onConsumeInitialReportId: () -> Unit = {}
 ) {
     var onlyPending by rememberSaveable { mutableStateOf(true) }
     var selectedId by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(initialReportId, reports) {
+        val targetId = initialReportId ?: return@LaunchedEffect
+        val found = reports?.firstOrNull { it.id == targetId } ?: return@LaunchedEffect
+        if (found.verificationStatus != VerificationStatus.PENDING) onlyPending = false
+        selectedId = targetId
+        onConsumeInitialReportId()
+    }
     val list = reports?.filter { !onlyPending || it.verificationStatus == VerificationStatus.PENDING }
     Page {
         item { ScreenTitle("Laporan") }
@@ -180,7 +219,7 @@ fun StaffReportsScreen(
         }
         when {
             list == null -> item { Loading() }
-            list.isEmpty() -> item { EmptyText(if (onlyPending) "Semua laporan sudah dicek." else "Belum ada laporan.") }
+            list.isEmpty() -> item { EmptyText(if (onlyPending) "Semua laporan sudah dicek" else "Belum ada laporan") }
             else -> groupedItems(list, key = { it.id }, onClick = { selectedId = it.id }) { ReportRow(it, showStatus = !onlyPending) }
         }
     }
@@ -202,8 +241,12 @@ fun StaffReportsScreen(
             containerColor = MaterialTheme.colorScheme.surface
         ) {
             Column(
-                Modifier.verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 32.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+                Modifier
+                    .verticalScroll(rememberScrollState())
+                    .imePadding()
+                    .navigationBarsPadding()
+                    .padding(start = 20.dp, end = 20.dp, bottom = 32.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 ReportDetail(log)
                 if (log.verificationStatus == VerificationStatus.PENDING) {
@@ -271,7 +314,7 @@ fun StaffPeopleScreen(
         }
         when {
             people == null -> item { Loading() }
-            people.isEmpty() -> item { EmptyText("Belum ada petugas aktif.") }
+            people.isEmpty() -> item { EmptyText("Belum ada petugas aktif") }
             else -> people.groupBy { it.profile.division }.forEach { (division, list) ->
                 item(key = division.name) { SectionHeader(division.label) }
                 groupedItems(list, key = { it.profile.userId }, onClick = { selectedId = it.profile.userId }) { p ->
@@ -287,7 +330,10 @@ fun StaffPeopleScreen(
             item { SectionHeader("Nonaktif") }
             groupedItems(inactive, key = { it.userId }) { u ->
                 Text(u.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                TextButton(onClick = { act("${u.name} aktif lagi") { onSetStatus(u, "ACTIVE") } }) { Text("Aktifkan") }
+                TextButton(
+                    onClick = { act("${u.name} aktif lagi") { onSetStatus(u, "ACTIVE") } },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) { Text("Aktifkan") }
             }
         }
     }
@@ -299,19 +345,24 @@ fun StaffPeopleScreen(
             containerColor = MaterialTheme.colorScheme.surface
         ) {
             Column(
-                Modifier.verticalScroll(rememberScrollState()).padding(start = 20.dp, end = 20.dp, bottom = 32.dp),
+                Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 32.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(p.profile.name, style = MaterialTheme.typography.headlineMedium)
                 Text("${p.profile.division.label}, NIP ${p.profile.nip}", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(p.attendanceText(), style = MaterialTheme.typography.bodyLarge)
-                if (p.selfiePath != null) LocalPhotoPreview(photoPath = p.selfiePath, height = 260.dp, contentScale = ContentScale.Fit)
+                if (p.selfiePath != null) {
+                    LocalPhotoPreview(photoPath = p.selfiePath, contentDescription = "Swafoto masuk ${p.profile.name}", height = 260.dp, contentScale = ContentScale.Fit)
+                }
                 val today = reports.filter { it.userId == p.profile.userId && it.dateKey == WorkTime.dateKey() }
                 if (today.isNotEmpty()) SectionHeader("Tugas hari ini")
-                today.forEach { r ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("${r.locationName}, ${r.timeLabel}", Modifier.weight(1f))
-                        VerificationStatusChip(r.verificationStatus)
+                Column {
+                    today.forEachIndexed { i, r ->
+                        Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("${r.locationName}, ${r.timeLabel}", Modifier.weight(1f))
+                            VerificationStatusChip(r.verificationStatus)
+                        }
+                        if (i < today.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     }
                 }
                 if (isManager) {
@@ -353,7 +404,7 @@ fun StaffIncidentsScreen(
     Page {
         item { ScreenTitle("Kejadian") }
         if (incidents == null) item { Loading() }
-        else if (open.isEmpty()) item { EmptyText("Tidak ada kejadian yang perlu ditangani.") }
+        else if (open.isEmpty()) item { EmptyText("Tidak ada kejadian yang perlu ditangani") }
         items(open, key = { it.id }) { t ->
             IncidentCard(t) { PrimaryFlatButton("Tandai selesai", { confirm = t }, Modifier.testTag("resolve_${t.id}")) }
         }
@@ -412,7 +463,7 @@ fun CheckpointListScreen(checkpoints: List<CheckpointTask>?, onAdd: () -> Unit, 
         item { PrimaryFlatButton("Tambah titik", onClick = onAdd, modifier = Modifier.testTag("add_checkpoint")) }
         item { Text("Stiker QR dicetak dari web.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         if (checkpoints == null) item { Loading() }
-        else if (checkpoints.isEmpty()) item { EmptyText("Belum ada titik QR.") }
+        else if (checkpoints.isEmpty()) item { EmptyText("Belum ada titik QR") }
         groupedItems(checkpoints.orEmpty(), key = { it.id }) { c ->
             Column(Modifier.weight(1f)) {
                 Text(c.title, style = MaterialTheme.typography.titleMedium)
@@ -456,7 +507,7 @@ fun AddCheckpointScreen(
             FlatCard {
                 Text(if (lat == null) "QR bisa dipindai di mana saja" else "QR hanya bisa dipindai di sini", style = MaterialTheme.typography.titleMedium)
                 gpsNote?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
                 SecondaryFlatButton(
                     when { reading -> "Mencari lokasi..."; lat != null -> "Batalkan kunci lokasi"; else -> "Kunci ke lokasi saya sekarang" },
                     leadingIcon = Icons.Rounded.MyLocation, enabled = !reading,
