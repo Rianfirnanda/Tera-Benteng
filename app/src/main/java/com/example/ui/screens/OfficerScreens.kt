@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.ui.components.FortLoader
+import com.example.ui.components.LoadingBlock
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -90,44 +92,44 @@ fun OfficerHomeScreen(
     onOpenNotifications: () -> Unit,
     onOpenCheckIn: () -> Unit,
     onCheckOut: () -> Unit,
-    onScan: () -> Unit,
     onOpenTask: (CheckpointTask) -> Unit,
     onOpenTasks: () -> Unit,
-    onReportIncident: () -> Unit
+    onReportIncident: () -> Unit,
+    loading: Boolean = false
 ) {
     var confirmOut by remember { mutableStateOf(false) }
     val remaining = tasks.remaining
     val done = tasks.size - remaining.size
 
+    // Scan QR tidak diulang di sini: tombolnya selalu ada di tengah menu bawah.
     Page(top = 0.dp) {
         item {
-            HomeHeader(user.name, unread, onOpenNotifications, subtitle = user.division.label) {
-                if (attendance.checkInTime == null) {
-                    Text("Belum absen", style = MaterialTheme.typography.displaySmall)
-                    PrimaryFlatButton(
-                        "Absen masuk", onClick = onOpenCheckIn, modifier = Modifier.testTag("check_in"),
-                        containerColor = Color.White, contentColor = SipantauThemeTokens.status.brand
-                    )
+            HomeHeader(user.name, unread, onOpenNotifications) {
+                if (loading) {
+                    FortLoader(Modifier.align(Alignment.CenterHorizontally).padding(vertical = 12.dp))
+                } else if (attendance.checkInTime == null) {
+                    Text("Anda belum absen", style = MaterialTheme.typography.titleLarge)
+                    PrimaryFlatButton("Absen masuk", onClick = onOpenCheckIn, modifier = Modifier.testTag("check_in"))
                 } else {
                     Row {
                         HeaderFigure("Masuk", attendance.checkInTime.removeSuffix(" WIB"), Modifier.weight(1f))
                         HeaderFigure("Pulang", attendance.checkOutTime?.removeSuffix(" WIB") ?: "–", Modifier.weight(1f))
                     }
                     if (attendance.isCheckedIn) {
-                        SecondaryFlatButton("Absen pulang", onClick = { confirmOut = true }, contentColor = Color.White, modifier = Modifier.testTag("check_out"))
+                        SecondaryFlatButton("Absen pulang", onClick = { confirmOut = true }, modifier = Modifier.testTag("check_out"))
                     }
                 }
             }
         }
-        item {
-            Column(Modifier.padding(top = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
+        if (!loading) item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SectionHeader(
                     when {
                         tasks.isEmpty() -> "Belum ada tugas"
                         remaining.isEmpty() -> "Semua tugas selesai"
                         else -> "$done dari ${tasks.size} tugas selesai"
                     },
-                    style = MaterialTheme.typography.titleLarge
+                    actionLabel = if (tasks.isEmpty()) null else "Lihat semua", onActionClick = onOpenTasks
                 )
                 if (tasks.isNotEmpty()) {
                     FlowRow(
@@ -137,19 +139,10 @@ fun OfficerHomeScreen(
                     ) {
                         tasks.sortedBy { it.routeOrder }.forEach { TaskMark(it.status, 28.dp, contentDescription = null) }
                     }
-                    // Satu tombol utama per layar: sebelum absen, tombol utamanya "Absen masuk".
-                    if (attendance.checkInTime == null) {
-                        SecondaryFlatButton("Scan QR", onClick = onScan, leadingIcon = Icons.Rounded.QrCodeScanner, modifier = Modifier.testTag("home_scan"))
-                    } else {
-                        PrimaryFlatButton("Scan QR", onClick = onScan, leadingIcon = Icons.Rounded.QrCodeScanner, modifier = Modifier.testTag("home_scan"))
-                    }
                 }
             }
         }
-        if (remaining.isNotEmpty()) {
-            item { SectionHeader("Berikutnya", actionLabel = "Semua tugas", onActionClick = onOpenTasks) }
-            groupedItems(remaining.take(4), key = { it.id }, onClick = onOpenTask) { TaskRow(it) }
-        }
+        if (!loading && remaining.isNotEmpty()) groupedItems(remaining.take(4), key = { it.id }, onClick = onOpenTask) { TaskRow(it) }
         item {
             SecondaryFlatButton(
                 "Laporkan kejadian", onClick = onReportIncident, leadingIcon = Icons.Rounded.Warning,
@@ -188,12 +181,13 @@ private fun RowScope.TaskRow(task: CheckpointTask) {
 }
 
 @Composable
-fun TaskListScreen(tasks: List<CheckpointTask>, onOpenTask: (CheckpointTask) -> Unit) {
+fun TaskListScreen(tasks: List<CheckpointTask>, loading: Boolean = false, onOpenTask: (CheckpointTask) -> Unit) {
     val remaining = tasks.remaining
     val done = tasks.filter { it.status == TaskStatus.DONE }
     Page {
         item { ScreenTitle("Tugas") }
-        if (tasks.isEmpty()) item { EmptyText("Belum ada tugas. Titik QR dibuat oleh Supervisor.") }
+        if (loading) item { LoadingBlock() }
+        else if (tasks.isEmpty()) item { EmptyText("Belum ada tugas. Titik QR dibuat oleh Supervisor.") }
         groupedItems(remaining, key = { it.id }, onClick = onOpenTask) { TaskRow(it) }
         if (done.isNotEmpty()) item { SectionHeader("Selesai") }
         groupedItems(done, key = { it.id }, onClick = onOpenTask) { TaskRow(it) }

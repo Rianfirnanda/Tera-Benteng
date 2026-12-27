@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import com.example.ui.components.LoadingBlock
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,7 +27,6 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.MyLocation
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -104,7 +104,7 @@ fun StaffHomeScreen(
     val newAccounts = if (user.isManager) waitingAccounts else 0
     Page(top = 0.dp) {
         item {
-            HomeHeader(user.name, unread, onOpenNotifications, subtitle = user.roleLabel) {
+            HomeHeader(user.name, unread, onOpenNotifications) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     HeaderFigure(
                         "Petugas hadir", people?.let { p -> "${p.count { it.checkIn != null }} / ${p.size}" } ?: "–",
@@ -113,7 +113,7 @@ fun StaffHomeScreen(
                             .clip(MaterialTheme.shapes.small)
                             .clickable(onClick = onOpenPeople)
                             .heightIn(min = 56.dp)
-                            .padding(vertical = 4.dp, horizontal = 4.dp)
+                            .padding(vertical = 4.dp)
                     )
                     HeaderFigure(
                         "Titik dikerjakan", progress?.let { "${it.first} / ${it.second}" } ?: "–",
@@ -122,7 +122,7 @@ fun StaffHomeScreen(
                             .clip(MaterialTheme.shapes.small)
                             .clickable(onClick = onOpenReports)
                             .heightIn(min = 56.dp)
-                            .padding(vertical = 4.dp, horizontal = 4.dp)
+                            .padding(vertical = 4.dp)
                     )
                 }
             }
@@ -183,11 +183,7 @@ private fun RowScope.ReportRow(log: ExecutionLogItem, showStatus: Boolean = true
 }
 
 @Composable
-private fun Loading() {
-    Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) {
-        CircularProgressIndicator()
-    }
-}
+private fun Loading() = LoadingBlock()
 
 private val askAgainReasons = listOf("Foto buram atau gelap", "Area belum bersih", "Foto tidak sesuai lokasi")
 

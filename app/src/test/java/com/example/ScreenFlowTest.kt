@@ -1,5 +1,6 @@
 package com.example
 
+import com.example.ui.components.OpeningScreen
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
@@ -75,7 +76,7 @@ class ScreenFlowTest {
         var checkOut = 0
         var attendance by mutableStateOf(AttendanceState())
         show {
-            OfficerHomeScreen(user(Division.SECURITY), attendance, listOf(task(Division.SECURITY)), 0, {}, { checkIn++ }, { checkOut++ }, {}, {}, {}, {})
+            OfficerHomeScreen(user(Division.SECURITY), attendance, listOf(task(Division.SECURITY)), 0, {}, { checkIn++ }, { checkOut++ }, {}, {}, {})
         }
         rule.onNodeWithTag("check_in").performClick()
         assertEquals(1, checkIn)
@@ -264,12 +265,32 @@ class ScreenFlowTest {
     @Test
     fun `beranda petugas menampilkan tanggal tanpa sapaan`() {
         show {
-            OfficerHomeScreen(user(), AttendanceState(), listOf(task()), 0, {}, {}, {}, {}, {}, {}, {})
+            OfficerHomeScreen(user(), AttendanceState(), listOf(task()), 0, {}, {}, {}, {}, {}, {})
         }
         rule.onNodeWithText(WorkTime.longDate()).assertExists()
         rule.onNodeWithText("Selamat pagi", substring = true).assertDoesNotExist()
         rule.onNodeWithText("Selamat siang", substring = true).assertDoesNotExist()
         rule.onNodeWithText("Selamat sore", substring = true).assertDoesNotExist()
         rule.onNodeWithText("Selamat malam", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `selama memuat beranda tidak menulis belum absen`() {
+        var loading by mutableStateOf(true)
+        show { OfficerHomeScreen(user(), AttendanceState(), emptyList(), 0, {}, {}, {}, {}, {}, {}, loading = loading) }
+        rule.onNodeWithTag("check_in").assertDoesNotExist()
+        rule.onNodeWithText("Belum ada tugas").assertDoesNotExist()
+        loading = false
+        rule.waitForIdle()
+        rule.onNodeWithTag("check_in").assertExists()
+    }
+
+    @Test
+    fun `animasi pembuka selesai sendiri`() {
+        var done = false
+        rule.mainClock.autoAdvance = false
+        show { OpeningScreen { done = true } }
+        rule.mainClock.advanceTimeBy(1_200)
+        assertTrue(done)
     }
 }

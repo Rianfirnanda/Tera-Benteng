@@ -1,5 +1,8 @@
 package com.example.ui
 
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.flow.runningReduce
 import android.content.Context
 import android.util.Log
 import androidx.lifecycle.ViewModel
@@ -58,6 +61,7 @@ import java.io.File
 
 private const val TAG = "SipantauViewModel"
 private const val STOP_TIMEOUT_MILLIS = 5_000L
+private const val LOADING_LIMIT_MILLIS = 8_000L
 
 sealed interface ProfileSessionState {
     data object Loading : ProfileSessionState
@@ -167,9 +171,11 @@ class SipantauSessionViewModel(
         (state as? ProfileSessionState.Ready)?.profile?.takeIf { it.isActive }?.let { Access(it.division, it.isStaff) }
     }.distinctUntilChanged()
 
+    private val loadedParts = MutableStateFlow(emptySet<String>())
+
     private fun <T> forOfficer(label: String, build: (Division) -> Flow<List<T>>): StateFlow<List<T>> =
         access.flatMapLatest { a ->
-            if (a == null || a.isStaff) flowOf(emptyList()) else build(a.division).orEmptyOnError(label)
+            if (a == null || a.isStaff) flowOf(emptyList()) else build(a.division).orEmptyOnError(label).onEach { loadedParts.update { it + label } }
         }.state(emptyList())
 
     private val rawAttendance = forOfficer("absensi") { repository.observeAttendanceLogs(currentUserId) }
@@ -187,6 +193,13 @@ class SipantauSessionViewModel(
 
     val checkpointTasks: StateFlow<List<CheckpointTask>> =
         combine(rawCheckpoints, rawLogs, _drafts, minuteTicker, ::buildTasks).state(emptyList())
+
+    /** Benar sampai absen, laporan, dan titik terbaca, supaya Beranda tidak sempat menulis "belum absen" yang keliru. */
+    val isLoading: StateFlow<Boolean> = merge(
+        loadedParts.map { !it.containsAll(setOf("absensi", "laporan", "titik QR")) },
+        // Internet mati total: jangan menahan pengguna di tanda memuat.
+        flow { delay(LOADING_LIMIT_MILLIS); emit(false) }
+    ).runningReduce { loading, next -> loading && next }.state(true)
 
     val executionLogs: StateFlow<List<ExecutionLogItem>> = rawLogs.map { l -> l.map { it.toDomain() } }.state(emptyList())
     val guestLogs: StateFlow<List<GuestLogEntry>> = rawGuests.map { l -> l.map { it.toDomain() } }.state(emptyList())

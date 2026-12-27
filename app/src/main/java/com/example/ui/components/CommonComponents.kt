@@ -86,12 +86,12 @@ import com.example.ui.theme.SipantauThemeTokens
 fun FlatCard(
     modifier: Modifier = Modifier,
     containerColor: Color = MaterialTheme.colorScheme.surface,
-    borderColor: Color = MaterialTheme.colorScheme.outline,
+    borderColor: Color = MaterialTheme.colorScheme.outlineVariant,
     onClick: (() -> Unit)? = null,
     contentPadding: PaddingValues = PaddingValues(16.dp),
     content: @Composable ColumnScope.() -> Unit
 ) {
-    val shape = MaterialTheme.shapes.medium
+    val shape = MaterialTheme.shapes.large
     val border = if (containerColor == MaterialTheme.colorScheme.surface) BorderStroke(1.dp, borderColor) else null
     val body: @Composable () -> Unit = { Column(Modifier.padding(contentPadding), content = content) }
     if (onClick != null) Surface(onClick, modifier.fillMaxWidth(), shape = shape, color = containerColor, border = border, content = body)
@@ -109,7 +109,7 @@ fun GroupRow(
 ) {
     Column(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier) {
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(horizontal = inset, vertical = 12.dp),
+            Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = inset, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -121,11 +121,11 @@ fun GroupRow(
                 )
             }
         }
-        if (showDivider) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        if (showDivider) HorizontalDivider(Modifier.padding(horizontal = inset), color = MaterialTheme.colorScheme.outlineVariant)
     }
 }
 
-/** Daftar bergaris pemisah. Dipotong per 25 baris supaya daftar panjang tetap ringan digulir. */
+/** Daftar dalam satu panel, bergaris pemisah. Dipotong per 25 baris supaya daftar panjang tetap ringan digulir. */
 fun <T> LazyListScope.groupedItems(
     list: List<T>,
     key: (T) -> Any,
@@ -134,9 +134,9 @@ fun <T> LazyListScope.groupedItems(
 ) {
     list.chunked(25).forEach { part ->
         item(key = "group_${key(part.first())}") {
-            Column {
+            FlatCard(contentPadding = PaddingValues(0.dp)) {
                 part.forEachIndexed { i, value ->
-                    GroupRow(onClick = onClick?.let { { it(value) } }, showDivider = i < part.lastIndex) { content(value) }
+                    GroupRow(onClick = onClick?.let { { it(value) } }, showDivider = i < part.lastIndex, inset = 16.dp) { content(value) }
                 }
             }
         }
@@ -179,7 +179,7 @@ fun TaskMark(status: TaskStatus, size: Dp = 32.dp, contentDescription: String? =
         TaskStatus.REJECTED -> Triple(Icons.Rounded.Refresh, colors.dangerText, colors.dangerText)
         TaskStatus.PENDING -> Triple(null, scheme.outline, scheme.outline)
     }
-    val shape = RoundedCornerShape(4.dp)
+    val shape = RoundedCornerShape(size * 0.28f)
     Box(
         Modifier.size(size).clip(shape).background(if (status == TaskStatus.DONE) colors.success else scheme.surface).border(2.dp, line, shape)
             .semantics { if (contentDescription != null) this.contentDescription = contentDescription },
@@ -254,7 +254,7 @@ fun SecondaryFlatButton(
         modifier = modifier.fillMaxWidth().heightIn(min = 52.dp),
         shape = MaterialTheme.shapes.medium,
         border = BorderStroke(1.dp, contentColor.copy(alpha = if (enabled) 0.55f else 0.2f)),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = contentColor)
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surface, contentColor = contentColor)
     ) {
         if (leadingIcon != null) {
             Icon(leadingIcon, contentDescription = null, modifier = Modifier.size(20.dp))
@@ -273,7 +273,7 @@ fun SectionHeader(
 ) {
     Row(modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-        if (actionLabel != null && onActionClick != null) TextButton(onClick = onActionClick) { Text(actionLabel, style = MaterialTheme.typography.labelMedium) }
+        if (actionLabel != null && onActionClick != null) TextButton(onClick = onActionClick, contentPadding = PaddingValues(start = 12.dp)) { Text(actionLabel, style = MaterialTheme.typography.labelMedium) }
     }
 }
 
@@ -440,7 +440,9 @@ fun FormField(
         singleLine = minLines == 1,
         minLines = minLines,
         shape = MaterialTheme.shapes.medium,
-        colors = OutlinedTextFieldDefaults.colors(unfocusedBorderColor = MaterialTheme.colorScheme.outline),
+        colors = OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = MaterialTheme.colorScheme.surface, unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+            unfocusedBorderColor = MaterialTheme.colorScheme.outline),
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
         modifier = modifier.fillMaxWidth()
     )

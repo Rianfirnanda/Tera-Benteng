@@ -1,5 +1,12 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
+import androidx.compose.ui.Alignment
+import com.example.ui.components.fortBackdrop
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,56 +38,56 @@ import com.example.ui.theme.SipantauThemeTokens
 fun Page(top: Dp = 8.dp, content: LazyListScope.() -> Unit) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = top, bottom = 32.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = top, bottom = 48.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
         content = content
     )
 }
 
-/** Bidang biru di bagian atas Beranda, melewati jarak tepi [Page]. */
+/**
+ * Kepala Beranda: bidang biru berhias denah benteng, dengan kartu putih yang menumpang di tepinya.
+ * Isi kartunya adalah hal pertama yang perlu dilihat pengguna.
+ */
 @Composable
 fun HomeHeader(
     name: String,
     unread: Int,
     onOpenNotifications: () -> Unit,
     subtitle: String? = null,
-    content: @Composable () -> Unit
+    content: @Composable ColumnScope.() -> Unit
 ) {
-    val contextLine = listOfNotNull(
-        name.trim().takeIf { it.isNotEmpty() },
-        subtitle?.trim()?.takeIf { it.isNotEmpty() }
-    ).joinToString(" · ")
-    CompositionLocalProvider(LocalContentColor provides Color.White) {
-        Column(
-            Modifier.layout { measurable, constraints ->
-                val edge = 16.dp.roundToPx()
-                val placeable = measurable.measure(constraints.offset(horizontal = edge * 2))
-                layout(constraints.maxWidth, placeable.height) { placeable.place(-edge, 0) }
-            }
-        ) {
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .background(SipantauThemeTokens.status.brand)
-                    .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                Row {
-                    Column(Modifier.weight(1f).padding(top = 8.dp)) {
-                        Text(WorkTime.longDate(), style = MaterialTheme.typography.titleLarge)
-                        if (contextLine.isNotEmpty()) {
-                            Text(
-                                contextLine,
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = Color.White.copy(alpha = 0.82f)
-                            )
-                        }
+    val brand = SipantauThemeTokens.status.brand
+    val overlap = 56.dp
+    Box(
+        Modifier.layout { measurable, constraints ->
+            val edge = 16.dp.roundToPx()
+            val placeable = measurable.measure(constraints.offset(horizontal = edge * 2))
+            layout(constraints.maxWidth, placeable.height) { placeable.place(-edge, 0) }
+        }
+    ) {
+        Box(Modifier.matchParentSize().padding(bottom = overlap).background(brand).fortBackdrop())
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+            CompositionLocalProvider(LocalContentColor provides Color.White) {
+                Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(WorkTime.longDate(), style = MaterialTheme.typography.headlineMedium)
+                        Text(
+                            listOfNotNull(name.trim(), subtitle?.trim()).filter { it.isNotEmpty() }.joinToString(", "),
+                            style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.85f)
+                        )
                     }
                     NotificationBell(unread, onOpenNotifications)
                 }
-                content()
             }
-            BpsTricolorBar()
+            Surface(
+                Modifier.fillMaxWidth(), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+            ) {
+                Column {
+                    BpsTricolorBar()
+                    Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp), content = content)
+                }
+            }
         }
     }
 }
@@ -89,7 +96,7 @@ fun HomeHeader(
 @Composable
 fun HeaderFigure(label: String, value: String, modifier: Modifier = Modifier) {
     Column(modifier) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.80f))
+        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text(value, style = MaterialTheme.typography.displaySmall)
     }
 }

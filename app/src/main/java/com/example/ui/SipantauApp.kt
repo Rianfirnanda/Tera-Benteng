@@ -1,5 +1,14 @@
 package com.example.ui
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import com.example.ui.components.BrandLoading
+import com.example.ui.components.OpeningScreen
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -51,7 +60,6 @@ import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -184,6 +192,9 @@ fun SipantauApp(openRequest: OpenRequest = OpenRequest()) {
     var signingIn by remember { mutableStateOf(false) }
     var authError by remember { mutableStateOf<String?>(null) }
 
+    // Hanya saat aplikasi baru dibuka; tidak diulang ketika layar diputar.
+    var opening by rememberSaveable { mutableStateOf(true) }
+
     SipantauTheme(themeMode = themeMode) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             val current = user
@@ -226,6 +237,10 @@ fun SipantauApp(openRequest: OpenRequest = OpenRequest()) {
                     )
                 }
             }
+            AnimatedVisibility(opening, enter = EnterTransition.None, exit = fadeOut(tween(220))) {
+                StatusBarOnBrand(true)
+                OpeningScreen(onDone = { opening = false })
+            }
         }
     }
 }
@@ -255,7 +270,10 @@ private fun Session(
     val formError by viewModel.profileFormError.collectAsStateWithLifecycle()
 
     when (val state = profileState) {
-        ProfileSessionState.Loading -> CenteredPage { CircularProgressIndicator() }
+        ProfileSessionState.Loading -> {
+            StatusBarOnBrand(true)
+            BrandLoading()
+        }
         is ProfileSessionState.Error -> BlockedScreen("Data akun gagal dimuat", state.message, onSignOut)
         ProfileSessionState.NeedsOnboarding -> RegisterScreen(
             email = firebaseUser.email.orEmpty(),
@@ -441,12 +459,11 @@ internal fun Shell(
 private fun BottomTabs(tabs: List<Tab>, current: String, onOpen: (String) -> Unit) {
     val scheme = MaterialTheme.colorScheme
     Column(Modifier.background(scheme.surface).navigationBarsPadding()) {
-        HorizontalDivider(color = scheme.outline)
+        HorizontalDivider(color = scheme.outlineVariant)
         Row(Modifier.fillMaxWidth().selectableGroup()) {
             tabs.forEach { tab ->
                 val on = current == tab.route
                 val color = if (on) scheme.primary else scheme.onSurfaceVariant
-                val badgeLabel = if (tab.badge > 99) "99+" else "${tab.badge}"
                 Column(
                     Modifier.weight(1f)
                         .selectable(on, role = Role.Tab) { onOpen(tab.route) }
@@ -456,24 +473,47 @@ private fun BottomTabs(tabs: List<Tab>, current: String, onOpen: (String) -> Uni
                             }
                         }
                         .testTag("tab_${tab.route}")
-                        .heightIn(min = 64.dp)
-                        .padding(bottom = 6.dp),
+                        .heightIn(min = 68.dp)
+                        .padding(vertical = 8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Box(Modifier.fillMaxWidth().height(3.dp).background(if (on) scheme.primary else Color.Transparent))
-                    BadgedBox(badge = { if (tab.badge > 0) Badge(containerColor = SipantauThemeTokens.status.sosRed, contentColor = Color.White) { Text(badgeLabel) } }) {
-                        // Scan adalah pekerjaan utama petugas, jadi ikonnya diberi bidang biru.
-                        if (tab.route == Routes.SCAN) {
-                            Box(Modifier.size(width = 52.dp, height = 32.dp).background(scheme.primary, MaterialTheme.shapes.small), contentAlignment = Alignment.Center) {
-                                Icon(tab.icon, contentDescription = null, tint = scheme.onPrimary)
-                            }
-                        } else Icon(tab.icon, contentDescription = null, tint = color, modifier = Modifier.padding(vertical = 4.dp))
+                    if (tab.route == Routes.SCAN) {
+                        ScanButton(tab.icon) { onOpen(tab.route) }
+                    } else {
+                        Box(
+                            Modifier.size(width = 56.dp, height = 30.dp)
+                                .background(if (on) scheme.primaryContainer else Color.Transparent, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            BadgedBox(badge = {
+                                if (tab.badge > 0) Badge(containerColor = SipantauThemeTokens.status.sosRed, contentColor = Color.White) {
+                                    Text(if (tab.badge > 99) "99+" else "${tab.badge}")
+                                }
+                            }) { Icon(tab.icon, contentDescription = null, tint = color) }
+                        }
                     }
                     Text(tab.label, style = MaterialTheme.typography.labelSmall, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
+    }
+}
+
+/**
+ * Tombol pindai: pekerjaan yang paling sering dilakukan petugas, jadi besar dan menonjol di tengah menu.
+ * Bagian yang keluar dari menu tidak ikut area tab, karena itu tombolnya punya klik sendiri.
+ */
+@Composable
+private fun ScanButton(icon: ImageVector, onClick: () -> Unit) {
+    val scheme = MaterialTheme.colorScheme
+    Box(Modifier.size(width = 72.dp, height = 30.dp), contentAlignment = Alignment.BottomCenter) {
+        Box(
+            Modifier.wrapContentHeight(Alignment.Bottom, unbounded = true).size(72.dp)
+                .clip(CircleShape).background(scheme.surface).clickable(onClick = onClick)
+                .clearAndSetSemantics {}.padding(5.dp).background(scheme.primary, CircleShape),
+            contentAlignment = Alignment.Center
+        ) { Icon(icon, contentDescription = null, tint = scheme.onPrimary, modifier = Modifier.size(32.dp)) }
     }
 }
 
@@ -489,12 +529,12 @@ private fun NavGraphBuilder.officerRoutes(
         val attendance by vm.attendanceState.collectAsStateWithLifecycle()
         val tasks by vm.checkpointTasks.collectAsStateWithLifecycle()
         val unread by vm.unreadBroadcastCount.collectAsStateWithLifecycle()
+        val loading by vm.isLoading.collectAsStateWithLifecycle()
         OfficerHomeScreen(
-            user, attendance, tasks, unread,
+            user, attendance, tasks, unread, loading = loading,
             onOpenNotifications = openInbox,
             onOpenCheckIn = { nav.navigate(Routes.CHECK_IN) },
             onCheckOut = vm::checkOut,
-            onScan = { openTab(Routes.SCAN) },
             onOpenTask = { nav.navigate("task/${it.id}") },
             onOpenTasks = { openTab(Routes.TASKS) },
             onReportIncident = { nav.navigate(Routes.REPORT_INCIDENT) }
@@ -502,7 +542,8 @@ private fun NavGraphBuilder.officerRoutes(
     }
     composable(Routes.TASKS) {
         val tasks by vm.checkpointTasks.collectAsStateWithLifecycle()
-        TaskListScreen(tasks) { nav.navigate("task/${it.id}") }
+        val loading by vm.isLoading.collectAsStateWithLifecycle()
+        TaskListScreen(tasks, loading) { nav.navigate("task/${it.id}") }
     }
     composable(Routes.TASK) { entry ->
         val id = entry.arguments?.getString("id").orEmpty()

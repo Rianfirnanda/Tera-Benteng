@@ -20,7 +20,8 @@ Bila skill bertentangan, aturan ini yang menang:
 - Bahasa Indonesia sehari-hari. Tanpa istilah teknis, kalimat penjelas, slogan, atau subjudul yang mengulang judul.
 - Tanpa gradien, kaca buram, bayangan berlapis, emoji, kartu di dalam kartu, atau angka hiasan.
 - Tampilkan hanya data nyata yang membantu pengguna memutuskan sesuatu.
-- Acuan bentuk Android: lembar kontrol di balik pintu toilet (baris titik, kolom jam, kotak tanda `TaskMark`).
+- Acuan bentuk Android: kotak tanda seperti lembar kontrol (`TaskMark`), bidang biru tua berhias denah benteng dengan kartu putih yang menumpang (`HomeHeader`, `Fort.kt`).
+  Scan QR selalu tombol bulat di tengah menu bawah, jadi tidak diulang di Beranda. Animasi pembuka sekitar satu detik, dan `FortLoader` untuk memuat.
 - Acuan bentuk web Tera (bawaan): *tera* = cap tanda sah, *benteng* = denah berpojok. Cap benteng menandai laporan, garis waktu di Beranda
   menunjukkan jam kunjungan (`Fort.tsx`, `DayTimeline.tsx`). Hijau laut tua, abu batu, dan kuning hanya untuk hal yang menunggu. Menu satu baris di atas.
 - Acuan bentuk web BPS: tabel publikasi statistik BPS. Latar biru pucat, blok putih, kepala tabel biru, nomor kolom (1)(2)(3),
@@ -28,7 +29,7 @@ Bila skill bertentangan, aturan ini yang menang:
 - Acuan bentuk web Klasik: rancangan web awal oleh Imelda Cyntia. Kepala biru BPS, menu biru tua di samping, empat kartu angka berwarna,
   grafik, peta absen, dan aktivitas (`BerandaKlasik.tsx`, `StaffMap.tsx`). Pertahankan gayanya; aturan daftar tanpa kartu tidak berlaku di sini.
 - Warna punya arti tetap: biru (di web Tera hijau laut tua) = tindakan, oranye/kuning = menunggu, hijau = selesai, merah = masalah. Status selalu ikon + teks.
-- Daftar memakai garis pemisah, bukan kartu. Kotak bergaris hanya untuk isi yang berdiri sendiri. Android: sudut 8, kotak tanda 4. Web BPS: sudut 3. Web Tera: sudut 10 untuk tombol, 18 untuk wadah. Web Klasik: 8 dan 12.
+- Daftar memakai garis pemisah, bukan satu kartu per baris. Kotak bergaris hanya untuk isi yang berdiri sendiri. Android: daftar dalam satu panel, sudut panel 16, tombol 12. Web BPS: sudut 3. Web Tera: sudut 10 untuk tombol, 18 untuk wadah. Web Klasik: 8 dan 12.
 - Huruf Android: Lexend untuk judul dan angka besar, Source Sans 3 untuk teks. Web Tera: Instrument Sans. Web BPS: Archivo. Web Klasik: Plus Jakarta Sans. Huruf web paling kecil 13 px.
 - Web punya tiga tema, Tera, BPS, dan Klasik (`web/src/index.css`, `NavBars.tsx`). Setiap perubahan harus benar di ketiganya.
 - Lihat hasil render di ukuran HP, tablet (768), dan laptop sebelum menyatakan selesai.

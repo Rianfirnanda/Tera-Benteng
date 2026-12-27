@@ -44,6 +44,9 @@ object AuthHelper {
         awaitClose { removeAuthStateListener(listener) }
     }
 
+    private const val GENERIC_ERROR = "Gagal masuk. Periksa internet, lalu coba lagi."
+    private const val PLAY_ERROR = "Layanan Google di HP ini tidak merespons. Perbarui Google Play, lalu coba lagi."
+
     private fun resolveWebClientId(context: Context): String? {
         val resId = context.resources.getIdentifier(
             "default_web_client_id",
@@ -99,13 +102,13 @@ object AuthHelper {
     ) {
         val activity = context.findActivity()
         if (activity == null) {
-            onError("Aktivitas layar tidak tersedia untuk memulai Google Sign-In.")
+            onError(GENERIC_ERROR)
             return
         }
         val webClientId = resolveWebClientId(context)
         if (webClientId == null) {
             Log.e(TAG, "default_web_client_id resource missing; check app/google-services.json")
-            onError("Konfigurasi Firebase (google-services.json) belum terpasang pada build ini.")
+            onError("Aplikasi ini belum lengkap. Pasang versi terbaru dari Manajer.")
             return
         }
         val startedAt = System.currentTimeMillis()
@@ -124,13 +127,13 @@ object AuthHelper {
                 val token = GoogleIdTokenCredential.createFrom(credential.data).idToken
                 onIdToken(token)
             } else {
-                onError("Tipe kredensial Google tidak dikenali.")
+                onError(GENERIC_ERROR)
             }
         } catch (e: GetCredentialCancellationException) {
             val elapsedMs = System.currentTimeMillis() - startedAt
             Log.w(TAG, "Google Sign-In cancelled after ${elapsedMs}ms (check SHA-1 registration if unexpected)", e)
             if (elapsedMs < 1200L) {
-                onError("Google Sign-In dibatalkan otomatis oleh sistem. Pastikan layanan Google Play aktif dan SHA-1 APK terdaftar di Firebase.")
+                onError(PLAY_ERROR)
             } else {
                 onCancelled()
             }
@@ -138,13 +141,13 @@ object AuthHelper {
             throw e
         } catch (e: NoCredentialException) {
             Log.w(TAG, "No Google account available", e)
-            onError("Tidak ada akun Google aktif di perangkat. Tambahkan akun Google terlebih dahulu.")
+            onError("Belum ada akun Google di HP ini. Tambahkan dulu lewat Pengaturan HP.")
         } catch (e: GetCredentialException) {
             Log.e(TAG, "Credential Manager error", e)
-            onError(e.localizedMessage ?: "Gagal membuka dialog Google Sign-In.")
+            onError(PLAY_ERROR)
         } catch (e: Exception) {
             Log.e(TAG, "Unexpected sign-in error", e)
-            onError(e.localizedMessage ?: "Terjadi kesalahan saat masuk dengan Google.")
+            onError(GENERIC_ERROR)
         }
     }
 

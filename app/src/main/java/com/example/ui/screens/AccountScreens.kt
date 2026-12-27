@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.ui.components.fortBackdrop
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.CircleShape
@@ -41,7 +43,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.ui.semantics.Role
 import com.example.ui.theme.SipantauThemeTokens
 import com.example.ui.theme.StatusBarOnBrand
@@ -102,7 +103,7 @@ fun LoginScreen(
     StatusBarOnBrand(true)
     Column(Modifier.fillMaxSize()) {
         Column(
-            Modifier.weight(1f).fillMaxWidth().background(SipantauThemeTokens.status.brand).statusBarsPadding().padding(24.dp),
+            Modifier.weight(1f).fillMaxWidth().background(SipantauThemeTokens.status.brand).fortBackdrop().statusBarsPadding().padding(24.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             Box(Modifier.size(72.dp).clip(MaterialTheme.shapes.medium).background(Color.White), contentAlignment = Alignment.Center) { BpsLogo(heightDp = 44) }
@@ -216,10 +217,9 @@ fun ProfileScreen(
         }
         if (links.isNotEmpty()) {
             item {
-                Column {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    links.forEach { link ->
-                        GroupRow(onClick = link.onClick, showDivider = true) {
+                FlatCard(contentPadding = PaddingValues(0.dp)) {
+                    links.forEachIndexed { i, link ->
+                        GroupRow(onClick = link.onClick, showDivider = i < links.lastIndex, inset = 16.dp) {
                             Text(link.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                         }
                     }
@@ -227,18 +227,17 @@ fun ProfileScreen(
             }
         }
         item {
-            Column {
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            FlatCard(contentPadding = PaddingValues(0.dp)) {
                 Row(
                     Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 56.dp)
+                        .heightIn(min = 64.dp)
                         .toggleable(
                             value = isDark,
                             role = Role.Switch,
                             onValueChange = { onToggleTheme(if (it) ThemeMode.DARK else ThemeMode.LIGHT) }
                         )
-                        .padding(vertical = 8.dp),
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text("Tampilan gelap", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
@@ -254,7 +253,6 @@ fun ProfileScreen(
                         )
                     )
                 }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
         }
         item { LastCrashDiagnosticCard() }
