@@ -79,7 +79,7 @@ object BroadcastNotificationHelper {
                 "Pengumuman",
                 NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
-                description = "Pengumuman dari Supervisor atau Manajer."
+                description = "Pengumuman dari Supervisor atau Admin."
                 setShowBadge(true)
                 enableLights(true)
                 lightColor = BADGE_ACCENT_COLOR

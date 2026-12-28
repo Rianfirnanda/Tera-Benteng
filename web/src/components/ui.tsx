@@ -31,21 +31,98 @@ export function VerificationChip({ status }: { status: VerificationStatus }) {
 
 export const divisionLabel = (d: Division) => (d === "SECURITY" ? "Security" : "Cleaning");
 
-/** Baris nomor kolom (1) (2) (3) seperti tabel publikasi BPS; hanya tampil di tema BPS. */
-export function ColNumbers({ n }: { n: number }) {
+/** Foto profil, atau inisial bila belum ada. */
+export function Avatar({ name, photo, size = 32, className = "" }: { name: string; photo?: string | null; size?: number; className?: string }) {
+  const { url } = useStorageUrl(photo);
+  const [broken, setBroken] = useState(false);
+  const box = `grid shrink-0 select-none place-items-center overflow-hidden rounded-full bg-primary-container font-bold text-primary-onContainer ${className}`;
   return (
-    <tr className="col-no" aria-hidden="true">
-      {Array.from({ length: n }, (_, i) => <th key={i}>({i + 1})</th>)}
-    </tr>
+    <span aria-hidden="true" className={box} style={{ width: size, height: size, fontSize: Math.max(11, Math.round(size * 0.36)) }}>
+      {url && !broken
+        ? <img src={url} alt="" loading="lazy" onError={() => setBroken(true)} className="h-full w-full object-cover" />
+        : name.trim().split(/\s+/).slice(0, 2).map((w) => w[0] ?? "").join("").toUpperCase()}
+    </span>
   );
 }
 
-/** Asal data di bawah tabel; hanya tampil di tema BPS. */
-export const Source = ({ children }: { children: ReactNode }) => <p className="source">Sumber: {children}</p>;
+/** Perisai kecil dengan garis berputar, dipakai saat halaman dimuat. */
+export function PageLoader({ label = "Memuat" }: { label?: string }) {
+  return (
+    <div role="status" className="grid place-items-center gap-3 py-20 text-sm text-muted">
+      <span className="relative grid h-16 w-16 place-items-center">
+        <svg viewBox="0 0 64 64" className="absolute inset-0 animate-spin motion-reduce:animate-none" aria-hidden="true">
+          <circle cx="32" cy="32" r="29" fill="none" strokeWidth="3" className="stroke-surface-high" />
+          <circle cx="32" cy="32" r="29" fill="none" strokeWidth="3" strokeLinecap="round" pathLength={100} strokeDasharray="26 100" className="stroke-primary" />
+        </svg>
+        <AppLogo size={34} />
+      </span>
+      {label}
+    </div>
+  );
+}
 
-export const Tricolor = ({ className = "" }: { className?: string }) => (
-  <div className={`tricolor ${className}`} aria-hidden="true"><i /><i /><i /></div>
-);
+export interface Slice {
+  label: string;
+  n: number;
+  color: string;
+  /** Dibuka saat bagian itu ditekan. */
+  onClick?: () => void;
+}
+
+/** Grafik cincin dengan keterangan. Sorot atau tekan satu bagian untuk melihat angkanya di tengah. */
+export function Donut({ slices, unit, size = 148 }: { slices: Slice[]; unit: string; size?: number }) {
+  const [hot, setHot] = useState<number | null>(null);
+  const total = slices.reduce((n, s) => n + s.n, 0);
+  const share = (n: number) => (total ? (n / total) * 100 : 0);
+  const shown = hot === null ? null : slices[hot]!;
+  let start = 0;
+  return (
+    <div className="flex flex-1 flex-wrap items-center justify-center gap-x-6 gap-y-4">
+      <div className="relative shrink-0" style={{ width: size, height: size }}>
+        <svg viewBox="0 0 160 160" className="h-full w-full -rotate-90" aria-hidden="true">
+          <circle cx="80" cy="80" r="58" fill="none" strokeWidth="22" className="stroke-surface-high" />
+          {slices.map((s, i) => {
+            const part = share(s.n);
+            const offset = -start;
+            start += part;
+            return part > 0 && (
+              <circle
+                key={s.label} cx="80" cy="80" r="58" fill="none" stroke={s.color} strokeWidth={hot === i ? 28 : 22} pathLength={100}
+                strokeDasharray={`${part >= 99.9 ? 100 : Math.max(part - 0.8, 0.4)} 100`} strokeDashoffset={offset}
+                onMouseEnter={() => setHot(i)} onMouseLeave={() => setHot(null)} onClick={s.onClick}
+                className={`ring-in transition-[stroke-width,opacity] duration-150 ${hot !== null && hot !== i ? "opacity-40" : ""} ${s.onClick ? "cursor-pointer" : ""}`}
+              />
+            );
+          })}
+        </svg>
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+          <span className="font-head text-[26px] font-bold leading-none tabular-nums">{shown ? shown.n : total}</span>
+          <span className="mt-1 max-w-[86px] text-[13px] leading-4 text-muted">{shown ? shown.label : unit}</span>
+        </div>
+      </div>
+      <ul className="min-w-[170px] text-[14px]">
+        {slices.map((s, i) => {
+          const body = (
+            <>
+              <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: s.color }} aria-hidden="true" />
+              <span className="flex-1 text-left font-medium">{s.label}</span>
+              <span className="font-semibold tabular-nums">{s.n}</span>
+              <span className="w-12 text-right tabular-nums text-muted">{Math.round(share(s.n))}%</span>
+            </>
+          );
+          const cls = "flex min-h-[40px] w-full items-center gap-2.5 rounded px-2";
+          return (
+            <li key={s.label} onMouseEnter={() => setHot(i)} onMouseLeave={() => setHot(null)}>
+              {s.onClick
+                ? <button type="button" onClick={s.onClick} onFocus={() => setHot(i)} onBlur={() => setHot(null)} className={`${cls} cursor-pointer transition-colors hover:bg-surface-2`}>{body}</button>
+                : <span className={cls}>{body}</span>}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
 
 /** Judul halaman + tombol aksi di kanan. */
 export function PageHeader({ title, children }: { title: string; children?: ReactNode }) {

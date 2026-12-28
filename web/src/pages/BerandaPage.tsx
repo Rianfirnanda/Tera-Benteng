@@ -21,7 +21,7 @@ import Icon from "../components/Icon";
 import { Notice } from "../components/ui";
 
 export default function BerandaPage() {
-  const { role } = useAuth();
+  const { can, isField } = useAuth();
   const [demoMode] = useDemoMode();
   // Periode (default hari ini) dan penanda "Perbarui"; data tetap realtime dari Firestore.
   const [today, setToday] = useState(toDateKey);
@@ -53,7 +53,7 @@ export default function BerandaPage() {
   );
 
   const officers = (demo ? demo.users : users.data)
-    .filter((u) => u.role === "OFFICER" && u.status === "ACTIVE")
+    .filter((u) => isField(u) && u.status === "ACTIVE")
     .sort((a, b) => a.divisi.localeCompare(b.divisi) || a.nama.localeCompare(b.nama));
   const waiting = demo ? [] : users.data.filter((u) => u.status === "PENDING");
   const activeIncidents = demo ? demo.incidents.filter((i) => !i.resolved) : incidents.data;
@@ -74,7 +74,7 @@ export default function BerandaPage() {
   const isToday = today === toDateKey();
   const late = demo || !isToday || attendance.loading ? [] : lateShifts(shifts.data, new Set(attendance.data.map((a) => a.userId)))
     .map((s) => users.data.find((u) => u.id === s.userId && u.status === "ACTIVE")?.nama).filter((n): n is string => Boolean(n));
-  const newOfficers = role === "MANAGER" ? waiting.length : 0;
+  const newOfficers = can("people") ? waiting.length : 0;
   const failed = all.some((c) => c.error) && <Notice tone="warning">Sebagian data gagal dimuat. Muat ulang halaman.</Notice>;
   const alarms = sos.map((i) => (
     <Link

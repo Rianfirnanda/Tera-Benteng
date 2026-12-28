@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { collection, query, where } from "firebase/firestore";
 import { db } from "../lib/firebase";
-import { useTheme } from "../lib/theme";
 import { useDemoMode } from "../lib/demoMode";
 import { getDemoData } from "../data/dummyData";
 import { useCollection } from "../lib/hooks/useCollection";
@@ -78,169 +77,8 @@ interface MonitoringRow {
   isSim?: boolean;
 }
 
-const SIM_ROWS: MonitoringRow[] = [
-  {
-    id: "sim-1",
-    timeRange: "07:05 – 07:25",
-    userName: "Siti Rahmawati",
-    userCode: "CS-017",
-    division: "CLEANING",
-    locationName: "R. Kerja Subbag Umum (Lantai 1)",
-    summary: "Pembersihan meja kerja & lantai ruangan",
-    qrCode: "RKU-001",
-    frequency: "DAILY",
-    proofMode: "BEFORE_AFTER",
-    verificationStatus: "APPROVED",
-    verifiedAtLabel: "07:28 WIB",
-    checklistDone: 5,
-    checklistTotal: 5,
-    gpsLabel: "Dalam area kantor (14 m)",
-    dateKey: toDateKey(),
-    createdAtMs: 8,
-    isSim: true,
-  },
-  {
-    id: "sim-2",
-    timeRange: "07:30 – 07:50",
-    userName: "Rina Lestari",
-    userCode: "CS-021",
-    division: "CLEANING",
-    locationName: "Toilet Lantai 1",
-    summary: "Pembersihan wastafel, cermin & lantai",
-    qrCode: "TL1-008",
-    frequency: "HOURLY",
-    proofMode: "BEFORE_AFTER",
-    verificationStatus: "APPROVED",
-    verifiedAtLabel: "08:01 WIB",
-    checklistDone: 6,
-    checklistTotal: 6,
-    gpsLabel: "Dalam area kantor (18 m)",
-    dateKey: toDateKey(),
-    createdAtMs: 7,
-    isSim: true,
-  },
-  {
-    id: "sim-3",
-    timeRange: "08:00 – 08:15",
-    userName: "Budi Santoso",
-    userCode: "CS-014",
-    division: "CLEANING",
-    locationName: "Koridor Lantai 1",
-    summary: "Pengepelan koridor utama & kaca pintu",
-    qrCode: "KOR-004",
-    frequency: "DAILY",
-    proofMode: "BEFORE_AFTER",
-    verificationStatus: "APPROVED",
-    verifiedAtLabel: "08:20 WIB",
-    checklistDone: 4,
-    checklistTotal: 4,
-    gpsLabel: "Dalam area kantor (22 m)",
-    dateKey: toDateKey(),
-    createdAtMs: 6,
-    isSim: true,
-  },
-  {
-    id: "sim-4",
-    timeRange: "08:20 – 08:40",
-    userName: "Lestari Ningsih",
-    userCode: "CS-019",
-    division: "CLEANING",
-    locationName: "R. Rapat",
-    summary: "Penataan kursi & pembersihan meja rapat",
-    qrCode: "RRP-006",
-    frequency: "DAILY",
-    proofMode: "BEFORE_AFTER",
-    verificationStatus: "PENDING",
-    checklistDone: 5,
-    checklistTotal: 5,
-    gpsLabel: "Dalam area kantor (12 m)",
-    dateKey: toDateKey(),
-    createdAtMs: 5,
-    isSim: true,
-  },
-  {
-    id: "sim-5",
-    timeRange: "08:55 – 09:10",
-    userName: "Andi Saputra",
-    userCode: "SEC-005",
-    division: "SECURITY",
-    locationName: "Patroli Area Parkir",
-    summary: "Cek kendaraan & kelengkapan gerbang parkir",
-    qrCode: "PRK-002",
-    frequency: "PATROL_2H",
-    proofMode: "BEFORE_AFTER",
-    verificationStatus: "APPROVED",
-    verifiedAtLabel: "09:15 WIB",
-    checklistDone: 4,
-    checklistTotal: 4,
-    gpsLabel: "Dalam area kantor (31 m)",
-    dateKey: toDateKey(),
-    createdAtMs: 4,
-    isSim: true,
-  },
-  {
-    id: "sim-6",
-    timeRange: "09:20 – 09:35",
-    userName: "Deni Kurniawan",
-    userCode: "SEC-007",
-    division: "SECURITY",
-    locationName: "Patroli Koridor Lt. 2",
-    summary: "Pemeriksaan akses ruangan & lampu koridor",
-    qrCode: "KOR-201",
-    frequency: "PATROL_2H",
-    proofMode: "BEFORE_AFTER",
-    verificationStatus: "APPROVED",
-    verifiedAtLabel: "09:40 WIB",
-    checklistDone: 4,
-    checklistTotal: 4,
-    gpsLabel: "Dalam area kantor (16 m)",
-    dateKey: toDateKey(),
-    createdAtMs: 3,
-    isSim: true,
-  },
-  {
-    id: "sim-7",
-    timeRange: "09:50 – 10:05",
-    userName: "Fahri Hidayat",
-    userCode: "SEC-009",
-    division: "SECURITY",
-    locationName: "Pemeriksaan Pintu Masuk",
-    summary: "Pengecekan pos jaga & buku tamu",
-    qrCode: "PNT-001",
-    frequency: "PATROL_2H",
-    proofMode: "BEFORE_AFTER",
-    verificationStatus: "PENDING",
-    checklistDone: 3,
-    checklistTotal: 3,
-    gpsLabel: "Dalam area kantor (25 m)",
-    dateKey: toDateKey(),
-    createdAtMs: 2,
-    isSim: true,
-  },
-  {
-    id: "sim-8",
-    timeRange: "10:10 – 10:25",
-    userName: "Dewi Anggraini",
-    userCode: "CS-020",
-    division: "CLEANING",
-    locationName: "Area Arsip",
-    summary: "Pembersihan debu rak & lantai ruang arsip",
-    qrCode: "ARS-003",
-    frequency: "WEEKLY",
-    proofMode: "BEFORE_AFTER",
-    verificationStatus: "APPROVED",
-    verifiedAtLabel: "10:30 WIB",
-    checklistDone: 5,
-    checklistTotal: 5,
-    gpsLabel: "Dalam area kantor (19 m)",
-    dateKey: toDateKey(),
-    createdAtMs: 1,
-    isSim: true,
-  },
-];
-
 const SimBadge = () => (
-  <span className="inline-flex items-center rounded border border-outline bg-surface-2 px-1.5 py-px text-[11px] font-semibold uppercase leading-4 tracking-wide text-muted">
+  <span className="inline-flex items-center rounded border border-outline bg-surface-2 px-1.5 py-px text-[13px] font-semibold uppercase leading-4 tracking-wide text-muted">
     Data Simulasi
   </span>
 );
@@ -252,6 +90,8 @@ function SummaryCard({
   icon,
   iconBg,
   cardClass,
+  active,
+  onClick,
 }: {
   label: string;
   count: number;
@@ -259,10 +99,12 @@ function SummaryCard({
   icon: IconName;
   iconBg: string;
   cardClass: string;
+  active: boolean;
+  onClick: () => void;
 }) {
   return (
-    <div className={`flex items-center gap-3.5 rounded-lg border p-4 shadow-sm ${cardClass}`}>
-      <span className={`grid h-13 w-13 shrink-0 place-items-center rounded-xl text-white shadow-sm ${iconBg}`} style={{ width: 52, height: 52 }}>
+    <button type="button" aria-pressed={active} onClick={onClick} className={`lift w-full text-left ${active ? "ring-2 ring-shell" : ""} flex items-center gap-3.5 rounded-lg border p-4 shadow-sm ${cardClass}`}>
+      <span className={`hidden @xl:grid h-13 w-13 shrink-0 place-items-center rounded-xl text-white shadow-sm ${iconBg}`} style={{ width: 52, height: 52 }}>
         <Icon name={icon} size={26} />
       </span>
       <div className="min-w-0">
@@ -274,7 +116,7 @@ function SummaryCard({
           )}
         </div>
       </div>
-    </div>
+    </button>
   );
 }
 
@@ -304,25 +146,25 @@ function ThumbBox({ path, label, isSim }: { path?: string; label: string; isSim?
 function StatusCell({ status, verifiedAtLabel }: { status: VerificationStatus; verifiedAtLabel?: string | null }) {
   if (status === "APPROVED") {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-full bg-success-container px-2.5 py-1 text-[12.5px] font-semibold leading-tight text-success-text">
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-success-container px-2.5 py-1 text-[13px] font-semibold leading-tight text-success-text">
         <Icon name="check" size={15} className="shrink-0 text-success" />
         <span className="leading-tight">
           <span className="block">Disetujui</span>
-          {verifiedAtLabel && <span className="block text-[11px] font-medium tabular-nums opacity-90">{verifiedAtLabel}</span>}
+          {verifiedAtLabel && <span className="block text-[13px] font-medium tabular-nums opacity-90">{verifiedAtLabel}</span>}
         </span>
       </span>
     );
   }
   if (status === "REJECTED") {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-full bg-danger-container px-2.5 py-1 text-[12.5px] font-semibold leading-tight text-danger-text">
+      <span className="inline-flex items-center gap-1.5 rounded-full bg-danger-container px-2.5 py-1 text-[13px] font-semibold leading-tight text-danger-text">
         <Icon name="error" size={15} className="shrink-0 text-danger" />
         <span>Ditolak</span>
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-full bg-warning-container px-2.5 py-1 text-[12.5px] font-semibold leading-tight text-warning-text">
+    <span className="inline-flex items-center gap-1.5 rounded-full bg-warning-container px-2.5 py-1 text-[13px] font-semibold leading-tight text-warning-text">
       <Icon name="schedule" size={15} className="shrink-0 text-warning-text" />
       <span>Menunggu Audit</span>
     </span>
@@ -331,9 +173,8 @@ function StatusCell({ status, verifiedAtLabel }: { status: VerificationStatus; v
 
 /** Monitoring Tugas: sesuai mockup Brand Guideline halaman 18. Data live dari Firestore, dengan fallback rapi berlabel "Data Simulasi". */
 export default function MonitoringTugasPage() {
-  const [theme] = useTheme();
   const [demoMode] = useDemoMode();
-  const [date, setDate] = useState(toDateKey);
+  const [date, setDate] = useState(() => { const d = new URLSearchParams(window.location.search).get("tanggal"); return d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : toDateKey(); });
   const demo = useMemo(() => (demoMode ? getDemoData(date) : null), [demoMode, date]);
   const [nonce, setNonce] = useState(0);
   const [updatedAt, setUpdatedAt] = useState(() => new Date());
@@ -346,7 +187,6 @@ export default function MonitoringTugasPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(8);
-  const [showSim, setShowSim] = useState(false);
 
   // Modal state
   const [detailRow, setDetailRow] = useState<MonitoringRow | null>(null);
@@ -368,7 +208,7 @@ export default function MonitoringTugasPage() {
   // Reset halaman ke 1 saat filter atau tanggal berubah
   useEffect(() => {
     setPage(1);
-  }, [date, unitFilter, typeFilter, statusFilter, searchQuery, pageSize, showSim, demoMode]);
+  }, [date, unitFilter, typeFilter, statusFilter, searchQuery, pageSize, demoMode]);
 
   const cpMap = useMemo(() => {
     const m = new Map<string, WithId<CheckpointDoc>>();
@@ -408,18 +248,13 @@ export default function MonitoringTugasPage() {
       });
   }, [reportData, cpMap, demo]);
 
-  const usingSim = !demo && !loading && liveRows.length === 0 && showSim;
-  const activeRows = usingSim ? SIM_ROWS : liveRows;
+  const activeRows = liveRows;
 
   // Ringkasan 4 kartu atas
-  const targetCount = usingSim ? 48 : cpData.length;
-  const sentCount = usingSim ? 42 : liveRows.length;
-  const approvedCount = usingSim
-    ? 36
-    : liveRows.filter((r) => r.verificationStatus === "APPROVED").length;
-  const pendingCount = usingSim
-    ? 6
-    : liveRows.filter((r) => r.verificationStatus === "PENDING").length;
+  const targetCount = cpData.length;
+  const sentCount = liveRows.length;
+  const approvedCount = liveRows.filter((r) => r.verificationStatus === "APPROVED").length;
+  const pendingCount = liveRows.filter((r) => r.verificationStatus === "PENDING").length;
 
   // Filter tabel
   const filteredRows = useMemo(() => {
@@ -479,14 +314,13 @@ export default function MonitoringTugasPage() {
           </span>
           <div className="min-w-0">
             <h1>Monitoring Tugas</h1>
-            <p className="mt-0.5 text-sm text-muted">Pemantauan pelaksanaan pekerjaan Cleaning Service &amp; Security</p>
           </div>
         </div>
         <div className="no-print flex flex-wrap items-center gap-2">
           <label className="flex min-h-[48px] cursor-pointer items-center gap-2 rounded-lg border border-outline bg-surface px-3 hover:bg-surface-2">
             <Icon name="calendar" size={20} className="text-primary" />
             <span className="leading-tight">
-              <span className="block text-[12px] text-muted">Periode</span>
+              <span className="block text-[13px] text-muted">Periode</span>
               <input
                 type="date"
                 aria-label="Periode tanggal"
@@ -507,7 +341,7 @@ export default function MonitoringTugasPage() {
           >
             <Icon name="redo" size={20} className="text-primary" />
             <span className="leading-tight">
-              <span className="block text-[12px] text-muted">Perbarui</span>
+              <span className="block text-[13px] text-muted">Perbarui</span>
               <span className="block text-[14px] font-semibold tabular-nums">{wibTime(updatedAt, true)} WIB</span>
             </span>
           </button>
@@ -518,22 +352,12 @@ export default function MonitoringTugasPage() {
         <Notice tone="warning">Sebagian data gagal dimuat. Muat ulang halaman.</Notice>
       )}
 
-      {usingSim && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-outline bg-surface-2 px-4 py-2.5 text-sm">
-          <span className="flex flex-wrap items-center gap-2 text-ink">
-            <SimBadge />
-            <span>Menampilkan contoh data untuk tanggal {formatDateKey(date, { weekday: undefined, year: "numeric" })} karena belum ada laporan live di Firestore.</span>
-          </span>
-          <button type="button" onClick={() => setShowSim(false)} className="tap text-sm font-semibold text-primary">
-            Kembali ke data live
-          </button>
-        </div>
-      )}
-
       {/* 4 Kartu Ringkasan */}
-      <div className="grid grid-cols-1 gap-3 @xl:grid-cols-2 @5xl:grid-cols-4 @5xl:gap-4">
+      <div className="grid grid-cols-2 gap-3 @5xl:grid-cols-4 @5xl:gap-4">
         <SummaryCard
           label="Target Tugas"
+          active={false}
+          onClick={() => setStatusFilter("ALL")}
           count={targetCount}
           icon="target"
           iconBg="bg-shell"
@@ -541,6 +365,8 @@ export default function MonitoringTugasPage() {
         />
         <SummaryCard
           label="Tugas Dikirim"
+          active={statusFilter === "ALL"}
+          onClick={() => setStatusFilter("ALL")}
           count={sentCount}
           percent={pct(sentCount, targetCount)}
           icon="send"
@@ -549,6 +375,8 @@ export default function MonitoringTugasPage() {
         />
         <SummaryCard
           label="Tugas Disetujui"
+          active={statusFilter === "APPROVED"}
+          onClick={() => setStatusFilter("APPROVED")}
           count={approvedCount}
           percent={pct(approvedCount, targetCount)}
           icon="tick"
@@ -557,6 +385,8 @@ export default function MonitoringTugasPage() {
         />
         <SummaryCard
           label="Menunggu Audit"
+          active={statusFilter === "PENDING"}
+          onClick={() => setStatusFilter("PENDING")}
           count={pendingCount}
           percent={pct(pendingCount, targetCount)}
           icon="schedule"
@@ -571,13 +401,9 @@ export default function MonitoringTugasPage() {
         className="panel no-print flex flex-wrap items-end gap-2.5 rounded-lg p-3"
         aria-label="Filter data monitoring tugas"
       >
-        <div className="flex min-h-[44px] items-center gap-2 rounded-md bg-shell px-3.5 text-[14px] font-semibold text-white">
-          <Icon name="filter" size={18} />
-          <span>Filter Data</span>
-        </div>
 
         <label className="min-w-[145px] flex-1 @4xl:flex-none">
-          <span className="mb-0.5 block text-[12px] font-medium text-muted">Unit</span>
+          <span className="mb-0.5 block text-[13px] font-medium text-muted">Unit</span>
           <select
             aria-label="Filter unit"
             value={unitFilter}
@@ -591,7 +417,7 @@ export default function MonitoringTugasPage() {
         </label>
 
         <label className="min-w-[145px] flex-1 @4xl:flex-none">
-          <span className="mb-0.5 block text-[12px] font-medium text-muted">Jenis Tugas</span>
+          <span className="mb-0.5 block text-[13px] font-medium text-muted">Jenis Tugas</span>
           <select
             aria-label="Filter jenis tugas"
             value={typeFilter}
@@ -607,7 +433,7 @@ export default function MonitoringTugasPage() {
         </label>
 
         <label className="min-w-[155px] flex-1 @4xl:flex-none">
-          <span className="mb-0.5 block text-[12px] font-medium text-muted">Status</span>
+          <span className="mb-0.5 block text-[13px] font-medium text-muted">Status</span>
           <select
             aria-label="Filter status"
             value={statusFilter}
@@ -679,14 +505,6 @@ export default function MonitoringTugasPage() {
                   .
                 </p>
                 <div className="flex flex-wrap items-center justify-center gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setShowSim(true)}
-                    className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-md border border-outline bg-surface px-4 text-sm font-semibold text-shell hover:bg-surface-2"
-                  >
-                    <Icon name="eye" size={16} />
-                    Pratinjau dengan Data Simulasi
-                  </button>
                   <Link to="/titik-qr" className="tap text-sm font-semibold text-primary underline">
                     Kelola Titik QR
                   </Link>
@@ -699,7 +517,7 @@ export default function MonitoringTugasPage() {
             <table className="table-flat !text-[13.5px]">
               <caption className="sr-only">Daftar Monitoring Tugas</caption>
               <thead>
-                <tr className={theme === "tera" ? "bg-shell text-white [&>th]:!border-b-0 [&>th]:!py-3 [&>th]:!font-semibold [&>th]:!text-white" : ""}>
+                <tr className="bg-shell text-white [&>th]:!border-b-0 [&>th]:!py-3 [&>th]:!font-semibold [&>th]:!text-white">
                   <th scope="col" className="w-12 text-center">No</th>
                   <th scope="col">Waktu</th>
                   <th scope="col">Petugas</th>
@@ -719,14 +537,14 @@ export default function MonitoringTugasPage() {
                     <th scope="row" className="!font-normal">
                       <div className="flex items-center gap-2.5 whitespace-nowrap">
                         <span
-                          className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary-container text-[12px] font-bold text-primary-onContainer"
+                          className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary-container text-[13px] font-bold text-primary-onContainer"
                           aria-hidden="true"
                         >
                           {initials(row.userName)}
                         </span>
                         <div className="leading-tight">
                           <div className="font-semibold text-ink">{row.userName}</div>
-                          <div className="text-[12px] tabular-nums text-muted">{row.userCode}</div>
+                          <div className="text-[13px] tabular-nums text-muted">{row.userCode}</div>
                         </div>
                       </div>
                     </th>
@@ -745,7 +563,7 @@ export default function MonitoringTugasPage() {
                         {row.locationName}
                       </div>
                       {row.summary && (
-                        <div className="truncate text-[12px] text-muted" title={row.summary}>
+                        <div className="truncate text-[13px] text-muted" title={row.summary}>
                           {row.summary}
                         </div>
                       )}
@@ -809,7 +627,7 @@ export default function MonitoringTugasPage() {
           <div className="tabular-nums text-muted">
             Menampilkan <span className="font-semibold text-ink">{showFrom} – {showTo}</span> dari{" "}
             <span className="font-semibold text-ink">{totalItems}</span> tugas
-            {usingSim && <span className="ml-2"><SimBadge /></span>}
+            
           </div>
 
           <nav aria-label="Navigasi halaman" className="flex items-center gap-1">
@@ -818,7 +636,7 @@ export default function MonitoringTugasPage() {
               disabled={safePage <= 1}
               onClick={() => setPage(1)}
               aria-label="Halaman pertama"
-              className="grid h-9 w-9 cursor-pointer place-items-center rounded border border-outline bg-surface font-semibold text-ink hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-45"
+              className="grid h-10 w-10 cursor-pointer place-items-center rounded border border-outline bg-surface font-semibold text-ink hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-45"
             >
               «
             </button>
@@ -827,7 +645,7 @@ export default function MonitoringTugasPage() {
               disabled={safePage <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
               aria-label="Halaman sebelumnya"
-              className="grid h-9 w-9 cursor-pointer place-items-center rounded border border-outline bg-surface font-semibold text-ink hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-45"
+              className="grid h-10 w-10 cursor-pointer place-items-center rounded border border-outline bg-surface font-semibold text-ink hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-45"
             >
               ‹
             </button>
@@ -837,7 +655,7 @@ export default function MonitoringTugasPage() {
                 type="button"
                 aria-current={num === safePage ? "page" : undefined}
                 onClick={() => setPage(num)}
-                className={`grid h-9 min-w-[36px] cursor-pointer place-items-center rounded border px-2 font-semibold tabular-nums transition-colors ${
+                className={`grid h-10 min-w-[40px] cursor-pointer place-items-center rounded border px-2 font-semibold tabular-nums transition-colors ${
                   num === safePage
                     ? "border-shell bg-shell text-white"
                     : "border-outline bg-surface text-ink hover:bg-surface-2"
@@ -851,7 +669,7 @@ export default function MonitoringTugasPage() {
               disabled={safePage >= totalPages}
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
               aria-label="Halaman berikutnya"
-              className="grid h-9 w-9 cursor-pointer place-items-center rounded border border-outline bg-surface font-semibold text-ink hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-45"
+              className="grid h-10 w-10 cursor-pointer place-items-center rounded border border-outline bg-surface font-semibold text-ink hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-45"
             >
               ›
             </button>
@@ -860,7 +678,7 @@ export default function MonitoringTugasPage() {
               disabled={safePage >= totalPages}
               onClick={() => setPage(totalPages)}
               aria-label="Halaman terakhir"
-              className="grid h-9 w-9 cursor-pointer place-items-center rounded border border-outline bg-surface font-semibold text-ink hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-45"
+              className="grid h-10 w-10 cursor-pointer place-items-center rounded border border-outline bg-surface font-semibold text-ink hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-45"
             >
               »
             </button>

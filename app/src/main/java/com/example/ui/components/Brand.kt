@@ -73,7 +73,9 @@ data class Chrome(
     val unread: Int = 0,
     val onMenu: (() -> Unit)? = null,
     val onNotifications: (() -> Unit)? = null,
-    val avatar: String? = null
+    val avatar: String? = null,
+    /** Menarik layar ke bawah: mengambil ulang data dari server. */
+    val onRefresh: (suspend () -> Unit)? = null
 )
 
 val LocalChrome = staticCompositionLocalOf { Chrome() }

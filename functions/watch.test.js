@@ -1,6 +1,7 @@
 const test = require("node:test");
 const assert = require("node:assert");
 const watch = require("./watch");
+const { can } = require("./push");
 
 const at = (t) => Date.parse(`2026-12-28T${t}:00+07:00`);
 const users = [
@@ -33,6 +34,6 @@ test("patroli terlewat hanya selama ada petugas bertugas", () => {
 test("penerima: pengawas dan petugas yang bersangkutan", () => {
   const push = watch.latePush({ user: users[0], start: at("07:00"), shift: "Shift Pagi", alertId: "x" });
   assert.equal(push.data.body, "Shift Pagi mulai pukul 07.00 WIB.");
-  assert.deepEqual(["MANAGER", "SUPERVISOR", "OFFICER"].map((role) => push.to({ uid: "z", role })), [true, true, false]);
-  assert.ok(push.to({ uid: "a", role: "OFFICER" }));
+  assert.deepEqual(["MANAGER", "SUPERVISOR", "OFFICER"].map((role) => push.to({ uid: "z", can: (p) => can({ role }, p) })), [true, true, false]);
+  assert.ok(push.to({ uid: "a", can: () => false }));
 });

@@ -42,59 +42,8 @@ interface IncidentView {
   isSim?: boolean;
 }
 
-const SIM_INCIDENTS: IncidentView[] = [
-  {
-    id: "sim-inc-1",
-    code: "#INS-2026-017",
-    title: "Lampu Koridor Mati",
-    location: "Koridor Lantai 2 (QR-014)",
-    pelaporNama: "Andi Saputra (Security – S01124)",
-    description: "Lampu di koridor lantai 2 bagian timur mati (± 2 unit), mengganggu penerangan.",
-    priority: "HIGH",
-    resolved: false,
-    inProgress: true,
-    picName: "Budi Santoso (Teknisi)",
-    targetLabel: "17 Des 2026, 12:00 WIB",
-    createdLabel: "17 Des 2026 09:40 WIB",
-    timeShort: "09:40",
-    isSim: true,
-  },
-  {
-    id: "sim-inc-2",
-    code: "#INS-2026-018",
-    title: "Ceboran Air (AC Bocor)",
-    location: "Ruang Arsip (QR-016)",
-    pelaporNama: "Rina Lestari (Cleaning Service – CS-009)",
-    description: "Terdapat kebocoran air dari unit AC di ruang arsip, lantai basah dan berpotensi licin.",
-    priority: "SOS",
-    resolved: false,
-    inProgress: false,
-    picName: "",
-    targetLabel: "17 Des 2026, 14:00 WIB",
-    createdLabel: "17 Des 2026 08:55 WIB",
-    timeShort: "08:55",
-    isSim: true,
-  },
-  {
-    id: "sim-inc-3",
-    code: "#INS-2026-016",
-    title: "Kran Wastafel Bocor",
-    location: "Toilet Lt. 1",
-    pelaporNama: "Siti Rahmawati",
-    description: "Kran air di wastafel toilet lantai 1 menetes terus.",
-    priority: "LOW",
-    resolved: true,
-    inProgress: false,
-    picName: "Budi Santoso (Teknisi)",
-    targetLabel: "16 Des 2026, 15:00 WIB",
-    createdLabel: "16 Des 2026 11:20 WIB",
-    timeShort: "11:20",
-    isSim: true,
-  },
-];
-
 const SimBadge = () => (
-  <span className="inline-flex items-center rounded border border-outline bg-surface-2 px-1.5 py-px text-[11px] font-semibold uppercase leading-4 tracking-wide text-muted">
+  <span className="inline-flex items-center rounded border border-outline bg-surface-2 px-1.5 py-px text-[13px] font-semibold uppercase leading-4 tracking-wide text-muted">
     Data Simulasi
   </span>
 );
@@ -117,11 +66,11 @@ function SummaryCard({
 }) {
   return (
     <div className={`flex items-center gap-3 rounded-xl border p-3.5 shadow-sm ${cardClass}`}>
-      <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl text-white shadow-sm ${iconColor}`}>
+      <span className={`hidden @xl:grid h-11 w-11 shrink-0 place-items-center rounded-xl text-white shadow-sm ${iconColor}`}>
         <Icon name={icon} size={22} />
       </span>
       <div className="min-w-0">
-        <div className="truncate text-[12.5px] font-semibold text-ink/80">{label}</div>
+        <div className="text-[13px] font-semibold leading-4 text-ink/80">{label}</div>
         <div className="mt-0.5 font-head text-[20px] font-bold leading-6 tabular-nums text-shell">{value}</div>
       </div>
     </div>
@@ -130,26 +79,25 @@ function SummaryCard({
 
 function StatusPill({ v }: { v: IncidentView }) {
   if (v.resolved) {
-    return <span className="inline-flex items-center rounded-full bg-success px-2.5 py-0.5 text-[11.5px] font-semibold text-white">Selesai</span>;
+    return <span className="inline-flex items-center rounded-full bg-success px-2.5 py-0.5 text-[13px] font-semibold text-white">Selesai</span>;
   }
   if (v.inProgress) {
-    return <span className="inline-flex items-center rounded-full bg-warning px-2.5 py-0.5 text-[11.5px] font-semibold text-shell">Dalam Penanganan</span>;
+    return <span className="inline-flex items-center rounded-full bg-warning px-2.5 py-0.5 text-[13px] font-semibold text-shell">Dalam Penanganan</span>;
   }
   return (
-    <span className="inline-flex items-center rounded-full bg-danger px-2.5 py-0.5 text-[11.5px] font-semibold text-white">
+    <span className="inline-flex items-center rounded-full bg-danger px-2.5 py-0.5 text-[13px] font-semibold text-white">
       {v.priority === "SOS" ? "Darurat (SOS)" : "Menunggu Tindakan"}
     </span>
   );
 }
 
 export default function KejadianPage() {
-  const { firebaseUser, profile } = useAuth();
+  const { firebaseUser, profile, nameOfRole } = useAuth();
   const [demoMode] = useDemoMode();
   const today = toDateKey();
   const demo = useMemo(() => (demoMode ? getDemoData(today) : null), [demoMode, today]);
   const [month, setMonth] = useState(() => today.slice(0, 7));
   const [statusFilter, setStatusFilter] = useState<StatusKey>("ALL");
-  const [showSim, setShowSim] = useState(false);
 
   const [noteTarget, setNoteTarget] = useState<IncidentView | null>(null);
   const [confirming, setConfirming] = useState<Ticket | null>(null);
@@ -177,7 +125,7 @@ export default function KejadianPage() {
   const picOptions = useMemo(() => {
     const names = rawUsers
       .filter((u) => u.status === "ACTIVE")
-      .map((u) => `${u.nama} (${u.role === "OFFICER" ? (u.divisi === "SECURITY" ? "Security" : "Cleaning") : u.role})`);
+      .map((u) => `${u.nama} (${nameOfRole(u.role, u.divisi)})`);
     return names;
   }, [rawUsers]);
 
@@ -210,8 +158,7 @@ export default function KejadianPage() {
     });
   }, [rawTickets, demo]);
 
-  const usingSim = !demo && !tickets.loading && liveViews.length === 0 && showSim;
-  const activeViews = usingSim ? SIM_INCIDENTS : liveViews;
+  const activeViews = liveViews;
 
   const filteredViews = useMemo(() => {
     return activeViews.filter((v) => {
@@ -316,7 +263,6 @@ export default function KejadianPage() {
           </span>
           <div className="min-w-0">
             <h1>Insiden / SOS</h1>
-            <p className="mt-0.5 text-sm text-muted">Penanganan gangguan dan laporan darurat operasional</p>
           </div>
         </div>
 
@@ -324,7 +270,7 @@ export default function KejadianPage() {
           <label className="flex min-h-[44px] cursor-pointer items-center gap-2 rounded-lg border border-outline bg-surface px-3 hover:bg-surface-2">
             <Icon name="calendar" size={18} className="text-primary" />
             <span className="leading-tight">
-              <span className="block text-[11px] text-muted">Periode</span>
+              <span className="block text-[13px] text-muted">Periode</span>
               <input
                 type="month"
                 aria-label="Periode bulan insiden"
@@ -336,7 +282,7 @@ export default function KejadianPage() {
           </label>
           <label className="flex min-h-[44px] items-center rounded-lg border border-outline bg-surface px-3">
             <span className="leading-tight">
-              <span className="block text-[11px] text-muted">Status</span>
+              <span className="block text-[13px] text-muted">Status</span>
               <select
                 aria-label="Filter status insiden"
                 value={statusFilter}
@@ -365,18 +311,6 @@ export default function KejadianPage() {
       {failed && <Notice tone="danger">{failed}</Notice>}
       {notice && <Notice tone="success">{notice}</Notice>}
 
-      {usingSim && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-outline bg-surface-2 px-4 py-2.5 text-sm">
-          <span className="flex flex-wrap items-center gap-2 text-ink">
-            <SimBadge />
-            <span>Menampilkan contoh data insiden karena belum ada tiket insiden live di Firestore.</span>
-          </span>
-          <button type="button" onClick={() => setShowSim(false)} className="tap text-sm font-semibold text-primary">
-            Kembali ke data live
-          </button>
-        </div>
-      )}
-
       {/* 5 Kartu Ringkasan */}
       <div className="grid grid-cols-2 gap-3 @xl:grid-cols-3 @5xl:grid-cols-5">
         <SummaryCard label="Total Insiden" value={`${totalCount}`} icon="note" iconColor="bg-[#1D63B8]" cardClass="border-[#C9DCF2] bg-gradient-to-br from-[#F3F8FE] to-[#E2EEFC]" />
@@ -387,7 +321,7 @@ export default function KejadianPage() {
       </div>
 
       {/* Area Utama: Kiri Kartu Insiden | Kanan Ringkasan & Donut */}
-      <div className="grid items-start gap-4 @5xl:grid-cols-[minmax(0,1.55fr)_minmax(310px,1fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 @5xl:grid-cols-[minmax(0,1.55fr)_minmax(310px,1fr)]">
         {/* Kiri: Daftar Kartu Detail Insiden */}
         <div className="space-y-4">
           {!demo && tickets.loading ? (
@@ -398,14 +332,6 @@ export default function KejadianPage() {
                 {activeViews.length === 0 ? (
                   <div className="space-y-3">
                     <p>Tidak ada insiden aktif. Semua operasional kantor dalam kondisi aman.</p>
-                    <button
-                      type="button"
-                      onClick={() => setShowSim(true)}
-                      className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-md border border-outline bg-surface px-4 text-sm font-semibold text-shell hover:bg-surface-2"
-                    >
-                      <Icon name="eye" size={16} />
-                      Pratinjau dengan Data Simulasi
-                    </button>
                   </div>
                 ) : (
                   "Tidak ada insiden pada filter status ini."
@@ -420,12 +346,12 @@ export default function KejadianPage() {
                   {/* Header kartu insiden */}
                   <div className="flex flex-wrap items-center justify-between gap-2 border-b border-outline-variant bg-surface-2/70 px-4 py-2.5">
                     <div className="flex items-center gap-2">
-                      <span className="rounded-md bg-danger px-2.5 py-0.5 text-[12.5px] font-bold tabular-nums text-white">
+                      <span className="rounded-md bg-danger px-2.5 py-0.5 text-[13px] font-bold tabular-nums text-white">
                         {v.code}
                       </span>
                       {v.isSim && <SimBadge />}
                     </div>
-                    <div className="flex flex-wrap items-center gap-2.5 text-[12.5px] tabular-nums text-muted">
+                    <div className="flex flex-wrap items-center gap-2.5 text-[13px] tabular-nums text-muted">
                       <span className="flex items-center gap-1">
                         <Icon name="calendar" size={14} className="text-primary" />
                         {v.createdLabel}
@@ -478,27 +404,27 @@ export default function KejadianPage() {
                     </div>
 
                     {/* Timeline Penanganan vertikal */}
-                    <div className="rounded-lg border border-outline-variant bg-surface-2/60 p-3 text-[12px]">
-                      <div className="mb-2 font-semibold text-shell">Timeline Penanganan</div>
+                    <div className="rounded-lg border border-outline-variant bg-surface-2/60 p-3 text-[13px]">
+                      <div className="mb-2 font-semibold text-shell">Penanganan</div>
                       <ol className="space-y-2">
                         <li className="flex items-start gap-2">
                           <span className="mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full bg-success text-white">
                             <Icon name="tick" size={10} />
                           </span>
-                          <span className="tabular-nums"><strong>{v.timeShort}</strong> Laporan diterima (Sistem)</span>
+                          <span className="tabular-nums"><strong>{v.timeShort}</strong> Laporan masuk</span>
                         </li>
                         <li className="flex items-start gap-2">
                           <span className={`mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full text-white ${v.inProgress || v.resolved ? "bg-success" : "bg-warning"}`}>
                             <Icon name={v.inProgress || v.resolved ? "tick" : "schedule"} size={10} />
                           </span>
-                          <span>{v.inProgress || v.resolved ? `Ditugaskan: ${v.picName || "Teknisi"}` : "Menunggu penugasan PIC"}</span>
+                          <span>{v.inProgress || v.resolved ? `Ditugaskan: ${v.picName || "Teknisi"}` : "Belum ada penanggung jawab"}</span>
                         </li>
                         <li className="flex items-start gap-2">
                           <span className={`mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full text-white ${v.resolved ? "bg-success" : "bg-outline"}`}>
                             <Icon name="tick" size={10} />
                           </span>
                           <span className={v.resolved ? "font-semibold text-success-text" : "text-muted"}>
-                            {v.resolved ? "Penyelesaian terverifikasi" : "Penyelesaian"}
+                            {v.resolved ? "Selesai" : "Belum selesai"}
                           </span>
                         </li>
                       </ol>
@@ -508,14 +434,14 @@ export default function KejadianPage() {
                   {/* Baris aksi bawah */}
                   <div className="no-print flex flex-wrap items-center justify-between gap-2.5 border-t border-outline-variant bg-surface-2/50 px-4 py-2.5 text-[13px]">
                     <div className="flex flex-wrap items-center gap-3">
-                      <label className="flex items-center gap-2">
-                        <span className="text-xs font-medium text-muted">PIC Penanganan</span>
+                      <label className="flex w-full min-w-0 flex-wrap items-center gap-2 sm:w-auto">
+                        <span className="text-xs font-medium text-muted">Penanggung jawab</span>
                         <select
                           aria-label={`PIC Penanganan ${v.title}`}
                           disabled={v.resolved || !v.ticket || busy === v.id}
                           value={v.picName}
                           onChange={(e) => v.ticket && assign(v.ticket, e.target.value)}
-                          className="input !min-h-[34px] !w-auto py-0.5 text-[12.5px] font-semibold"
+                          className="input !min-h-[44px] min-w-0 max-w-full py-0.5 sm:!w-auto text-[13px] font-semibold"
                         >
                           <option value="">Pilih Penanggung Jawab</option>
                           {v.picName && !picOptions.includes(v.picName) && <option value={v.picName}>{v.picName}</option>}
@@ -533,7 +459,7 @@ export default function KejadianPage() {
                       <button
                         type="button"
                         onClick={() => setNoteTarget(v)}
-                        className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-lg border border-outline bg-surface px-3 text-[13px] font-semibold text-shell hover:bg-surface-2"
+                        className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-lg border border-outline bg-surface px-3 text-[13px] font-semibold text-shell hover:bg-surface-2"
                       >
                         <Icon name="note" size={15} />
                         Catatan
@@ -543,7 +469,7 @@ export default function KejadianPage() {
                             type="button"
                             disabled={!v.ticket || busy === v.id}
                             onClick={() => v.ticket && setConfirming(v.ticket)}
-                            className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-lg bg-success px-3.5 text-[13px] font-semibold text-white hover:bg-success-text disabled:opacity-50"
+                            className="inline-flex min-h-[40px] cursor-pointer items-center gap-1.5 rounded-lg bg-success px-3.5 text-[13px] font-semibold text-white hover:bg-success-text disabled:opacity-50"
                           >
                             <Icon name="tick" size={16} />
                             {busy === v.id ? "Menyimpan..." : "Tandai Selesai"}
@@ -593,7 +519,7 @@ export default function KejadianPage() {
                 </svg>
                 <div className="absolute inset-0 flex flex-col items-center justify-center">
                   <span className="font-head text-[24px] font-bold leading-none tabular-nums text-shell">{totalCount}</span>
-                  <span className="text-[11.5px] text-muted">Insiden</span>
+                  <span className="text-[13px] text-muted">Insiden</span>
                 </div>
               </div>
               <ul className="space-y-2 text-[13px] tabular-nums">
@@ -619,7 +545,7 @@ export default function KejadianPage() {
               </button>
             </div>
             <div className="overflow-x-auto">
-              <table className="table-flat !text-[12.5px]">
+              <table className="table-flat !text-[13px]">
                 <thead>
                   <tr>
                     <th scope="col" className="w-8">No</th>
@@ -654,22 +580,22 @@ export default function KejadianPage() {
               <div className="rounded-lg bg-surface-2 p-2">
                 <Icon name="siren" size={18} className="mx-auto text-danger" />
                 <div className="mt-1 font-head text-lg font-bold text-shell">{totalCount}</div>
-                <div className="text-[11px] text-muted">Total</div>
+                <div className="text-[13px] text-muted">Total</div>
               </div>
               <div className="rounded-lg bg-surface-2 p-2">
                 <Icon name="check" size={18} className="mx-auto text-success" />
                 <div className="mt-1 font-head text-lg font-bold text-shell">{doneCount}</div>
-                <div className="text-[11px] text-muted">Selesai</div>
+                <div className="text-[13px] text-muted">Selesai</div>
               </div>
               <div className="rounded-lg bg-surface-2 p-2">
                 <Icon name="schedule" size={18} className="mx-auto text-primary" />
                 <div className="mt-1 font-head text-lg font-bold text-shell">{inProgCount}</div>
-                <div className="text-[11px] text-muted">Proses</div>
+                <div className="text-[13px] text-muted">Proses</div>
               </div>
               <div className="rounded-lg bg-surface-2 p-2">
                 <Icon name="error" size={18} className="mx-auto text-[#E59A1B]" />
                 <div className="mt-1 font-head text-lg font-bold text-shell">{openCount}</div>
-                <div className="text-[11px] text-muted">Aktif</div>
+                <div className="text-[13px] text-muted">Aktif</div>
               </div>
             </div>
           </section>

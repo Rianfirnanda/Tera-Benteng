@@ -2,35 +2,27 @@
 
 **Smart Workforce & Operational Management.** Sistem monitoring kerja Cleaning Service dan Security.
 
-Petugas bekerja lewat aplikasi Android. Supervisor dan Manajer memantau lewat aplikasi yang sama atau lewat dashboard web. Keduanya memakai satu basis data Firebase.
+Petugas bekerja lewat aplikasi Android. Supervisor dan Admin memantau lewat aplikasi yang sama atau lewat dashboard web. Keduanya memakai satu basis data Firebase.
 
 **Dashboard web:** https://tera-benteng.web.app (masuk dengan akun Google)
 
-**Versi 16.0**
+**Versi 17.0**
 
 ## Tampilan
 
 Gambar memakai data contoh.
 
-### Dashboard web, tema AKUSO
+### Dashboard web
 
-Tampilan bawaan. Tema diganti lewat menu akun; di HP lewat menu Lainnya.
+Bisa dibuka di HP, tablet, dan laptop.
 
-![Beranda tema AKUSO](docs/web-tera.png)
+![Dashboard](docs/web.png)
 
-### Dashboard web, tema Biru
-
-![Beranda tema Biru](docs/web-bps.png)
-
-### Dashboard web, tema Klasik
-
-Rancangan web awal oleh Imelda Cyntia.
-
-![Beranda tema Klasik](docs/web-klasik.png)
+![Jadwal dan jenis shift](docs/web-jadwal.png)
 
 ### Aplikasi Android
 
-Masuk, beranda Cleaning Service, beranda Security, absensi, jadwal shift, serta riwayat dan KPI.
+Masuk, beranda Cleaning Service, beranda Komandan Regu (contoh peran buatan), absensi, jadwal shift, serta riwayat dan KPI.
 
 ![Layar aplikasi Android](docs/aplikasi.png)
 
@@ -44,17 +36,31 @@ Masuk, beranda Cleaning Service, beranda Security, absensi, jadwal shift, serta 
 - Laporan kejadian (biasa, penting, darurat) dan buku tamu.
 - Kalender shift, pengingat shift, riwayat tugas, dan kinerja bulanan.
 - Masuk dengan Google, atau dengan ID dan kata sandi, sidik jari, atau wajah.
-- Data pribadi hanya bisa dilihat pemiliknya dan Manajer.
+- Foto profil dari kamera atau galeri.
+- Tarik layar ke bawah untuk mengambil data terbaru.
+- Data pribadi hanya bisa dilihat pemiliknya dan peran yang diberi hak.
 
-**Supervisor dan Manajer (web dan Android)**
+**Pengawas (web dan Android, sesuai hak aksesnya)**
 
 - Memeriksa laporan tugas: diterima atau diminta ulang.
 - Memantau kejadian, petugas terlambat, dan patroli terlewat, serta mengirim pengumuman.
-- Mengelola titik QR dan jadwal.
-- Rekap bulanan yang bisa diunduh (web).
-- Menyetujui petugas dan mengatur lokasi kantor (khusus Manajer).
+- Mengelola titik QR, jenis shift dengan nama dan jam sendiri, serta jadwal untuk banyak orang dan hari sekaligus.
+- Rekap bulanan, nilai KPI, dan tren enam bulan dari data sebenarnya (web).
+- Cari menu, petugas, dan titik QR dengan Ctrl+K (web).
+- Menyetujui petugas dan mengatur lokasi kantor (dengan hak yang sesuai).
 
-Akun baru berstatus menunggu sampai disetujui Manajer.
+Akun baru berstatus menunggu sampai disetujui Admin.
+
+## Peran dan hak akses
+
+| Peran | Hak |
+|---|---|
+| Admin | Semua, dan satu-satunya yang mengatur peran |
+| Supervisor | Bawaan: memantau, memeriksa laporan, insiden, buku tamu, pengumuman, titik QR, rekap. Bisa diubah |
+| Petugas | Absen, tugas, dan laporan miliknya sendiri |
+| Buatan sendiri | Dipilih dari 11 hak akses, dan bisa sekaligus bertugas di lapangan |
+
+Peran dibuat di web: **Pengaturan > Peran dan hak akses**, lalu dipasang di **Data Petugas**. Haknya dijaga di server (`firestore.rules`) dan berlaku saat itu juga.
 
 ## Teknologi
 
@@ -77,7 +83,7 @@ Buka http://localhost:5173. Penjelasan variabel dan emulator ada di [web/README.
 
 ## Membangun aplikasi Android
 
-APK di halaman Releases belum diperbarui ke versi 16.0, jadi bangun sendiri.
+APK di halaman Releases belum diperbarui ke versi 17.0, jadi bangun sendiri.
 
 Perlu JDK 21, Android SDK 37, dan berkas `app/google-services.json` dari Firebase Console (tidak disimpan di repositori).
 

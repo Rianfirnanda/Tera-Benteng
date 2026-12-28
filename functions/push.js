@@ -1,6 +1,15 @@
 /** Logika penentuan penerima & isi push. Dipisah dari trigger supaya bisa diuji. */
 
-const STAFF = ["SUPERVISOR", "MANAGER"];
+/** Hak bawaan Supervisor selama Admin belum mengubahnya; sama dengan firestore.rules. */
+const SUPERVISOR = ["monitor", "reports", "incidents", "guests", "broadcast", "points", "recap"];
+
+/** Apakah pengguna punya hak akses itu, menurut perannya. */
+function can(user, permission, roles = {}) {
+  if (user.role === "MANAGER") return true;
+  if (user.role === "OFFICER") return false;
+  return (roles[user.role]?.permissions ?? (user.role === "SUPERVISOR" ? SUPERVISOR : [])).includes(permission);
+}
+
 const clip = (value, max) => String(value ?? "").slice(0, max);
 
 function broadcastPush(id, d) {
@@ -22,7 +31,7 @@ function broadcastPush(id, d) {
 function incidentPush(id, d) {
   const sos = d.priority === "SOS";
   return {
-    to: (u) => STAFF.includes(u.role) && u.uid !== d.pelaporUid,
+    to: (u) => u.can("incidents") && u.uid !== d.pelaporUid,
     data: {
       type: "incident",
       id,
@@ -51,7 +60,7 @@ function rejectionPush(id, before, after) {
 function newUserPush(id, d) {
   if (d.status !== "PENDING") return null;
   return {
-    to: (u) => u.role === "MANAGER",
+    to: (u) => u.can("people"),
     data: {
       type: "new_user",
       id,
@@ -65,12 +74,17 @@ function newUserPush(id, d) {
 /** Kirim ke semua HP milik pengguna aktif yang cocok, lalu buang token yang sudah mati. */
 async function send(db, messaging, push) {
   if (!push) return 0;
-  const [users, tokenDocs] = await Promise.all([
+  const [users, tokenDocs, roleDocs] = await Promise.all([
     db.collection("users").where("status", "==", "ACTIVE").get(),
     db.collection("device_tokens").get(),
+    db.collection("roles").get(),
   ]);
+  const roles = Object.fromEntries(roleDocs.docs.map((r) => [r.id, r.data()]));
   const targets = new Set(
-    users.docs.filter((u) => push.to({ uid: u.id, ...u.data() })).map((u) => u.id),
+    users.docs
+      .map((u) => ({ ...u.data(), uid: u.id }))
+      .filter((u) => push.to({ ...u, can: (p) => can(u, p, roles) }))
+      .map((u) => u.uid),
   );
   const devices = tokenDocs.docs.filter((t) => targets.has(t.get("uid")));
 
@@ -98,4 +112,4 @@ async function send(db, messaging, push) {
   return sent;
 }
 
-module.exports = { broadcastPush, incidentPush, rejectionPush, newUserPush, send };
+module.exports = { broadcastPush, incidentPush, rejectionPush, newUserPush, send, can };

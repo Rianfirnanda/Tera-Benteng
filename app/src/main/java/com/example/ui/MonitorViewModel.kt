@@ -1,5 +1,6 @@
 package com.example.ui
 
+import com.example.data.firebase.RoleDoc
 import com.example.data.DutyWatch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.flow
@@ -35,16 +36,17 @@ fun buildPeopleToday(
     users: List<UserProfileDoc>,
     attendance: List<AttendanceLogDoc>,
     reports: List<ExecutionLogDoc>,
-    nowMillis: Long = System.currentTimeMillis()
+    nowMillis: Long = System.currentTimeMillis(),
+    roles: Map<String, RoleDoc> = emptyMap()
 ): List<PersonToday> {
     val today = WorkTime.dateKey(nowMillis)
     val byUser = attendance.groupBy { it.userId }
-    return users.filter { it.role == "OFFICER" && it.status == "ACTIVE" }
+    return users.filter { it.isField(roles) && it.status == "ACTIVE" }
         .sortedWith(compareBy({ it.divisi }, { it.nama }))
         .map { u ->
             val log = currentAttendance(byUser[u.id].orEmpty(), nowMillis)
             PersonToday(
-                profile = u.toDomain(),
+                profile = u.toDomain(roles),
                 checkIn = log?.checkInTimeLabel,
                 checkOut = log?.checkOutTimeLabel,
                 reportCount = reports.count { it.userId == u.id && it.dateKey == today },
@@ -53,7 +55,7 @@ fun buildPeopleToday(
         }
 }
 
-/** Data untuk Supervisor dan Manajer. */
+/** Data untuk Supervisor dan Admin. */
 class MonitorViewModel(
     private val repository: SipantauFirestoreRepository,
     private val staff: UserProfile
@@ -75,18 +77,20 @@ class MonitorViewModel(
     private val pending = repository.observePendingReports().live("laporan belum dicek")
     private val checkpointDocs = repository.observeAllCheckpoints().live("titik QR")
 
-    val people: StateFlow<List<PersonToday>?> = combine(users, attendance, recent) { u, a, r ->
-        if (u == null || a == null) null else buildPeopleToday(u, a, r.orEmpty())
+    private val roles = repository.observeRoles().catch { emit(emptyMap()) }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyMap())
+
+    val people: StateFlow<List<PersonToday>?> = combine(users, attendance, recent, roles) { u, a, r, roles ->
+        if (u == null || a == null) null else buildPeopleToday(u, a, r.orEmpty(), roles = roles)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), null)
 
     private val shiftsToday = repository.observeShiftsOn(WorkTime.dateKey()).live("jadwal")
     private val ticker = flow { while (true) { emit(System.currentTimeMillis()); delay(60_000L) } }
 
-    val late: StateFlow<List<DutyWatch.Late>> = combine(users, attendance, shiftsToday, ticker) { u, a, s, now ->
+    val late: StateFlow<List<DutyWatch.Late>> = combine(users, attendance, shiftsToday, ticker, roles) { u, a, s, now, roles ->
         if (u == null || a == null || s == null) return@combine emptyList()
         val today = WorkTime.dateKey(now)
         DutyWatch.late(
-            s.map { it.userId to it.toDomain(today) }, u.filter { it.role == "OFFICER" && it.status == "ACTIVE" }.associate { it.id to it.nama },
+            s.map { it.userId to it.toDomain(today) }, u.filter { it.isField(roles) && it.status == "ACTIVE" }.associate { it.id to it.nama },
             a.filter { it.dateKey == today }.map { it.userId }.toSet(), now
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())

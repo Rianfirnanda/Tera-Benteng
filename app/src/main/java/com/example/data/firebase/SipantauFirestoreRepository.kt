@@ -1,5 +1,8 @@
 package com.example.data.firebase
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.NonCancellable
+import com.google.firebase.firestore.Source
 import android.content.Context
 import com.example.R
 import com.example.data.Division
@@ -38,6 +41,16 @@ class SipantauFirestoreRepository(
             ?: error("Pengguna harus masuk dengan Google sebelum menulis data.")
         check(current == expectedUid) { "Sesi pengguna berubah. Silakan coba lagi." }
         return current
+    }
+
+    /** Menyambung ulang ke server, lalu memastikan jawabannya benar-benar datang dari sana, bukan dari simpanan HP. */
+    suspend fun refresh(userId: String) {
+        try {
+            db.disableNetwork().await()
+        } finally {
+            withContext(NonCancellable) { db.enableNetwork().await() }
+        }
+        db.collection("users").document(userId).get(Source.SERVER).await()
     }
 
     fun todayDateKey(): String = WorkTime.dateKey()
@@ -539,7 +552,7 @@ class SipantauFirestoreRepository(
     }
 
     // -------------------------------------------------------------------------
-    // Pemantauan & tindakan Supervisor / Manajer
+    // Pemantauan & tindakan pengawas
     // -------------------------------------------------------------------------
 
     private inline fun <reified T : Any> Query.docs(): Flow<List<T>> = snapshots().map { snap ->
@@ -564,6 +577,14 @@ class SipantauFirestoreRepository(
                 ),
                 com.google.firebase.firestore.SetOptions.merge()
             ).await()
+        }
+
+    fun observeRoles(): Flow<Map<String, RoleDoc>> = db.collection("roles").docs<RoleDoc>().map { list -> list.associateBy { it.id } }
+
+    suspend fun saveProfilePhoto(userId: String, path: String): Result<Unit> =
+        runFirestoreWrite(OperationType.UPDATE, "users/$userId") {
+            requireUid(userId)
+            db.collection("users").document(userId).update(mapOf("photoRef" to path, "updatedAt" to FieldValue.serverTimestamp())).await()
         }
 
     fun observeUsers(): Flow<List<UserProfileDoc>> = db.collection("users").docs()
@@ -625,7 +646,7 @@ class SipantauFirestoreRepository(
         ).await()
     }
 
-    /** Khusus Manajer: setujui, nonaktifkan, atau lepas ikatan HP. */
+    /** Untuk pengelola petugas: setujui, nonaktifkan, atau lepas ikatan HP. */
     suspend fun updateAccount(userId: String, status: String? = null, resetDevice: Boolean = false): Result<Unit> =
         runFirestoreWrite(OperationType.UPDATE, "users/$userId") {
             val updates = mutableMapOf<String, Any>("updatedAt" to FieldValue.serverTimestamp())

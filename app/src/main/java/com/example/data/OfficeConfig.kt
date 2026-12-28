@@ -10,7 +10,7 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * Konfigurasi lokasi kerja. Nama, titik, dan radius sebenarnya diatur Manajer di web, menu Pengaturan;
+ * Konfigurasi lokasi kerja. Nama, titik, dan radius sebenarnya diatur Admin di web, menu Pengaturan;
  * nilai di bawah hanya dipakai sebelum pengaturan itu termuat.
  */
 object OfficeConfig {

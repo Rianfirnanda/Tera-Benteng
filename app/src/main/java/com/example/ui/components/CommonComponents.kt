@@ -1,5 +1,8 @@
 package com.example.ui.components
 
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -267,7 +270,8 @@ fun FlatProgressBar(
     indicatorColor: Color = SipantauThemeTokens.status.success,
     height: Dp = 8.dp
 ) {
-    val clamped = progress.coerceIn(0f, 1f)
+    val target = progress.coerceIn(0f, 1f)
+    val clamped by animateFloatAsState(target, tween(650, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)), label = "bilah")
     Box(
         modifier = modifier
             .fillMaxWidth()

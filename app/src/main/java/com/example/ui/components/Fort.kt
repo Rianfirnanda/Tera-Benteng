@@ -1,5 +1,12 @@
 package com.example.ui.components
 
+import androidx.compose.material3.Text
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.draw.drawWithContent
+import android.os.Build
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.Animatable
@@ -95,51 +102,86 @@ fun LoadingBlock() {
     Box(Modifier.fillMaxWidth().padding(vertical = 56.dp), contentAlignment = Alignment.Center) { FortLoader() }
 }
 
+/** Bagian [from]..[to] dari jalannya waktu [t], dengan gerak yang melambat di akhir. */
+private fun phase(t: Float, from: Float, to: Float): Float = Settle.transform(((t - from) / (to - from)).coerceIn(0f, 1f))
+
+private val Settle = CubicBezierEasing(0.16f, 1f, 0.3f, 1f)
+
+/** Lama animasi pembuka: cukup untuk dikenali, tidak membuat orang menunggu. */
+private const val OPENING_MILLIS = 1150
+
 /**
- * Layar navy berlogo perisai. [draw] 0..1 menggambar lingkaran, [stamp] 0..1 memunculkan perisai.
- * Selama [busy], garis emas terus berputar.
+ * Layar logo. [t] 0..1: perisai naik dari tengah layar (tempat ikon layar pembuka sistem berada), kilau melintas,
+ * lalu tulisan AKUSO terbuka dari kiri. Selama [busy], busur emas berputar di lintasan yang sama.
  */
 @Composable
-private fun BrandScreen(draw: Float, stamp: Float, busy: Boolean, modifier: Modifier = Modifier) {
-    val turn by rememberInfiniteTransition(label = "memuat").animateFloat(
-        0f, 1f, infiniteRepeatable(tween(1600, easing = LinearEasing)), label = "putaran"
-    )
+private fun BrandScreen(t: Float, busy: Boolean) {
+    val loop = rememberInfiniteTransition(label = "memuat")
+    val turn by loop.animateFloat(0f, 1f, infiniteRepeatable(tween(1300, easing = LinearEasing)), label = "putaran")
+    // Baru muncul bila data memang belum siap, jadi tidak berkedip saat internet cepat.
+    val wait = remember { Animatable(0f) }
+    LaunchedEffect(busy) { if (busy) wait.animateTo(1f, tween(400, delayMillis = 150)) }
+
+    val rise = phase(t, 0f, 0.5f)
+    val ring = phase(t, 0.1f, 0.75f)
+    val shine = ((t - 0.38f) / 0.42f).coerceIn(0f, 1f)
+    val word = phase(t, 0.38f, 0.85f)
+    val tag = phase(t, 0.62f, 1f)
+    // Android 12 ke atas sudah menampilkan perisai di tengah; di bawahnya perisai memudar masuk.
+    val seen = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) 1f else phase(t, 0f, 0.3f)
+
     Box(
-        modifier.fillMaxSize().background(SipantauThemeTokens.status.brand)
-            .semantics { contentDescription = "Memuat AKUSO" },
+        Modifier.fillMaxSize().background(SipantauThemeTokens.status.brand).semantics { contentDescription = "Memuat AKUSO" },
         contentAlignment = Alignment.Center
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(24.dp)) {
-            Box(Modifier.size(208.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(212.dp).graphicsLayer { translationY = -56.dp.toPx() * rise }, contentAlignment = Alignment.Center) {
             Canvas(Modifier.matchParentSize()) {
-                val unit = size.minDimension / 212f
-                plan(center, unit) {
-                    part(Ring, 0f, draw, Color.White.copy(alpha = 0.38f), 2.4f)
-                    if (busy) part(Ring, turn, turn + 0.24f, Gold, 4f)
+                plan(center, size.minDimension / 212f) {
+                    part(Ring, 0f, ring, Color.White.copy(alpha = 0.22f), 2.2f)
+                    if (busy) part(Ring, turn, turn + 0.22f, Gold.copy(alpha = wait.value), 4f)
                 }
             }
-                // Perisai ditekan: mulai sedikit lebih besar, lalu pas di tempatnya.
-                val press = 1.25f - 0.25f * stamp
-                AppLogo(112.dp, Modifier.graphicsLayer { alpha = stamp; scaleX = press; scaleY = press })
-            }
-            BrandName(46.dp, Modifier.alpha(stamp))
+            val scale = 1.12f - 0.12f * rise
+            AppLogo(
+                128.dp,
+                Modifier.graphicsLayer { alpha = seen; scaleX = scale; scaleY = scale; compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+                    drawContent()
+                    if (shine > 0f && shine < 1f) {
+                        val x = size.width * (-0.5f + 2f * shine)
+                        drawRect(
+                            Brush.linearGradient(
+                                listOf(Color.Transparent, Color.White.copy(alpha = 0.6f), Color.Transparent),
+                                start = Offset(x - size.width * 0.22f, 0f), end = Offset(x + size.width * 0.22f, size.height * 0.3f)
+                            ),
+                            blendMode = BlendMode.SrcAtop
+                        )
+                    }
+                }
+            )
+        }
+        Column(Modifier.graphicsLayer { translationY = 100.dp.toPx() }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            BrandName(46.dp, Modifier.graphicsLayer { alpha = if (word > 0f) 1f else 0f; translationX = -14.dp.toPx() * (1f - word) }.drawWithContent {
+                clipRect(right = size.width * word) { this@drawWithContent.drawContent() }
+            })
+            Text(
+                "Monitor • Verify • Perform", Modifier.graphicsLayer { alpha = tag; translationY = 6.dp.toPx() * (1f - tag) },
+                style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.92f)
+            )
         }
     }
 }
 
-/** Animasi pembuka, sekitar satu detik. Data sudah mulai dimuat di belakangnya. */
+/** Animasi pembuka, sedikit lebih dari satu detik. Data sudah mulai dimuat di belakangnya. */
 @Composable
 fun OpeningScreen(onDone: () -> Unit) {
-    val draw = remember { Animatable(0f) }
-    val stamp = remember { Animatable(0f) }
+    val t = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
-        draw.animateTo(1f, tween(480, easing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)))
-        stamp.animateTo(1f, tween(360, easing = CubicBezierEasing(0.22f, 1f, 0.36f, 1f)))
+        t.animateTo(1f, tween(OPENING_MILLIS, easing = LinearEasing))
         onDone()
     }
-    BrandScreen(draw.value, stamp.value, busy = false)
+    BrandScreen(t.value, busy = false)
 }
 
-/** Lanjutan animasi pembuka selama data akun masih dimuat. */
+/** Lanjutan animasi pembuka selama data akun masih dimuat; posisinya sama persis, jadi sambungannya tidak terlihat. */
 @Composable
-fun BrandLoading() = BrandScreen(draw = 1f, stamp = 1f, busy = true)
+fun BrandLoading() = BrandScreen(1f, busy = true)

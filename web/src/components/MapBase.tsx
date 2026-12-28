@@ -181,7 +181,7 @@ export function MapOverlayControls({
             type="button"
             aria-pressed={mode === opt.id}
             onClick={() => onChangeMode(opt.id)}
-            className={`min-h-[36px] cursor-pointer whitespace-nowrap border-r border-outline-variant px-3 text-[13px] font-semibold transition-colors duration-150 last:border-r-0 ${
+            className={`min-h-[40px] cursor-pointer whitespace-nowrap border-r border-outline-variant px-3 text-[13px] font-semibold transition-colors duration-150 last:border-r-0 ${
               mode === opt.id
                 ? "bg-shell text-white"
                 : "text-ink hover:bg-surface-2"
@@ -198,7 +198,7 @@ export function MapOverlayControls({
             <button
               type="button"
               onClick={onRecenter}
-              className="min-h-[36px] cursor-pointer whitespace-nowrap rounded border border-outline bg-surface px-3 text-[13px] font-semibold text-ink transition-colors duration-150 hover:bg-surface-2"
+              className="min-h-[40px] cursor-pointer whitespace-nowrap rounded border border-outline bg-surface px-3 text-[13px] font-semibold text-ink transition-colors duration-150 hover:bg-surface-2"
             >
               Pusat kantor
             </button>
@@ -207,7 +207,7 @@ export function MapOverlayControls({
             <button
               type="button"
               onClick={onFitAll}
-              className="min-h-[36px] cursor-pointer whitespace-nowrap rounded border border-outline bg-surface px-3 text-[13px] font-semibold text-ink transition-colors duration-150 hover:bg-surface-2"
+              className="min-h-[40px] cursor-pointer whitespace-nowrap rounded border border-outline bg-surface px-3 text-[13px] font-semibold text-ink transition-colors duration-150 hover:bg-surface-2"
             >
               {fitAllLabel}
             </button>

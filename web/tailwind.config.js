@@ -27,7 +27,6 @@ export default {
         shell: { DEFAULT: color("shell"), muted: color("shell-muted") },
         gold: color("gold"),
         launcher: color("launcher"),
-        bps: { DEFAULT: "#0D3B7A", dark: "#092B5A" },
       },
       borderRadius: {
         sm: "4px",

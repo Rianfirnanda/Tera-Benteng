@@ -1,16 +1,18 @@
-﻿import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import type { NavItem } from "../nav";
-import { useTheme } from "../lib/theme";
 import { useDemoMode } from "../lib/demoMode";
 import Icon from "./Icon";
-import { AppLogo, AppName, ConfirmDialog, Tricolor } from "./ui";
+import ProfilePhoto from "./ProfilePhoto";
+import { AppLogo, AppName, Avatar, ConfirmDialog } from "./ui";
 
 export interface NavProps {
   items: NavItem[];
   badges: Record<string, number>;
   name: string;
   role: string;
+  photo?: string;
+  onSearch: () => void;
   onLogout: () => void;
 }
 
@@ -49,17 +51,6 @@ function useOpenMenu<T extends string>() {
   return [open, setOpen, openerRef] as const;
 }
 
-function ThemeSwitch() {
-  const [theme, setTheme] = useTheme();
-  return (
-    <div className="theme-switch" role="group" aria-label="Tampilan">
-      {([["tera", "AKUSO"], ["bps", "Biru"], ["klasik", "Klasik"]] as const).map(([value, label]) => (
-        <button key={value} type="button" aria-pressed={value === theme} onClick={() => setTheme(value)}>{label}</button>
-      ))}
-    </div>
-  );
-}
-
 const MENU_ROW = "flex min-h-[48px] w-full cursor-pointer items-center gap-3 px-4 text-left transition-colors duration-150 hover:bg-surface-2 focus-visible:-outline-offset-2";
 
 const MenuLink = ({ item, badge }: { item: NavItem; badge?: number }) => (
@@ -70,19 +61,23 @@ const MenuLink = ({ item, badge }: { item: NavItem; badge?: number }) => (
   </NavLink>
 );
 
-function Account({ name, role, onRequestLogout }: Pick<NavProps, "name" | "role"> & { onRequestLogout: () => void }) {
+function Account({ name, role, photo, onRequestLogout }: Pick<NavProps, "name" | "role" | "photo"> & { onRequestLogout: () => void }) {
   const [demoMode, setDemoMode] = useDemoMode();
   return (
     <>
       <div className="px-4 pb-3 pt-3">
-        <div className="font-semibold">{name}</div>
-        <div className="text-sm text-muted">{role}</div>
-        <div className="mb-1.5 mt-3 text-sm text-muted">Tampilan</div>
-        <ThemeSwitch />
+        <div className="flex items-center gap-3">
+          <Avatar name={name} photo={photo} size={48} />
+          <div className="min-w-0">
+            <div className="truncate font-semibold">{name}</div>
+            <div className="truncate text-sm text-muted">{role}</div>
+          </div>
+        </div>
+        <ProfilePhoto />
         <div className="mt-3 flex items-center justify-between gap-2 rounded-md border border-outline-variant bg-surface-2 px-2.5 py-2">
           <div className="leading-tight">
             <div className="text-[13px] font-semibold text-ink">Mode Demo</div>
-            <div className="text-[11px] text-muted">Data Simulasi</div>
+            <div className="text-[13px] text-muted">Tampilkan data contoh</div>
           </div>
           <button
             type="button"
@@ -112,7 +107,7 @@ function Popover({ className, onClose, children }: { className: string; onClose:
   );
 }
 
-/** Bilah bawah dan lembar "Lainnya" di HP, sama untuk semua tema. */
+/** Bilah bawah dan lembar "Lainnya" di HP, dengan menu lainnya. */
 function PhoneNav({ items, badges, ...account }: NavProps) {
   const { pathname } = useLocation();
   const [open, setOpen, openerRef] = useOpenMenu<"more">();
@@ -127,7 +122,7 @@ function PhoneNav({ items, badges, ...account }: NavProps) {
           <div role="dialog" aria-modal="true" aria-label="Menu lainnya" className="sheet-up max-h-[80dvh] overflow-y-auto rounded-t-lg border-t border-outline-variant bg-surface pb-[calc(68px+env(safe-area-inset-bottom))] pt-2">
             {rest.map((i) => <MenuLink key={i.path} item={i} badge={badges[i.path]} />)}
             <div className="mt-1 border-t border-outline-variant">
-              <Account name={account.name} role={account.role} onRequestLogout={() => { setOpen(null); setConfirmLogout(true); }} />
+              <Account name={account.name} role={account.role} photo={account.photo} onRequestLogout={() => { setOpen(null); setConfirmLogout(true); }} />
             </div>
           </div>
         </div>
@@ -165,173 +160,7 @@ function PhoneNav({ items, badges, ...account }: NavProps) {
   );
 }
 
-const BpsBrand = ({ compact = false }: { compact?: boolean }) => (
-  <Link to="/beranda" aria-label="AKUSO, Beranda" className={`flex items-center gap-3 focus-visible:outline-white ${compact ? "justify-center lg:justify-start" : ""}`}>
-    <AppLogo size={42} />
-    <span className={`leading-tight ${compact ? "hidden lg:block" : ""}`}>
-      <AppName height={24} />
-      <span className="block text-[13px] text-shell-muted">Monitor &bull; Verify &bull; Perform</span>
-    </span>
-  </Link>
-);
-
-/** Tema Biru: rel biru tua; ringkas di tablet, lengkap di laptop. */
-export function BpsBars(props: NavProps) {
-  const { items, badges, name, role } = props;
-  const [open, setOpen, openerRef] = useOpenMenu<"account">();
-  const [confirmLogout, setConfirmLogout] = useState(false);
-  const link = (i: NavItem) => (
-    <NavLink
-      key={i.path} to={i.path}
-      className={({ isActive }) =>
-        `relative flex min-h-[56px] flex-col items-center justify-center gap-0.5 px-1 text-[13px] transition-colors duration-150 focus-visible:-outline-offset-2 focus-visible:outline-white lg:min-h-[44px] lg:flex-row lg:justify-start lg:gap-3 lg:px-5 lg:text-base ${
-          isActive ? "bg-canvas font-bold text-shell" : "font-medium text-white hover:bg-white/10"
-        }`
-      }
-    >
-      <Icon name={i.icon} size={18} />
-      <span className="lg:hidden">{i.short}</span>
-      <span className="hidden flex-1 truncate lg:block">{i.label}</span>
-      <span className="absolute right-3 top-1 lg:static"><Count n={badges[i.path]} path={i.path} /></span>
-    </NavLink>
-  );
-  return (
-    <>
-      <aside className="no-print relative z-20 hidden w-[88px] shrink-0 flex-col bg-shell text-white md:flex lg:w-[248px]">
-        <div className="px-3 pt-4 lg:px-5 lg:pt-5"><BpsBrand compact /><Tricolor className="my-3 lg:my-4" /></div>
-        <nav aria-label="Menu utama" className="min-h-0 flex-1 overflow-y-auto">
-          {items.filter((i) => i.group === "Harian").map(link)}
-          <div className="mx-3 my-2 border-t border-white/25 lg:mx-5" />
-          {items.filter((i) => i.group === "Kelola").map(link)}
-        </nav>
-        <button
-          ref={openerRef}
-          type="button"
-          aria-expanded={!!open}
-          onClick={() => setOpen(open ? null : "account")}
-          className="flex min-h-[60px] cursor-pointer items-center justify-center gap-3 border-t border-white/25 px-3 text-left transition-colors duration-150 hover:bg-white/10 focus-visible:-outline-offset-2 focus-visible:outline-white lg:justify-start lg:px-5"
-        >
-          <span className="text-[13px] font-semibold lg:hidden">Akun</span>
-          <span className="hidden min-w-0 flex-1 lg:block">
-            <span className="block truncate text-[15px] font-semibold leading-5">{name}</span>
-            <span className="block text-[13px] text-shell-muted">{role}</span>
-          </span>
-          <Icon name="chevronUp" size={18} className="hidden lg:block" />
-        </button>
-        {open && (
-          <Popover className="bottom-2 left-full ml-2" onClose={() => { setOpen(null); openerRef.current?.focus(); }}>
-            <Account name={name} role={role} onRequestLogout={() => { setOpen(null); setConfirmLogout(true); }} />
-          </Popover>
-        )}
-      </aside>
-      <header className="no-print shrink-0 bg-shell pt-[env(safe-area-inset-top)] text-white md:hidden">
-        <div className="px-4 py-2"><BpsBrand /></div>
-        <Tricolor />
-      </header>
-      <PhoneNav {...props} />
-      {confirmLogout && (
-        <ConfirmDialog
-          title="Keluar dari akun ini?"
-          confirmLabel="Keluar"
-          tone="danger"
-          onCancel={() => setConfirmLogout(false)}
-          onConfirm={() => { setConfirmLogout(false); props.onLogout(); }}
-        />
-      )}
-    </>
-  );
-}
-
-const initials = (name: string) => name.split(/\s+/).slice(0, 2).map((w) => w[0] ?? "").join("").toUpperCase();
-
-/** Tema Klasik: kepala biru di atas, menu biru tua di samping. */
-export function KlasikBars(props: NavProps) {
-  const { items, badges, name, role } = props;
-  const [open, setOpen, openerRef] = useOpenMenu<"account" | "waiting">();
-  const [confirmLogout, setConfirmLogout] = useState(false);
-  const toggle = (menu: "account" | "waiting") => (e: MouseEvent<HTMLButtonElement>) => {
-    openerRef.current = e.currentTarget;
-    setOpen(open === menu ? null : menu);
-  };
-  const close = () => { setOpen(null); openerRef.current?.focus(); };
-  const waiting = items.filter((i) => badges[i.path]);
-  const total = waiting.reduce((n, i) => n + badges[i.path]!, 0);
-  return (
-    <>
-      <header className="no-print relative z-20 flex shrink-0 items-center justify-between gap-4 bg-bps px-4 py-2 pt-[max(8px,env(safe-area-inset-top))] text-white md:col-span-2 md:min-h-[60px]">
-        <Link to="/beranda" aria-label="AKUSO, Beranda" className="flex min-h-[44px] min-w-0 items-center gap-3 focus-visible:outline-white">
-          <AppLogo size={40} />
-          <span className="min-w-0 leading-tight">
-            <span className="block lg:hidden"><AppName height={22} /></span>
-            <span className="hidden truncate text-base font-bold lg:block">AKUSO</span>
-            <span className="block truncate text-[13px] text-shell-muted lg:hidden">Monitor &bull; Verify &bull; Perform</span>
-            <span className="hidden truncate text-[13px] text-shell-muted lg:block">AKUSO, monitoring Cleaning Service dan Security</span>
-          </span>
-        </Link>
-        <div className="hidden shrink-0 items-center gap-3 md:flex">
-          <div className="relative">
-            <button type="button" aria-label={`${total} hal menunggu`} aria-expanded={open === "waiting"} onClick={toggle("waiting")} className="relative grid h-11 w-11 cursor-pointer place-items-center rounded-full bg-white/10 hover:bg-white/20 focus-visible:outline-white">
-              <Icon name="bell" size={20} />
-              {total > 0 && <span className="count absolute -right-1 -top-1 bg-danger text-white">{total}</span>}
-            </button>
-            {open === "waiting" && (
-              <Popover className="right-0 top-[calc(100%+6px)]" onClose={close}>
-                {waiting.map((i) => <MenuLink key={i.path} item={i} badge={badges[i.path]} />)}
-                {total === 0 && <p className="px-4 py-3 text-muted">Tidak ada yang menunggu.</p>}
-              </Popover>
-            )}
-          </div>
-          <div className="relative border-l border-white/25 pl-3">
-            <button type="button" aria-label={`Akun ${name}`} aria-expanded={open === "account"} onClick={toggle("account")} className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded px-2 text-left hover:bg-white/10 focus-visible:outline-white">
-              <span className="grid h-9 w-9 place-items-center rounded-full bg-primary-container text-sm font-semibold text-primary">{initials(name)}</span>
-              <span className="max-w-[180px] leading-tight">
-                <span className="block truncate font-semibold">{name}</span>
-                <span className="block text-[13px] text-shell-muted">{role}</span>
-              </span>
-              <Icon name="chevronDown" size={18} />
-            </button>
-            {open === "account" && (
-              <Popover className="right-0 top-[calc(100%+6px)]" onClose={close}>
-                <Account name={name} role={role} onRequestLogout={() => { setOpen(null); setConfirmLogout(true); }} />
-              </Popover>
-            )}
-          </div>
-        </div>
-      </header>
-      <aside className="no-print hidden w-[92px] flex-col overflow-y-auto bg-shell text-white md:flex lg:w-60">
-        <nav aria-label="Menu utama" className="flex-1 space-y-1 px-1 py-2 lg:p-3">
-          {items.map((i) => (
-            <NavLink
-              key={i.path} to={i.path}
-              className={({ isActive }) =>
-                `relative flex min-h-[56px] flex-col items-center justify-center gap-0.5 rounded text-[13px] transition-colors duration-150 focus-visible:-outline-offset-2 focus-visible:outline-white lg:min-h-[44px] lg:flex-row lg:justify-start lg:gap-3 lg:px-3 lg:text-[15px] ${
-                  isActive ? "bg-primary font-semibold text-white" : "font-medium text-shell-muted hover:bg-white/10 hover:text-white"
-                }`
-              }
-            >
-              <Icon name={i.icon} size={19} />
-              <span className="lg:hidden">{i.short}</span>
-              <span className="hidden flex-1 truncate lg:block">{i.label}</span>
-              <span className="absolute right-2 top-1 lg:static"><Count n={badges[i.path]} path={i.path} /></span>
-            </NavLink>
-          ))}
-        </nav>
-      </aside>
-      <PhoneNav {...props} />
-      {confirmLogout && (
-        <ConfirmDialog
-          title="Keluar dari akun ini?"
-          confirmLabel="Keluar"
-          tone="danger"
-          onCancel={() => setConfirmLogout(false)}
-          onConfirm={() => { setConfirmLogout(false); props.onLogout(); }}
-        />
-      )}
-    </>
-  );
-}
-
-/** Tema Tera (utama): header gradasi navy-teal + sidebar navy 9 menu. */
+/** Kepala dan menu samping; di HP menunya pindah ke bawah. */
 export function TeraBars(props: NavProps) {
   const { items, badges, name, role } = props;
   const [open, setOpen] = useState<"waiting" | "help" | "account" | null>(null);
@@ -376,7 +205,7 @@ export function TeraBars(props: NavProps) {
         to={i.path}
         className={({ isActive }) =>
           `relative flex flex-col items-center justify-center gap-0.5 rounded-lg text-[13px] transition-all duration-150 focus-visible:-outline-offset-2 focus-visible:outline-white lg:flex-row lg:justify-start lg:gap-3 lg:px-3 lg:text-[14px] ${
-            sub ? "min-h-[38px] lg:min-h-[36px] lg:pl-9" : "min-h-[54px] lg:min-h-[42px]"
+            sub ? "min-h-[54px] lg:min-h-[40px] lg:pl-9" : "min-h-[54px] lg:min-h-[42px]"
           } ${
             isActive
               ? "bg-gradient-to-r from-[#1FA8B8] to-[#0F8C9E] font-semibold text-white shadow-[0_0_16px_rgba(31,168,184,0.55)] ring-1 ring-[#67E8F9]/80"
@@ -392,7 +221,7 @@ export function TeraBars(props: NavProps) {
             {n ? (
               <span
                 aria-label={i.path === "/kejadian" ? `${n} insiden aktif` : `${n} menunggu audit`}
-                className="absolute right-2 top-1 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-danger px-1.5 text-[11.5px] font-bold leading-none tabular-nums text-white shadow-sm lg:static"
+                className="absolute right-2 top-1 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-danger px-1.5 text-[13px] font-bold leading-none tabular-nums text-white shadow-sm lg:static"
               >
                 {n}
               </span>
@@ -445,15 +274,18 @@ export function TeraBars(props: NavProps) {
           <button
             type="button"
             onClick={() => setDemoMode(!demoMode)}
-            title={demoMode ? "Mode Demo aktif — klik untuk kembali ke data live Firestore" : "Aktifkan Mode Demo (Data Simulasi)"}
-            className={`hidden min-h-[34px] cursor-pointer items-center gap-1.5 rounded-full border px-3 text-[12px] font-semibold transition-colors sm:inline-flex ${
+            title={demoMode ? "Mode Demo aktif — klik untuk kembali ke data sebenarnya" : "Aktifkan Mode Demo (Data Simulasi)"}
+            className={`hidden min-h-[40px] cursor-pointer items-center gap-1.5 rounded-full border px-3 text-[13px] font-semibold transition-colors lg:inline-flex ${
               demoMode
                 ? "border-gold bg-gold text-shell shadow-sm"
                 : "border-white/30 bg-white/10 text-white/90 hover:bg-white/20"
             }`}
           >
             <span className={`h-2 w-2 rounded-full ${demoMode ? "bg-shell" : "bg-success"}`} aria-hidden="true" />
-            <span>{demoMode ? "Mode Demo: ON" : "Data Live"}</span>
+            <span>{demoMode ? "Mode Demo" : "Data Langsung"}</span>
+          </button>
+          <button type="button" aria-label="Cari menu, petugas, atau titik QR" title="Cari (Ctrl+K)" onClick={props.onSearch} className="grid h-11 w-11 cursor-pointer place-items-center rounded-full hover:bg-white/15 focus-visible:outline-white">
+            <Icon name="search" size={22} />
           </button>
           <div className="relative">
             <button
@@ -465,7 +297,7 @@ export function TeraBars(props: NavProps) {
             >
               <Icon name="bell" size={22} />
               {total > 0 && (
-                <span className="absolute right-1 top-1 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-danger px-1 text-[11px] font-bold leading-none tabular-nums text-white shadow">
+                <span className="absolute right-0.5 top-0.5 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-danger px-1 text-[13px] font-bold leading-none tabular-nums text-white shadow">
                   {total}
                 </span>
               )}
@@ -504,18 +336,16 @@ export function TeraBars(props: NavProps) {
               onClick={toggle("account")}
               className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-md px-1.5 text-left hover:bg-white/10 focus-visible:outline-white"
             >
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gold text-sm font-bold text-shell ring-2 ring-white/60">
-                {initials(name)}
-              </span>
+              <Avatar name={name} photo={props.photo} size={36} className="ring-2 ring-white/60" />
               <span className="hidden max-w-[170px] leading-tight md:block">
                 <span className="block truncate text-[13.5px] font-semibold text-white">{name}</span>
-                <span className="block text-[12px] text-white/80">{role}</span>
+                <span className="block text-[13px] text-white/80">{role}</span>
               </span>
               <Icon name="chevronDown" size={18} className="hidden text-white/85 md:block" />
             </button>
             {open === "account" && (
               <Popover className="right-0 top-[calc(100%+6px)]" onClose={close}>
-                <Account name={name} role={role} onRequestLogout={() => { setOpen(null); setConfirmLogout(true); }} />
+                <Account name={name} role={role} photo={props.photo} onRequestLogout={() => { setOpen(null); setConfirmLogout(true); }} />
               </Popover>
             )}
           </div>
@@ -527,7 +357,7 @@ export function TeraBars(props: NavProps) {
           {main.map((i) => link(i))}
           {subs.length > 0 && (
             <div className="mt-1.5 space-y-0.5 border-t border-white/15 pt-2">
-              <p className="hidden px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-shell-muted/80 lg:block">Lainnya</p>
+              <p className="hidden px-3 pb-1 text-[13px] font-medium text-shell-muted lg:block">Lainnya</p>
               {subs.map((i) => link(i, true))}
             </div>
           )}

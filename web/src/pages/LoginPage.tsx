@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
-import { useTheme } from "../lib/theme";
 import { useAuth } from "../lib/AuthContext";
 import { isFirebaseConfigured } from "../lib/firebase";
-import { AppLogo, AppName, Notice } from "../components/ui";
+import { AppName, Notice } from "../components/ui";
 
 function GoogleG() {
   return (
@@ -20,7 +19,6 @@ function GoogleG() {
 
 export default function LoginPage() {
   const { firebaseUser, role, signInWithGoogle, error, loading } = useAuth();
-  const [theme] = useTheme();
   const [launching, setLaunching] = useState(false);
 
   useEffect(() => {
@@ -50,42 +48,6 @@ export default function LoginPage() {
       </button>
     </div>
   );
-
-  if (theme === "bps") {
-    return (
-      <div className="grid min-h-[100dvh] md:grid-cols-[minmax(0,5fr)_minmax(0,4fr)]">
-        <div className="flex flex-col justify-end gap-10 bg-shell p-6 pt-10 text-white md:p-12">
-          <div>
-            <AppLogo size={128} />
-            <h1 className="mt-5"><AppName height={64} /></h1>
-            <p className="mt-3 text-lg text-shell-muted md:text-xl">Smart Workforce &amp; Operational Management</p>
-          </div>
-        </div>
-        <div className="flex items-start p-6 md:items-center md:p-12">
-          <div className="w-full max-w-[380px]">{actions}</div>
-        </div>
-      </div>
-    );
-  }
-
-  if (theme === "klasik") {
-    return (
-      <div className="grid min-h-[100dvh] place-items-center bg-canvas p-6">
-        <div className="w-full max-w-[440px]">
-          <div className="flex flex-col items-center text-center">
-            <AppLogo size={104} />
-            <h1 className="mt-4"><AppName height={48} /></h1>
-            <p className="mt-1 text-muted">Smart Workforce &amp; Operational Management</p>
-          </div>
-          <div className="box mt-8">
-            <h2 className="mb-1">Masuk</h2>
-            <p className="mb-5 text-muted">Gunakan akun Google yang terdaftar sebagai Supervisor atau Manajer.</p>
-            {actions}
-          </div>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="grid min-h-[100dvh] grid-rows-[minmax(200px,38vh)_1fr] bg-surface md:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] md:grid-rows-1">

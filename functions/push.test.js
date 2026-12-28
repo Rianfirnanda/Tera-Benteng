@@ -8,6 +8,7 @@ const people = {
   spv: { role: "SUPERVISOR", divisi: "CLEANING", status: "ACTIVE" },
   mgr: { role: "MANAGER", divisi: "CLEANING", status: "ACTIVE" },
 };
+const roles = {};
 
 function fakeDb(deleted = []) {
   const snap = (rows) => ({
@@ -20,7 +21,7 @@ function fakeDb(deleted = []) {
     collection: (name) =>
       name === "users"
         ? { where: () => ({ get: async () => snap(people) }) }
-        : { get: async () => snap(tokens) },
+        : { get: async () => snap(name === "roles" ? roles : tokens) },
   };
 }
 
@@ -64,7 +65,7 @@ test("penolakan hanya ke petugasnya dan hanya saat status berubah", async () => 
   assert.equal(push.rejectionPush("e", { verificationStatus: "PENDING" }, { ...after, verificationStatus: "APPROVED" }), null);
 });
 
-test("pendaftar baru ke Manajer", async () => {
+test("pendaftar baru ke Admin", async () => {
   assert.deepEqual(await recipients(push.newUserPush("u", { status: "PENDING", nama: "Budi" })), ["t_mgr"]);
   assert.equal(push.newUserPush("u", { status: "ACTIVE" }), null);
 });
@@ -76,4 +77,18 @@ test("semua nilai data berupa string dan token mati dihapus", async () => {
   const sent = await push.send(fakeDb(deleted), fakeMessaging(["t_sec"]), p);
   assert.equal(sent, 3);
   assert.deepEqual(deleted, ["hp_sec"]);
+});
+
+test("peran buatan menerima sesuai hak aksesnya", async () => {
+  people.danru = { role: "danru", divisi: "SECURITY", status: "ACTIVE" };
+  roles.danru = { name: "Komandan Regu", permissions: ["monitor", "people"], field: true };
+  try {
+    const incident = push.incidentPush("i", { title: "Pagar", pelaporUid: "sec", priority: "LOW" });
+    assert.deepEqual(await recipients(incident), ["t_mgr", "t_spv"]);
+    assert.deepEqual(await recipients(push.newUserPush("u", { status: "PENDING", nama: "Budi" })), ["t_danru", "t_mgr"]);
+    roles.SUPERVISOR = { name: "Supervisor", permissions: ["monitor"] };
+    assert.deepEqual(await recipients(incident), ["t_mgr"]);
+  } finally {
+    delete people.danru; delete roles.danru; delete roles.SUPERVISOR;
+  }
 });

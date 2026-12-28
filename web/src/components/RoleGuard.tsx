@@ -1,10 +1,10 @@
 import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../lib/AuthContext";
-import type { DashboardRole } from "../lib/types";
+import type { Permission } from "../lib/access";
 
-/** Menolak akses jika belum login atau role tidak termasuk `allow`. */
-export default function RoleGuard({ allow }: { allow: DashboardRole[] }) {
-  const { firebaseUser, role, loading } = useAuth();
+/** Menolak akses jika belum login atau perannya tidak punya hak `need`. */
+export default function RoleGuard({ need }: { need: Permission }) {
+  const { firebaseUser, role, can, loading } = useAuth();
   const location = useLocation();
 
   if (loading) {
@@ -13,12 +13,12 @@ export default function RoleGuard({ allow }: { allow: DashboardRole[] }) {
   if (!firebaseUser || !role) {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   }
-  if (!allow.includes(role)) {
+  if (!can(need)) {
     return (
       <div className="grid h-full place-items-center p-10 text-center">
         <div>
-          <h2>Akses ditolak</h2>
-          <p className="mt-1 text-muted">Akun Anda tidak memiliki akses ke halaman ini</p>
+          <h2>Halaman ini tidak termasuk hak akses Anda</h2>
+          <p className="mt-1 text-muted">Minta Admin menambahkannya bila Anda membutuhkannya.</p>
         </div>
       </div>
     );

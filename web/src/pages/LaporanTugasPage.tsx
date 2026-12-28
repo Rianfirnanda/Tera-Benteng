@@ -3,7 +3,6 @@ import { useSearchParams } from "react-router-dom";
 import { collection, deleteField, doc, query, serverTimestamp, updateDoc, where } from "firebase/firestore";
 import { db } from "../lib/firebase";
 import { useAuth } from "../lib/AuthContext";
-import { useTheme } from "../lib/theme";
 import { useDemoMode } from "../lib/demoMode";
 import { getDemoData } from "../data/dummyData";
 import { useCollection } from "../lib/hooks/useCollection";
@@ -56,7 +55,7 @@ function CircularRing({ value }: { value: number }) {
           strokeDasharray={`${Math.min(value, 100)} 100`}
         />
       </svg>
-      <span className="absolute text-[11px] font-bold tabular-nums text-success-text">{fmtPct(value)}</span>
+      <span className="absolute text-[13px] font-bold tabular-nums text-success-text">{fmtPct(value)}</span>
     </span>
   );
 }
@@ -74,24 +73,23 @@ function QueueThumb({ path }: { path?: string }) {
 }
 
 const SimBadge = () => (
-  <span className="inline-flex items-center rounded border border-outline bg-surface-2 px-1.5 py-px text-[11px] font-semibold uppercase leading-4 tracking-wide text-muted">
+  <span className="inline-flex items-center rounded border border-outline bg-surface-2 px-1.5 py-px text-[13px] font-semibold uppercase leading-4 tracking-wide text-muted">
     Data Simulasi
   </span>
 );
 
 function StatusBadge({ status }: { status: VerificationStatus }) {
   if (status === "APPROVED") {
-    return <span className="inline-flex items-center rounded-full bg-success px-2.5 py-0.5 text-[11.5px] font-semibold text-white">Disetujui</span>;
+    return <span className="inline-flex items-center rounded-full bg-success px-2.5 py-0.5 text-[13px] font-semibold text-white">Disetujui</span>;
   }
   if (status === "REJECTED") {
-    return <span className="inline-flex items-center rounded-full bg-danger px-2.5 py-0.5 text-[11.5px] font-semibold text-white">Ditolak</span>;
+    return <span className="inline-flex items-center rounded-full bg-danger px-2.5 py-0.5 text-[13px] font-semibold text-white">Ditolak</span>;
   }
-  return <span className="inline-flex items-center rounded-full bg-warning px-2.5 py-0.5 text-[11.5px] font-semibold text-shell">Menunggu</span>;
+  return <span className="inline-flex items-center rounded-full bg-warning px-2.5 py-0.5 text-[13px] font-semibold text-shell">Menunggu</span>;
 }
 
 export default function LaporanTugasPage() {
   const { firebaseUser, profile } = useAuth();
-  const [theme] = useTheme();
   const [demoMode] = useDemoMode();
   const demo = useMemo(() => (demoMode ? getDemoData() : null), [demoMode]);
   const [params, setParams] = useSearchParams();
@@ -253,9 +251,6 @@ export default function LaporanTugasPage() {
           </span>
           <div className="min-w-0">
             <h1>Audit &amp; Validasi</h1>
-            <p className="mt-0.5 text-sm text-muted">
-              Pemeriksaan dan persetujuan hasil pekerjaan tenaga alih daya
-            </p>
           </div>
         </div>
 
@@ -263,7 +258,7 @@ export default function LaporanTugasPage() {
           <label className="flex min-h-[44px] cursor-pointer items-center gap-2 rounded-lg border border-outline bg-surface px-3 hover:bg-surface-2">
             <Icon name="calendar" size={18} className="text-primary" />
             <span className="leading-tight">
-              <span className="block text-[11px] text-muted">Periode</span>
+              <span className="block text-[13px] text-muted">Periode</span>
               <input
                 type="date"
                 aria-label="Filter periode tanggal"
@@ -290,7 +285,7 @@ export default function LaporanTugasPage() {
 
           <label className="flex min-h-[44px] items-center rounded-lg border border-outline bg-surface px-3">
             <span className="leading-tight">
-              <span className="block text-[11px] text-muted">Unit / Layanan</span>
+              <span className="block text-[13px] text-muted">Unit / Layanan</span>
               <select
                 aria-label="Filter unit atau layanan"
                 value={division}
@@ -306,7 +301,7 @@ export default function LaporanTugasPage() {
 
           <label className="flex min-h-[44px] items-center rounded-lg border border-outline bg-surface px-3">
             <span className="leading-tight">
-              <span className="block text-[11px] text-muted">Status</span>
+              <span className="block text-[13px] text-muted">Status</span>
               <select
                 aria-label="Filter status audit"
                 value={status}
@@ -352,7 +347,7 @@ export default function LaporanTugasPage() {
             <div>
               <div className="text-[13.5px] font-semibold text-ink/80">Disetujui</div>
               <div className="mt-0.5 font-head text-[24px] font-bold leading-7 tabular-nums text-shell">{approvedCount} tugas</div>
-              <div className="text-[12.5px] font-semibold tabular-nums text-success-text">({fmtPct(pct(approvedCount, totalSent))})</div>
+              <div className="text-[13px] font-semibold tabular-nums text-success-text">({fmtPct(pct(approvedCount, totalSent))})</div>
             </div>
           </div>
           <CircularRing value={pct(approvedCount, totalSent)} />
@@ -366,7 +361,7 @@ export default function LaporanTugasPage() {
             <div>
               <div className="text-[13.5px] font-semibold text-ink/80">Menunggu Validasi</div>
               <div className="mt-0.5 font-head text-[24px] font-bold leading-7 tabular-nums text-shell">{pendingCount} tugas</div>
-              <div className="text-[12.5px] font-semibold tabular-nums text-warning-text">({fmtPct(pct(pendingCount, totalSent))})</div>
+              <div className="text-[13px] font-semibold tabular-nums text-warning-text">({fmtPct(pct(pendingCount, totalSent))})</div>
             </div>
           </div>
           <Icon name="search" size={34} className="shrink-0 text-[#D98218]/45" />
@@ -406,7 +401,7 @@ export default function LaporanTugasPage() {
                       <QueueThumb path={r.afterPhotoRef ?? r.beforePhotoRef} />
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-[13.5px] font-semibold text-shell">{r.locationName}</div>
-                        <div className="truncate text-[11.5px] tabular-nums text-muted">
+                        <div className="truncate text-[13px] tabular-nums text-muted">
                           {r.nip || r.userName} &bull; {formatDateKey(r.dateKey, { weekday: undefined })}, {clock(r.timeLabel)}
                         </div>
                       </div>
@@ -421,7 +416,7 @@ export default function LaporanTugasPage() {
 
           {/* Pagination antrian */}
           {queueList.length > QUEUE_PAGE_SIZE && (
-            <div className="flex items-center justify-center gap-1 border-t border-outline-variant bg-surface-2/60 px-3 py-2 text-[12.5px]">
+            <div className="flex items-center justify-center gap-1 border-t border-outline-variant bg-surface-2/60 px-3 py-2 text-[13px]">
               <button
                 type="button"
                 disabled={qSafePage <= 1}
@@ -465,7 +460,7 @@ export default function LaporanTugasPage() {
             </h2>
             {current && (
               <div className="flex items-center gap-2">
-                <span className="rounded bg-white/15 px-2.5 py-0.5 text-[12px] font-semibold tabular-nums">
+                <span className="rounded bg-white/15 px-2.5 py-0.5 text-[13px] font-semibold tabular-nums">
                   ID Tugas : {current.id.slice(0, 12).toUpperCase()}
                 </span>
                 {wanted && (
@@ -495,7 +490,7 @@ export default function LaporanTugasPage() {
                     return (
                       <figure key={cap} className="relative overflow-hidden rounded-lg border border-outline-variant bg-surface-2">
                         <span
-                          className={`absolute left-2 top-2 z-10 rounded px-2 py-0.5 text-[11.5px] font-semibold text-white shadow-sm ${
+                          className={`absolute left-2 top-2 z-10 rounded px-2 py-0.5 text-[13px] font-semibold text-white shadow-sm ${
                             cap === "Sesudah" ? "bg-success" : "bg-shell"
                           }`}
                         >
@@ -511,7 +506,7 @@ export default function LaporanTugasPage() {
                             </div>
                           </div>
                         )}
-                        <figcaption className="border-t border-outline-variant bg-surface px-2.5 py-1 text-[11.5px] font-medium tabular-nums text-muted">
+                        <figcaption className="border-t border-outline-variant bg-surface px-2.5 py-1 text-[13px] font-medium tabular-nums text-muted">
                           {formatDateKey(current.dateKey, { weekday: undefined, year: "numeric" })}, {clock(current.timeLabel)} WIB
                         </figcaption>
                       </figure>
@@ -525,7 +520,7 @@ export default function LaporanTugasPage() {
                     <Icon name="info" size={15} />
                     Informasi Tugas
                   </div>
-                  <dl className="space-y-2 bg-surface p-3 text-[12.5px]">
+                  <dl className="space-y-2 bg-surface p-3 text-[13px]">
                     <div className="flex justify-between gap-2">
                       <dt className="text-muted">Tanggal</dt>
                       <dd className="text-right font-semibold">{formatDateKey(current.dateKey, { weekday: "long", year: "numeric" })}</dd>
@@ -712,7 +707,7 @@ export default function LaporanTugasPage() {
             <button
               type="button"
               onClick={() => setShowAllHistory((v) => !v)}
-              className="cursor-pointer rounded bg-white/15 px-3 py-1 text-[12.5px] font-semibold text-white hover:bg-white/25"
+              className="cursor-pointer rounded bg-white/15 px-3 py-1 text-[13px] font-semibold text-white hover:bg-white/25"
             >
               {showAllHistory ? "Ringkas" : `Lihat Semua (${historyList.length}) →`}
             </button>
@@ -731,7 +726,7 @@ export default function LaporanTugasPage() {
             <table className="table-flat !text-[13px]">
               <caption className="sr-only">Riwayat audit dan validasi terbaru</caption>
               <thead>
-                <tr className={theme === "tera" ? "bg-surface-2 [&>th]:!border-b [&>th]:!border-outline-variant [&>th]:!py-2.5 [&>th]:!font-semibold [&>th]:!text-shell" : ""}>
+                <tr className="bg-surface-2 [&>th]:!border-b [&>th]:!border-outline-variant [&>th]:!py-2.5 [&>th]:!font-semibold [&>th]:!text-shell">
                   <th scope="col" className="w-11 text-center">No</th>
                   <th scope="col">Tanggal</th>
                   <th scope="col">Tugas / Lokasi</th>
@@ -767,7 +762,7 @@ export default function LaporanTugasPage() {
                             setParams({ id: r.id }, { replace: true });
                             requestAnimationFrame(() => detailRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
                           }}
-                          className="inline-grid h-8 w-8 cursor-pointer place-items-center rounded-md text-[#1D63B8] hover:bg-[#E3EFFC]"
+                          className="inline-grid h-10 w-10 cursor-pointer place-items-center rounded-md text-[#1D63B8] hover:bg-[#E3EFFC]"
                         >
                           <Icon name="eye" size={17} />
                         </button>

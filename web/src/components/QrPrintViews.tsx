@@ -54,7 +54,7 @@ export function BulkQrPrintView({ checkpoints, onBack }: { checkpoints: WithId<C
               <div className="w-full truncate text-sm font-semibold">{cp.title}</div>
               <QrCodeImg value={cp.qrCode} size={128} />
               <div className="w-full truncate text-xs text-muted">{cp.area}</div>
-              <div className="w-full truncate text-[11px] text-muted">{cp.qrCode}</div>
+              <div className="w-full truncate text-[13px] text-muted">{cp.qrCode}</div>
             </div>
           ))}
         </div>
@@ -74,7 +74,7 @@ export function SingleRoomQrPrintView({ checkpoint, onBack }: { checkpoint: With
           <button type="button" onClick={() => window.print()} className="btn-primary btn-sm">Cetak</button>
         </PageHeader>
       </div>
-      <div className="print-sheet mx-auto max-w-[165mm] border-2 border-bps bg-white p-10 text-center">
+      <div className="print-sheet mx-auto max-w-[165mm] border-2 border-shell bg-white p-10 text-center">
         <div className="flex items-center justify-center gap-3">
           <AppLogo size={44} />
           <AppName height={28} />

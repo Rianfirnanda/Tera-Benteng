@@ -64,7 +64,7 @@ fun LastCrashDiagnosticCard(
                 )
             }
             Text(
-                text = "Kirim laporan ini ke Manajer supaya bisa diperbaiki.",
+                text = "Kirim laporan ini ke Admin supaya bisa diperbaiki.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 6,

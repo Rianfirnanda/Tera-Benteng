@@ -3,18 +3,14 @@
  * JANGAN rename field / ubah tipe. Field baru harus dikoordinasikan dengan sisi Android.
  */
 import type { Timestamp } from "firebase/firestore";
+import type { Permission } from "./access";
 
 export type Division = "CLEANING" | "SECURITY";
 
-/**
- * Blueprint hanya mengenal "OFFICER". SUPERVISOR & MANAGER adalah perluasan untuk web
- * (lihat Arahan §3) dan butuh perubahan firestore.rules + enum di Android.
- */
-export type UserRole = "OFFICER" | "SUPERVISOR" | "MANAGER";
-export type DashboardRole = Extract<UserRole, "SUPERVISOR" | "MANAGER">;
-export const DASHBOARD_ROLES: readonly DashboardRole[] = ["SUPERVISOR", "MANAGER"];
+/** OFFICER, SUPERVISOR, MANAGER (Admin), atau ID peran buatan di /roles. */
+export type UserRole = string;
 
-/** PENDING = baru mendaftar, menunggu persetujuan Manajer. */
+/** PENDING = baru mendaftar, menunggu persetujuan Admin. */
 export type UserStatus = "PENDING" | "ACTIVE" | "INACTIVE";
 export type Frequency = "HOURLY" | "DAILY" | "WEEKLY" | "PATROL_2H";
 export type ProofMode = "AFTER_ONLY" | "BEFORE_AFTER";
@@ -40,6 +36,8 @@ export interface UserProfileDoc {
   supervisorName: string;
   deviceId: string;
   status: UserStatus;
+  /** Path Storage profiles/{uid}/..., kosong bila belum ada. */
+  photoRef?: string;
   createdAt: Timestamp;
   updatedAt: Timestamp;
 }
@@ -131,7 +129,7 @@ export interface ExecutionLogDoc {
   updatedAt: Timestamp;
 }
 
-/** /user_private/{uid}: hanya pemilik dan Manajer. */
+/** /user_private/{uid}: hanya pemilik dan Admin. */
 export interface UserPrivateDoc {
   nik?: string;
   birth?: string;
@@ -202,8 +200,26 @@ export interface BroadcastNotificationDoc {
   priority: BroadcastPriority;
   senderUid: string;
   senderName: string;
-  senderRole: DashboardRole;
+  senderRole: UserRole;
   createdAt: Timestamp;
+}
+
+/** /roles/{roleId}: peran buatan Admin, atau perubahan hak SUPERVISOR. */
+export interface RoleDoc {
+  name: string;
+  permissions: Permission[];
+  /** Ikut absen dan mengerjakan tugas di aplikasi. */
+  field: boolean;
+  updatedAt: Timestamp;
+}
+
+/** /shift_types/{id} */
+export interface ShiftTypeDoc {
+  name: string;
+  /** "07.00 - 15.00 WIB" atau "Libur". */
+  timeRange: string;
+  order: number;
+  updatedAt: Timestamp;
 }
 
 /** Dokumen + id Firestore. */
@@ -220,4 +236,6 @@ export const COLLECTIONS = {
   appConfig: "app_config",
   broadcastNotifications: "broadcast_notifications",
   userPrivate: "user_private",
+  roles: "roles",
+  shiftTypes: "shift_types",
 } as const;

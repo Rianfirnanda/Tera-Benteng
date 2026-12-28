@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { collection, query, where } from "firebase/firestore";
 import { db } from "../lib/firebase";
 import { useDemoMode } from "../lib/demoMode";
@@ -15,9 +16,11 @@ import {
 } from "../lib/types";
 import { downloadCsv } from "../utils/csv";
 import { addDaysKey, averageMinutes, durationLabel, clock, formatDateKey, millis, toDateKey } from "../utils/date";
-import { officerRows } from "../utils/sla";
+import { KPI_WEIGHTS, monthScores, officerRows } from "../utils/sla";
+import { useAuth } from "../lib/AuthContext";
+import KpiTrend from "../components/KpiTrend";
 import Icon from "../components/Icon";
-import { Empty, Notice, SkeletonRows, divisionLabel } from "../components/ui";
+import { Avatar, Donut, Empty, Notice, SkeletonRows, divisionLabel } from "../components/ui";
 
 const monthEnd = (ym: string) => {
   const [y, m] = ym.split("-").map(Number);
@@ -27,27 +30,16 @@ const monthEnd = (ym: string) => {
 const pct = (n: number, total: number) => (total > 0 ? Math.round((n / total) * 1000) / 10 : 0);
 const fmtNum = (n: number, dec = 2) => n.toLocaleString("id-ID", { minimumFractionDigits: dec, maximumFractionDigits: dec });
 
-const SimBadge = () => (
-  <span className="inline-flex items-center rounded border border-outline bg-surface-2 px-1.5 py-px text-[11px] font-semibold uppercase leading-4 tracking-wide text-muted">
-    Data Simulasi
-  </span>
-);
-
-const TREND_MONTHS = ["Jul", "Agt", "Sep", "Okt", "Nov", "Des"];
-const TREND_SERIES = [
-  { name: "Kehadiran", color: "#1D63B8", vals: [85, 88, 89, 90, 92, 94] },
-  { name: "Kepatuhan SOP", color: "#39AD82", vals: [82, 84, 84, 86, 88, 90] },
-  { name: "Kualitas", color: "#F5BD4D", vals: [79, 81, 80, 82, 84, 85] },
-  { name: "Respons", color: "#7C3AED", vals: [76, 77, 77, 78, 80, 81] },
-];
+const show = (n: number | null) => (n === null ? "–" : `${Math.round(n)}%`);
 
 export default function RekapPage() {
   const today = toDateKey();
+  const { isField } = useAuth();
   const [demoMode] = useDemoMode();
+  const go = useNavigate();
   const demo = useMemo(() => (demoMode ? getDemoData(today) : null), [demoMode, today]);
   const [month, setMonth] = useState(today.slice(0, 7));
   const [division, setDivision] = useState<"ALL" | Division>("ALL");
-  const [nonce, setNonce] = useState(0);
   const [bottomTab, setBottomTab] = useState<"recent" | "officers">("recent");
 
   const start = `${month}-01`;
@@ -56,12 +48,12 @@ export default function RekapPage() {
 
   const inMonth = (name: string, field: string) => query(collection(db, name), where(field, ">=", start), where(field, "<=", last));
   const officers = useCollection<UserProfileDoc>(
-    () => query(collection(db, COLLECTIONS.users), where("role", "==", "OFFICER"), where("status", "==", "ACTIVE")),
-    [nonce],
+    () => query(collection(db, COLLECTIONS.users), where("status", "==", "ACTIVE")),
+    [],
   );
-  const attendance = useCollection<AttendanceLogDoc>(() => inMonth(COLLECTIONS.attendanceLogs, "dateKey"), [month, nonce]);
-  const executions = useCollection<ExecutionLogDoc>(() => inMonth(COLLECTIONS.executionLogs, "dateKey"), [month, nonce]);
-  const shifts = useCollection<ShiftScheduleDoc>(() => inMonth(COLLECTIONS.shiftSchedules, "dateLabel"), [month, nonce]);
+  const attendance = useCollection<AttendanceLogDoc>(() => inMonth(COLLECTIONS.attendanceLogs, "dateKey"), [month]);
+  const executions = useCollection<ExecutionLogDoc>(() => inMonth(COLLECTIONS.executionLogs, "dateKey"), [month]);
+  const shifts = useCollection<ShiftScheduleDoc>(() => inMonth(COLLECTIONS.shiftSchedules, "dateLabel"), [month]);
   const incidents = useCollection<IncidentTicketDoc>(
     () =>
       query(
@@ -69,13 +61,13 @@ export default function RekapPage() {
         where("createdAt", ">=", new Date(`${start}T00:00:00+07:00`)),
         where("createdAt", "<", new Date(`${addDaysKey(last, 1)}T00:00:00+07:00`)),
       ),
-    [month, nonce],
+    [month],
   );
 
   const all = [officers, attendance, executions, shifts, incidents];
   const loading = demo ? false : all.some((c) => c.loading);
 
-  const srcOfficers = demo ? demo.users.filter((u) => u.role === "OFFICER" && u.status === "ACTIVE") : officers.data;
+  const srcOfficers = useMemo(() => (demo ? demo.users : officers.data).filter((u) => u.status === "ACTIVE" && isField(u)), [demo, officers.data, isField]);
   const srcAttendance = demo ? demo.attendance : attendance.data;
   const srcExecutions = demo ? demo.executions : executions.data;
   const srcShifts = demo ? demo.shifts : shifts.data;
@@ -100,39 +92,30 @@ export default function RekapPage() {
     [srcExecutions, division],
   );
 
-  const hasLiveData = !demo && rows.length > 0 && (scopedExecs.length > 0 || attendance.data.length > 0);
-
-  // Hitung 4 komponen KPI (Kehadiran 25%, Kepatuhan SOP 35%, Kualitas 25%, Respons 15%)
-  const totPresent = rows.reduce((s, r) => s + r.present, 0);
-  const totExpected = rows.reduce((s, r) => s + r.expected, 0);
-  const attScore = hasLiveData ? Math.round(pct(totPresent, totExpected)) : 90;
-
-  const chkDone = scopedExecs.reduce((s, e) => s + e.checklistDone, 0);
-  const chkTotal = scopedExecs.reduce((s, e) => s + e.checklistTotal, 0);
-  const sopScore = hasLiveData ? Math.round(pct(chkDone, chkTotal)) : 88;
-
+  const score = useMemo(() => monthScores({ rows, executions: scopedExecs, incidents: srcIncidents }), [rows, scopedExecs, srcIncidents]);
+  const totPresent = rows.reduce((n, r) => n + r.present, 0);
+  const totExpected = rows.reduce((n, r) => n + r.expected, 0);
+  const chkDone = scopedExecs.reduce((n, e) => n + e.checklistDone, 0);
+  const chkTotal = scopedExecs.reduce((n, e) => n + e.checklistTotal, 0);
   const approvedExec = scopedExecs.filter((e) => e.verificationStatus === "APPROVED").length;
   const pendingExec = scopedExecs.filter((e) => e.verificationStatus === "PENDING").length;
   const rejectedExec = scopedExecs.filter((e) => e.verificationStatus === "REJECTED").length;
-  const decidedExec = approvedExec + rejectedExec;
-  const qualScore = hasLiveData ? (decidedExec > 0 ? Math.round(pct(approvedExec, decidedExec)) : 100) : 92;
-
   const resolvedInc = srcIncidents.filter((i) => i.resolved).length;
-  const respScore = hasLiveData ? (srcIncidents.length > 0 ? Math.round(pct(resolvedInc, srcIncidents.length)) : 100) : 85;
 
-  const kpiWeighted = Number((attScore * 0.25 + sopScore * 0.35 + qualScore * 0.25 + respScore * 0.15).toFixed(2));
-
-  const kpiBreakdown = [
-    { label: "Kehadiran", weight: 25, cap: attScore, val: attScore * 0.25, color: "#1D63B8" },
-    { label: "Kepatuhan SOP", weight: 35, cap: sopScore, val: sopScore * 0.35, color: "#39AD82" },
-    { label: "Kualitas Pekerjaan", weight: 25, cap: qualScore, val: qualScore * 0.25, color: "#F5BD4D" },
-    { label: "Kecepatan Respons", weight: 15, cap: respScore, val: respScore * 0.15, color: "#7C3AED" },
-  ];
-
-  const statusTotal = hasLiveData ? scopedExecs.length : 162;
-  const stApproved = hasLiveData ? approvedExec : 142;
-  const stPending = hasLiveData ? pendingExec : 8;
-  const stRejected = hasLiveData ? rejectedExec : 12;
+  const kpis = [
+    { key: "attendance", label: "Kehadiran", detail: `${totPresent} dari ${totExpected} hari kerja`, color: "#1D63B8", cls: "from-[#1D63B8] to-[#194A8D]", open: () => setBottomTab("officers") },
+    { key: "tasks", label: "Kepatuhan SOP", detail: `${chkDone} dari ${chkTotal} butir pekerjaan`, color: "#1F8460", cls: "from-[#1F8460] to-[#17694C]", open: () => setBottomTab("recent") },
+    { key: "quality", label: "Kualitas pekerjaan", detail: `${approvedExec} dari ${approvedExec + rejectedExec} laporan diterima`, color: "#C27A0E", cls: "from-[#B36A10] to-[#945307]", open: () => setBottomTab("recent") },
+    { key: "incidents", label: "Respons insiden", detail: srcIncidents.length ? `${resolvedInc} dari ${srcIncidents.length} insiden selesai` : "Tidak ada insiden", color: "#7C3AED", cls: "from-[#7C3AED] to-[#5B21B6]", open: () => go("/kejadian") },
+  ] as const;
+  const units = (["CLEANING", "SECURITY"] as const).filter((d) => division === "ALL" || d === division).map((d) => {
+    const mine = scopedExecs.filter((e) => e.division === d);
+    return { name: d === "SECURITY" ? "Security" : "Cleaning Service", sent: mine.length, ok: mine.filter((e) => e.verificationStatus === "APPROVED").length };
+  });
+  const [status, setStatus] = useState<"ALL" | "APPROVED" | "PENDING" | "REJECTED">("ALL");
+  const [showAll, setShowAll] = useState(false);
+  const listed = scopedExecs.filter((e) => status === "ALL" || e.verificationStatus === status);
+  const pick = (v: typeof status) => () => { setStatus(status === v ? "ALL" : v); setBottomTab("recent"); };
 
   const exportOfficerCsv = () =>
     downloadCsv(`rekap-kpi-${month}.csv`, [
@@ -143,7 +126,7 @@ export default function RekapPage() {
   const exportAttendanceCsv = () =>
     downloadCsv(`rekap-kehadiran-${month}.csv`, [
       ["Tanggal", "Nama", "NIP", "Unit", "Masuk", "Pulang", "Jarak (m)", "Geofence"],
-      ...attendance.data.map((a) => [a.dateKey, a.userName, a.nip, divisionLabel(a.division), a.checkInTimeLabel, a.checkOutTimeLabel ?? "-", a.gpsDistanceMeters, a.insideGeofence ? "Dalam Area" : "Di Luar Area"]),
+      ...srcAttendance.filter((a) => division === "ALL" || a.division === division).map((a) => [a.dateKey, a.userName, a.nip, divisionLabel(a.division), a.checkInTimeLabel, a.checkOutTimeLabel ?? "-", a.gpsDistanceMeters, a.insideGeofence ? "Dalam Area" : "Di Luar Area"]),
     ]);
 
   return (
@@ -156,9 +139,6 @@ export default function RekapPage() {
           </span>
           <div className="min-w-0">
             <h1>Laporan &amp; KPI</h1>
-            <p className="mt-0.5 text-sm text-muted">
-              Rekap kinerja, capaian SLA, dan laporan operasional Cleaning Service &amp; Security
-            </p>
           </div>
         </div>
 
@@ -166,7 +146,7 @@ export default function RekapPage() {
           <label className="flex min-h-[44px] cursor-pointer items-center gap-2 rounded-lg border border-outline bg-surface px-3 hover:bg-surface-2">
             <Icon name="calendar" size={18} className="text-primary" />
             <span className="leading-tight">
-              <span className="block text-[11px] text-muted">Periode</span>
+              <span className="block text-[13px] text-muted">Periode</span>
               <input
                 type="month"
                 aria-label="Periode bulan laporan"
@@ -179,7 +159,7 @@ export default function RekapPage() {
           </label>
           <label className="flex min-h-[44px] items-center rounded-lg border border-outline bg-surface px-3">
             <span className="leading-tight">
-              <span className="block text-[11px] text-muted">Unit Layanan</span>
+              <span className="block text-[13px] text-muted">Unit Layanan</span>
               <select
                 aria-label="Filter unit layanan"
                 value={division}
@@ -192,260 +172,75 @@ export default function RekapPage() {
               </select>
             </span>
           </label>
-          <button
-            type="button"
-            onClick={() => setNonce((n) => n + 1)}
-            className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-lg bg-primary px-4 text-[14px] font-semibold text-white shadow-sm hover:bg-shell"
-          >
-            <Icon name="search" size={17} />
-            <span>Tampilkan</span>
-          </button>
         </div>
       </div>
 
       {all.some((c) => c.error) && <Notice tone="warning">Sebagian data gagal dimuat. Muat ulang halaman.</Notice>}
-      {!loading && !hasLiveData && (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-outline bg-surface-2 px-4 py-2 text-xs text-muted">
-          <span>Sebagian angka agregat menampilkan contoh simulasi karena belum ada transaksi penuh pada bulan ini.</span>
-          <SimBadge />
+      <div className="grid grid-cols-2 gap-3 @5xl:grid-cols-5">
+        <div className="rounded-lg bg-gradient-to-br from-[#0F2C59] to-[#1D4E89] p-4 text-white col-span-2 @5xl:col-span-1">
+          <div className="text-sm font-semibold text-white/90">Nilai KPI</div>
+          <div className="mt-1 font-head text-[30px] font-bold leading-9 tabular-nums">{score.total === null ? "–" : `${fmtNum(score.total, 1)}%`}</div>
+          <div className="mt-1 text-sm text-white/85">{score.total === null ? "Belum ada data bulan ini" : "Target 85%"}</div>
         </div>
-      )}
-
-      {/* 5 Kartu KPI Atas */}
-      <div className="grid grid-cols-1 gap-3 @xl:grid-cols-2 @5xl:grid-cols-5">
-        <div className="flex flex-col justify-between rounded-xl bg-gradient-to-br from-[#0F2C59] to-[#1D4E89] p-4 text-white shadow-sm">
-          <div className="text-[12.5px] font-semibold text-white/85">KPI Total (Berbobot)</div>
-          <div className="mt-1 flex items-baseline gap-2 tabular-nums">
-            <span className="font-head text-[28px] font-bold leading-8">{fmtNum(kpiWeighted)}%</span>
-          </div>
-          <div className="mt-2 text-[11.5px] text-white/80">Target minimal: 85,00%</div>
-        </div>
-
-        <div className="flex flex-col justify-between rounded-xl bg-gradient-to-br from-[#39AD82] to-[#238560] p-4 text-white shadow-sm">
-          <div className="text-[12.5px] font-semibold text-white/90">Kehadiran (Attendance)</div>
-          <div className="mt-1 font-head text-[28px] font-bold leading-8 tabular-nums">{attScore}%</div>
-          <div className="mt-2 text-[11.5px] tabular-nums text-white/90">
-            {hasLiveData ? `${totPresent} / ${totExpected} hari kerja` : "18 / 20 Petugas · Bobot 25%"}
-          </div>
-        </div>
-
-        <div className="flex flex-col justify-between rounded-xl bg-gradient-to-br from-[#1D63B8] to-[#194A8D] p-4 text-white shadow-sm">
-          <div className="text-[12.5px] font-semibold text-white/90">Kepatuhan SOP</div>
-          <div className="mt-1 font-head text-[28px] font-bold leading-8 tabular-nums">{sopScore}%</div>
-          <div className="mt-2 text-[11.5px] tabular-nums text-white/90">
-            {hasLiveData ? `${chkDone} / ${chkTotal} checklist` : "42 / 48 Tugas · Bobot 35%"}
-          </div>
-        </div>
-
-        <div className="flex flex-col justify-between rounded-xl bg-gradient-to-br from-[#F5BD4D] to-[#D98218] p-4 text-white shadow-sm">
-          <div className="text-[12.5px] font-semibold text-white/95">Kualitas Pekerjaan</div>
-          <div className="mt-1 font-head text-[28px] font-bold leading-8 tabular-nums">{qualScore}%</div>
-          <div className="mt-2 text-[11.5px] tabular-nums text-white/95">
-            {hasLiveData ? `${approvedExec} / ${decidedExec} tervalidasi` : "36 / 39 Validasi · Bobot 25%"}
-          </div>
-        </div>
-
-        <div className="flex flex-col justify-between rounded-xl bg-gradient-to-br from-[#7C3AED] to-[#5B21B6] p-4 text-white shadow-sm">
-          <div className="text-[12.5px] font-semibold text-white/90">Kecepatan Respons</div>
-          <div className="mt-1 font-head text-[28px] font-bold leading-8 tabular-nums">{respScore}%</div>
-          <div className="mt-2 text-[11.5px] tabular-nums text-white/90">
-            {srcIncidents.length > 0 ? `${resolvedInc} / ${srcIncidents.length} insiden selesai` : "Tidak ada insiden · Bobot 15%"}
-          </div>
-        </div>
+        {kpis.map((k) => (
+          <button key={k.key} type="button" onClick={k.open} className={`lift rounded-lg bg-gradient-to-br p-4 text-left text-white ${k.cls}`}>
+            <span className="block text-sm font-semibold text-white/95">{k.label}</span>
+            <span className="mt-1 block font-head text-[30px] font-bold leading-9 tabular-nums">{show(score[k.key])}</span>
+            <span className="mt-1 block text-sm tabular-nums text-white/95">{k.detail}</span>
+          </button>
+        ))}
       </div>
 
-      {/* Baris Tengah (2 kolom): Komposisi Bobot & Capaian KPI | Tren Capaian KPI 6 Bulan */}
       <div className="grid gap-4 @5xl:grid-cols-2">
-        <section className="panel rounded-xl p-4">
-          <h2 className="mb-3 flex items-center gap-2 text-[15.5px]">
-            <Icon name="target" size={18} className="text-primary" />
-            Komposisi Bobot &amp; Capaian KPI
-          </h2>
-          <div className="grid items-center gap-4 @md:grid-cols-[150px_minmax(0,1fr)]">
-            <div className="relative mx-auto h-36 w-36 shrink-0">
-              <svg viewBox="0 0 160 160" className="h-full w-full -rotate-90" aria-hidden="true">
-                {(() => {
-                  let start = 0;
-                  return kpiBreakdown.map((k) => {
-                    const offset = -start;
-                    start += k.weight;
-                    return (
-                      <circle
-                        key={k.label}
-                        cx="80"
-                        cy="80"
-                        r="56"
-                        fill="none"
-                        strokeWidth="24"
-                        stroke={k.color}
-                        pathLength={100}
-                        strokeDasharray={`${k.weight - 0.8} 100`}
-                        strokeDashoffset={offset}
-                      />
-                    );
-                  });
-                })()}
-              </svg>
-              <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className="text-[11px] font-medium text-muted">Total</span>
-                <span className="font-head text-[20px] font-bold leading-none text-shell">100%</span>
-              </div>
-            </div>
-
-            <div className="overflow-x-auto">
-              <table className="[&_td]:!px-1.5 [&_th]:!px-1.5 table-flat !text-[12.5px]">
-                <thead>
-                  <tr>
-                    <th scope="col">Indikator</th>
-                    <th scope="col" className="text-right">Bobot</th>
-                    <th scope="col" className="text-right">Capaian</th>
-                    <th scope="col" className="text-right">Nilai</th>
-                  </tr>
-                </thead>
-                <tbody className="tabular-nums">
-                  {kpiBreakdown.map((k) => (
-                    <tr key={k.label}>
-                      <th scope="row" className="!font-semibold">
-                        <span className="inline-flex items-center gap-2">
-                          <span className="h-2.5 w-2.5 rounded-sm" style={{ backgroundColor: k.color }} />
-                          {k.label}
-                        </span>
-                      </th>
-                      <td className="text-right">{k.weight}%</td>
-                      <td className="text-right">{k.cap}%</td>
-                      <td className="text-right font-semibold">{fmtNum(k.val)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-                <tfoot className="tabular-nums">
-                  <tr>
-                    <th scope="row">Total KPI (Berbobot)</th>
-                    <td className="text-right">100%</td>
-                    <td />
-                    <td className="text-right font-bold text-shell">{fmtNum(kpiWeighted)}%</td>
-                  </tr>
-                </tfoot>
-              </table>
-            </div>
-          </div>
-        </section>
-
-        <section className="panel rounded-xl p-4">
-          <div className="mb-3 flex items-center justify-between gap-2">
-            <h2 className="flex items-center gap-2 text-[15.5px]">
-              <Icon name="chart" size={18} className="text-primary" />
-              Tren Capaian KPI 6 Bulan Terakhir
-            </h2>
-            <SimBadge />
-          </div>
-          <div className="grid items-center gap-3 @md:grid-cols-[minmax(0,1fr)_126px]">
-            <svg viewBox="0 0 360 170" className="h-44 w-full" role="img" aria-label="Grafik tren capaian KPI 6 bulan terakhir">
-              {[100, 90, 80, 70].map((v, i) => {
-                const y = 16 + i * 42;
-                return (
-                  <g key={v}>
-                    <line x1="34" y1={y} x2="348" y2={y} stroke="#E2E8F0" strokeWidth="1" />
-                    <text x="28" y={y + 4} textAnchor="end" fontSize="10" fill="#64748B">{v}%</text>
-                  </g>
-                );
-              })}
-              {TREND_MONTHS.map((m, i) => (
-                <text key={m} x={52 + i * 56} y="160" textAnchor="middle" fontSize="10" fill="#64748B">{m}</text>
-              ))}
-              {TREND_SERIES.map((s) => {
-                const pts = s.vals.map((val, i) => `${52 + i * 56},${16 + ((100 - val) / 30) * 126}`).join(" ");
-                return (
-                  <g key={s.name}>
-                    <polyline fill="none" stroke={s.color} strokeWidth="2.5" points={pts} />
-                    {s.vals.map((val, i) => (
-                      <circle key={i} cx={52 + i * 56} cy={16 + ((100 - val) / 30) * 126} r="3.5" fill="#fff" stroke={s.color} strokeWidth="2" />
-                    ))}
-                  </g>
-                );
-              })}
-            </svg>
-            <ul className="space-y-2 text-[12px]">
-              {TREND_SERIES.map((s) => (
-                <li key={s.name} className="flex items-center gap-2 font-medium text-ink">
-                  <span className="h-1 w-4 rounded-full" style={{ backgroundColor: s.color }} />
-                  {s.name}
+        <section className="panel p-4">
+          <h2 className="mb-3 flex items-center gap-2"><Icon name="target" size={18} className="text-primary" />Susunan nilai</h2>
+          <ul className="space-y-4">
+            {kpis.map((k) => {
+              const v = score[k.key];
+              return (
+                <li key={k.key}>
+                  <div className="mb-1.5 flex items-baseline justify-between gap-2 text-sm">
+                    <span className="font-semibold">{k.label} <span className="font-normal text-muted">bobot {Math.round(KPI_WEIGHTS[k.key] * 100)}%</span></span>
+                    <span className="font-semibold tabular-nums">{show(v)}</span>
+                  </div>
+                  <div className="h-2.5 overflow-hidden rounded-full bg-surface-high"><div className="bar-in h-full rounded-full" style={{ width: `${v ?? 0}%`, background: k.color }} /></div>
                 </li>
-              ))}
-            </ul>
-          </div>
+              );
+            })}
+          </ul>
         </section>
+        <KpiTrend month={month} division={division} officers={srcOfficers} />
       </div>
 
-      {/* Baris Ketiga (3 kolom): Rekap per Kategori | Status Laporan Tugas | SLA Layanan */}
       <div className="grid gap-4 @3xl:grid-cols-2 @6xl:grid-cols-3">
-        <section className="panel rounded-xl p-4">
-          <div className="mb-2.5 flex items-center justify-between">
-            <h2 className="text-[15px]">Rekap Pekerjaan per Kategori</h2>
-            {!hasLiveData && <SimBadge />}
+        <section className="panel p-4">
+          <h2 className="mb-2.5">Laporan per unit</h2>
+          <div className="overflow-x-auto">
+            <table className="table-flat !text-sm">
+              <thead><tr><th scope="col">Unit</th><th scope="col" className="text-right">Dikirim</th><th scope="col" className="text-right">Diterima</th><th scope="col" className="text-right">Bagian</th></tr></thead>
+              <tbody className="tabular-nums">
+                {units.map((u) => (
+                  <tr key={u.name}><th scope="row" className="!font-semibold">{u.name}</th><td className="text-right">{u.sent}</td><td className="text-right">{u.ok}</td><td className="text-right font-semibold">{u.sent ? `${Math.round(pct(u.ok, u.sent))}%` : "–"}</td></tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-          <table className="table-flat !text-[12.5px]">
-            <thead>
-              <tr><th scope="col">Kategori</th><th scope="col" className="text-right">Target</th><th scope="col" className="text-right">Selesai</th><th scope="col" className="text-right">Capaian</th></tr>
-            </thead>
-            <tbody className="tabular-nums">
-              {[
-                { name: "Cleaning Service", t: 80, s: hasLiveData ? scopedExecs.filter((e) => e.division === "CLEANING" && e.verificationStatus === "APPROVED").length : 70 },
-                { name: "Security / Patroli", t: 80, s: hasLiveData ? scopedExecs.filter((e) => e.division === "SECURITY" && e.verificationStatus === "APPROVED").length : 68 },
-                { name: "Kebersihan Area Umum", t: 40, s: 37 },
-                { name: "Keamanan & Parkir", t: 32, s: 27 },
-              ].map((c) => (
-                <tr key={c.name}>
-                  <th scope="row" className="!font-semibold">{c.name}</th>
-                  <td className="text-right">{c.t}</td>
-                  <td className="text-right">{c.s}</td>
-                  <td className="text-right">
-                    <span className="rounded bg-success-container px-2 py-0.5 font-bold text-success-text">{fmtNum(pct(c.s, c.t), 1)}%</span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
         </section>
 
-        <section className="panel rounded-xl p-4">
-          <h2 className="mb-3 text-[15px]">Status Laporan Tugas</h2>
-          <div className="flex flex-wrap items-center justify-center gap-4">
-            <div className="relative h-28 w-28 shrink-0">
-              <svg viewBox="0 0 160 160" className="h-full w-full -rotate-90" aria-hidden="true">
-                <circle cx="80" cy="80" r="56" fill="none" strokeWidth="22" stroke="currentColor" className="text-surface-high" />
-                {(() => {
-                  const arr = [
-                    { n: stApproved, color: "#39AD82" },
-                    { n: stPending, color: "#F5BD4D" },
-                    { n: stRejected, color: "#D63B3B" },
-                  ].filter((x) => x.n > 0);
-                  let start = 0;
-                  return arr.map((x, i) => {
-                    const size = (x.n / Math.max(statusTotal, 1)) * 100;
-                    const offset = -start;
-                    start += size;
-                    return <circle key={i} cx="80" cy="80" r="56" fill="none" strokeWidth="22" stroke={x.color} pathLength={100} strokeDasharray={`${Math.max(size - 0.8, 0.4)} 100`} strokeDashoffset={offset} />;
-                  });
-                })()}
-              </svg>
-              <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className="font-head text-[20px] font-bold leading-none tabular-nums text-shell">{statusTotal}</span>
-                <span className="text-[11px] text-muted">Laporan</span>
-              </div>
-            </div>
-            <ul className="space-y-1.5 text-[12.5px] tabular-nums">
-              <li className="flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-sm bg-success" />Disetujui: <strong>{stApproved}</strong> ({fmtNum(pct(stApproved, statusTotal), 1)}%)</li>
-              <li className="flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-sm bg-warning" />Menunggu: <strong>{stPending}</strong> ({fmtNum(pct(stPending, statusTotal), 1)}%)</li>
-              <li className="flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-sm bg-danger" />Ditolak: <strong>{stRejected}</strong> ({fmtNum(pct(stRejected, statusTotal), 1)}%)</li>
-            </ul>
-          </div>
+        <section className="panel flex flex-col p-4">
+          <h2 className="mb-3">Status laporan</h2>
+          <Donut unit="Laporan" size={128} slices={[
+            { label: "Diterima", n: approvedExec, color: "#1F8460", onClick: pick("APPROVED") },
+            { label: "Menunggu", n: pendingExec, color: "#F5BD4D", onClick: pick("PENDING") },
+            { label: "Diulang", n: rejectedExec, color: "#D63B3B", onClick: pick("REJECTED") },
+          ]} />
         </section>
 
         <section className="panel rounded-xl p-4 @3xl:col-span-2 @6xl:col-span-1">
           <div className="mb-2.5 flex items-center justify-between">
             <h2 className="text-[15px]">SLA Layanan</h2>
           </div>
-          <table className="table-flat !text-[12.5px]">
+          <div className="overflow-x-auto"><table className="table-flat !text-[13px]">
             <thead>
               <tr><th scope="col">Indikator SLA</th><th scope="col">Target</th><th scope="col">Realisasi</th><th scope="col">Status</th></tr>
             </thead>
@@ -461,13 +256,13 @@ export default function RekapPage() {
                   <td className="font-semibold text-shell">{durationLabel(s.avg)}</td>
                   <td>
                     {s.avg == null ? <span className="text-muted">Belum ada data</span>
-                      : s.avg <= s.max ? <span className="inline-flex items-center gap-1 rounded-full bg-success-container px-2 py-0.5 text-[11.5px] font-semibold text-success-text"><Icon name="tick" size={12} />Sesuai</span>
-                      : <span className="inline-flex items-center gap-1 rounded-full bg-danger-container px-2 py-0.5 text-[11.5px] font-semibold text-danger-text"><Icon name="error" size={12} />Terlambat</span>}
+                      : s.avg <= s.max ? <span className="inline-flex items-center gap-1 rounded-full bg-success-container px-2 py-0.5 text-[13px] font-semibold text-success-text"><Icon name="tick" size={12} />Sesuai</span>
+                      : <span className="inline-flex items-center gap-1 rounded-full bg-danger-container px-2 py-0.5 text-[13px] font-semibold text-danger-text"><Icon name="error" size={12} />Terlambat</span>}
                   </td>
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         </section>
       </div>
 
@@ -477,13 +272,13 @@ export default function RekapPage() {
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-outline-variant px-4 py-3">
             <h2 className="flex items-center gap-2 text-[15px]">
               <Icon name="clipboard" size={17} className="text-primary" />
-              {bottomTab === "recent" ? "Daftar Laporan Terakhir" : "Rekap Nilai KPI per Petugas"}
+              {bottomTab === "recent" ? status === "ALL" ? "Laporan terakhir" : `Laporan ${status === "APPROVED" ? "diterima" : status === "PENDING" ? "menunggu" : "diulang"}` : "Nilai per petugas"}
             </h2>
             <div className="no-print inline-flex rounded-lg border border-outline bg-surface-2 p-0.5 text-xs font-semibold">
-              <button type="button" onClick={() => setBottomTab("recent")} className={`cursor-pointer rounded px-2.5 py-1 ${bottomTab === "recent" ? "bg-shell text-white" : "text-muted"}`}>
+              <button type="button" onClick={() => setBottomTab("recent")} className={`cursor-pointer rounded min-h-[40px] px-3 ${bottomTab === "recent" ? "bg-shell text-white" : "text-muted"}`}>
                 Laporan Terakhir
               </button>
-              <button type="button" onClick={() => setBottomTab("officers")} className={`cursor-pointer rounded px-2.5 py-1 ${bottomTab === "officers" ? "bg-shell text-white" : "text-muted"}`}>
+              <button type="button" onClick={() => setBottomTab("officers")} className={`cursor-pointer rounded min-h-[40px] px-3 ${bottomTab === "officers" ? "bg-shell text-white" : "text-muted"}`}>
                 Rekap Petugas ({rows.length})
               </button>
             </div>
@@ -503,7 +298,7 @@ export default function RekapPage() {
                       <th scope="col" className="text-right">Hadir</th>
                       <th scope="col" className="text-right">Laporan</th>
                       <th scope="col" className="text-right">Diterima</th>
-                      <th scope="col" className="text-right">Ditolak</th>
+                      <th scope="col" className="text-right">Diulang</th>
                       <th scope="col" className="text-right">Nilai</th>
                     </tr>
                   </thead>
@@ -511,8 +306,9 @@ export default function RekapPage() {
                     {rows.map((r) => (
                       <tr key={r.user.id}>
                         <th scope="row" className="!font-semibold">
-                          <div>{r.user.nama}</div>
-                          <div className="text-xs font-normal text-muted">{divisionLabel(r.user.divisi)}</div>
+                          <span className="flex items-center gap-2.5"><Avatar name={r.user.nama} photo={r.user.photoRef} />
+                            <span><span className="block">{r.user.nama}</span><span className="block text-xs font-normal text-muted">{divisionLabel(r.user.divisi)}</span></span>
+                          </span>
                         </th>
                         <td className="text-right">{r.present} / {r.expected} hari</td>
                         <td className="text-right">{r.sent}</td>
@@ -525,11 +321,11 @@ export default function RekapPage() {
                 </table>
               </div>
             )
-          ) : scopedExecs.length === 0 ? (
-            <Empty>Belum ada laporan tugas pada periode {month}.</Empty>
+          ) : listed.length === 0 ? (
+            <Empty>Belum ada laporan pada pilihan ini.</Empty>
           ) : (
             <div className="overflow-x-auto">
-              <table className="table-flat !text-[12.5px]">
+              <table className="table-flat !text-[13px]">
                 <thead>
                   <tr>
                     <th scope="col" className="w-10">No</th>
@@ -542,7 +338,7 @@ export default function RekapPage() {
                   </tr>
                 </thead>
                 <tbody className="tabular-nums">
-                  {scopedExecs.slice(0, 6).map((e, i) => (
+                  {listed.slice(0, showAll ? 200 : 8).map((e, i) => (
                     <tr key={e.id}>
                       <td>{i + 1}</td>
                       <td className="whitespace-nowrap">{formatDateKey(e.dateKey, { weekday: undefined })} {clock(e.timeLabel)}</td>
@@ -550,8 +346,8 @@ export default function RekapPage() {
                       <td className="max-w-[160px] truncate">{e.summary || "-"}</td>
                       <td className="whitespace-nowrap">{e.locationName} ({e.qrCode})</td>
                       <td>
-                        <span className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${e.verificationStatus === "APPROVED" ? "bg-success text-white" : e.verificationStatus === "REJECTED" ? "bg-danger text-white" : "bg-warning text-shell"}`}>
-                          {e.verificationStatus === "APPROVED" ? "Disetujui" : e.verificationStatus === "REJECTED" ? "Ditolak" : "Menunggu"}
+                        <span className={`rounded-full px-2 py-0.5 text-[13px] font-semibold ${e.verificationStatus === "APPROVED" ? "bg-success text-white" : e.verificationStatus === "REJECTED" ? "bg-danger text-white" : "bg-warning text-shell"}`}>
+                          {e.verificationStatus === "APPROVED" ? "Diterima" : e.verificationStatus === "REJECTED" ? "Diulang" : "Menunggu"}
                         </span>
                       </td>
                       <td className="text-right font-bold text-shell">
@@ -561,6 +357,7 @@ export default function RekapPage() {
                   ))}
                 </tbody>
               </table>
+              {listed.length > 8 && <button type="button" onClick={() => setShowAll(!showAll)} className="min-h-[48px] w-full cursor-pointer border-t border-outline-variant text-sm font-semibold text-primary hover:bg-surface-2">{showAll ? "Ringkas" : `Lihat semua (${listed.length})`}</button>}
             </div>
           )}
         </section>
@@ -573,25 +370,24 @@ export default function RekapPage() {
           </h2>
           <div className="space-y-2.5">
             {[
-              { tag: "PDF", tagCls: "bg-danger text-white", title: "Laporan Kinerja Bulanan", sub: `Periode: ${month}`, onClick: () => window.print() },
-              { tag: "XLS", tagCls: "bg-success text-white", title: "Rekap Kehadiran Petugas", sub: `Periode: ${month}`, onClick: exportAttendanceCsv },
-              { tag: "PDF", tagCls: "bg-danger text-white", title: "Rekap Tugas & Validasi", sub: `Periode: ${month}`, onClick: () => window.print() },
-              { tag: "XLS", tagCls: "bg-success text-white", title: "Laporan KPI & SLA", sub: `Periode: ${month}`, onClick: exportOfficerCsv },
+              { tag: "PDF", tagCls: "bg-danger text-white", title: "Cetak halaman ini", sub: formatDateKey(`${month}-01`, { weekday: undefined, day: undefined, month: "long", year: "numeric" }), onClick: () => window.print() },
+              { tag: "XLS", tagCls: "bg-success text-white", title: "Kehadiran petugas", sub: formatDateKey(`${month}-01`, { weekday: undefined, day: undefined, month: "long", year: "numeric" }), onClick: exportAttendanceCsv },
+              { tag: "XLS", tagCls: "bg-success text-white", title: "Nilai per petugas", sub: formatDateKey(`${month}-01`, { weekday: undefined, day: undefined, month: "long", year: "numeric" }), onClick: exportOfficerCsv },
             ].map((item) => (
               <div key={item.title} className="flex items-center justify-between gap-2.5 rounded-lg border border-outline-variant bg-surface-2/60 p-2.5">
                 <div className="flex min-w-0 items-center gap-2.5">
-                  <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-md text-[11px] font-bold ${item.tagCls}`}>
+                  <span className={`grid h-9 w-9 shrink-0 place-items-center rounded-md text-[13px] font-bold ${item.tagCls}`}>
                     {item.tag}
                   </span>
                   <div className="min-w-0 leading-tight">
                     <div className="truncate text-[13px] font-semibold text-shell">{item.title}</div>
-                    <div className="text-[11.5px] text-muted">{item.sub}</div>
+                    <div className="text-[13px] text-muted">{item.sub}</div>
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={item.onClick}
-                  className="inline-flex min-h-[34px] shrink-0 cursor-pointer items-center gap-1 rounded-md bg-[#1D63B8] px-3 text-[12px] font-semibold text-white hover:bg-shell"
+                  className="inline-flex min-h-[44px] shrink-0 cursor-pointer items-center gap-1 rounded-md bg-[#1D63B8] px-3 text-[13px] font-semibold text-white hover:bg-shell"
                 >
                   <Icon name="download" size={14} />
                   Unduh

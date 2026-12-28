@@ -1,5 +1,18 @@
 package com.example.ui.screens
 
+import kotlinx.coroutines.launch
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -51,8 +64,33 @@ import com.example.ui.components.headerBrush
 import com.example.ui.components.sheen
 
 /** Kerangka layar yang bisa digulir, jarak seragam di semua layar. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun Page(content: LazyListScope.() -> Unit) {
+    val onRefresh = LocalChrome.current.onRefresh ?: return PageList(content)
+    val scope = rememberCoroutineScope()
+    val haptic = LocalHapticFeedback.current
+    val state = rememberPullToRefreshState()
+    var refreshing by remember { mutableStateOf(false) }
+    PullToRefreshBox(
+        isRefreshing = refreshing,
+        onRefresh = {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            refreshing = true
+            scope.launch { try { onRefresh() } finally { refreshing = false } }
+        },
+        modifier = Modifier.fillMaxSize().testTag("refresh"), state = state,
+        indicator = {
+            PullToRefreshDefaults.Indicator(
+                state = state, isRefreshing = refreshing, modifier = Modifier.align(Alignment.TopCenter),
+                containerColor = MaterialTheme.colorScheme.surface, color = MaterialTheme.colorScheme.primary
+            )
+        }
+    ) { PageList(content) }
+}
+
+@Composable
+private fun PageList(content: LazyListScope.() -> Unit) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 0.dp, bottom = 48.dp),
@@ -88,7 +126,7 @@ private val UserProfile.icon
         else -> Icons.Rounded.CleaningServices
     }
 
-/** Foto pengguna diambil dari swafoto absen terbaru; sebelum pernah absen berupa ikon unit. */
+/** Foto profil; kalau belum dipasang, swafoto absen terbaru, lalu ikon unit. */
 @Composable
 fun UserPhoto(user: UserProfile, modifier: Modifier = Modifier, shape: Shape = CircleShape) =
     PhotoThumb(LocalChrome.current.avatar, user.icon, modifier, shape, iconSize = 32.dp)
@@ -100,7 +138,7 @@ fun PersonRow(user: UserProfile, shift: ShiftScheduleItem?, modifier: Modifier =
         UserPhoto(user, Modifier.size(64.dp))
         Column(Modifier.weight(1f)) {
             Text(user.name.trim(), style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(if (user.isStaff) user.roleName else user.division.label, style = MaterialTheme.typography.bodySmall)
+            Text(user.title, style = MaterialTheme.typography.bodySmall)
             if (user.nip.isNotBlank()) Text("ID : ${user.nip}", style = MaterialTheme.typography.bodySmall)
         }
         if (shift != null) ShiftBadge(shift, onShift)

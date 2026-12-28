@@ -68,3 +68,30 @@ export function officerRows(p: {
     })
     .sort((a, b) => b.score - a.score || a.user.nama.localeCompare(b.user.nama));
 }
+
+export interface MonthScores {
+  attendance: number | null;
+  tasks: number | null;
+  quality: number | null;
+  incidents: number | null;
+  /** Gabungan berbobot dari komponen yang ada datanya. */
+  total: number | null;
+}
+
+/** Nilai satu bulan. Komponen tanpa data bernilai null, bukan angka perkiraan. */
+export function monthScores(p: { rows: OfficerRow[]; executions: ExecutionLogDoc[]; incidents: IncidentTicketDoc[] }): MonthScores {
+  const share = (n: number, d: number) => (d > 0 ? Math.min(100, (n / d) * 100) : null);
+  const sum = <T,>(list: T[], f: (x: T) => number) => list.reduce((n, x) => n + f(x), 0);
+  const active = p.executions.length > 0 || sum(p.rows, (r) => r.present) > 0;
+  const accepted = p.executions.filter((e) => e.verificationStatus === "APPROVED").length;
+  const rejected = p.executions.filter((e) => e.verificationStatus === "REJECTED").length;
+  const s = {
+    attendance: active ? share(sum(p.rows, (r) => r.present), sum(p.rows, (r) => r.expected)) : null,
+    tasks: share(sum(p.executions, (e) => e.checklistDone), sum(p.executions, (e) => e.checklistTotal)),
+    quality: share(accepted, accepted + rejected),
+    incidents: share(p.incidents.filter((i) => i.resolved).length, p.incidents.length),
+  };
+  const known = (Object.keys(KPI_WEIGHTS) as (keyof typeof KPI_WEIGHTS)[]).filter((k) => s[k] !== null);
+  const weight = sum(known, (k) => KPI_WEIGHTS[k]);
+  return { ...s, total: active && weight > 0 ? sum(known, (k) => s[k]! * KPI_WEIGHTS[k]) / weight : null };
+}

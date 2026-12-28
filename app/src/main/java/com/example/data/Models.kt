@@ -41,6 +41,19 @@ enum class ProofMode(val label: String) {
     BEFORE_AFTER("Sebelum dan sesudah")
 }
 
+/** Hak akses; daftarnya sama dengan firestore.rules dan web. */
+object Access {
+    const val MONITOR = "monitor"
+    const val REPORTS = "reports"
+    const val INCIDENTS = "incidents"
+    const val GUESTS = "guests"
+    const val BROADCAST = "broadcast"
+    const val POINTS = "points"
+    const val PEOPLE = "people"
+    val SUPERVISOR = setOf(MONITOR, REPORTS, INCIDENTS, GUESTS, BROADCAST, POINTS, "recap")
+    val ALL = SUPERVISOR + setOf("schedules", PEOPLE, "private", "settings")
+}
+
 data class UserProfile(
     val userId: String,
     val nip: String,
@@ -56,18 +69,38 @@ data class UserProfile(
     val statusLabel: String,
     val deviceId: String = "",
     val status: String = "ACTIVE",
-    val email: String = ""
+    val email: String = "",
+    /** Hak akses dari peran buatan Admin; null berarti hak bawaan peran itu. */
+    val customPermissions: Set<String>? = null,
+    val customRoleName: String? = null,
+    val fieldRole: Boolean = false,
+    val photoRef: String? = null
 ) {
     val isManager: Boolean get() = role == "MANAGER"
+
+    val permissions: Set<String>
+        get() = when (role) {
+            "MANAGER" -> Access.ALL
+            "OFFICER" -> emptySet()
+            else -> customPermissions ?: if (role == "SUPERVISOR") Access.SUPERVISOR else emptySet()
+        }
+
+    fun can(permission: String): Boolean = permission in permissions
+
+    /** Bertugas di lapangan: absen, tugas, dan jadwal. Sebuah peran bisa sekaligus bertugas dan mengawasi. */
+    val isField: Boolean get() = role == "OFFICER" || fieldRole || !isStaff
 
     /** Peran yang ditampilkan ke pengguna. Dihitung dari peran dan unit, bukan dari teks jabatan yang bisa usang. */
     val roleName: String
         get() = when (role) {
-            "MANAGER" -> "Manajer"
-            "SUPERVISOR" -> "Supervisor"
-            else -> "Petugas ${division.label}"
+            "MANAGER" -> "Admin"
+            "SUPERVISOR" -> customRoleName ?: "Supervisor"
+            "OFFICER" -> "Petugas ${division.label}"
+            else -> customRoleName ?: "Petugas ${division.label}"
         }
-    val isStaff: Boolean get() = role == "SUPERVISOR" || isManager
+    /** Di bawah nama: unit untuk petugas biasa, nama peran untuk lainnya. */
+    val title: String get() = if (role == "OFFICER") division.label else roleName
+    val isStaff: Boolean get() = can(Access.MONITOR)
     val isActive: Boolean get() = status == "ACTIVE"
     val isPending: Boolean get() = status == "PENDING"
 }
@@ -89,7 +122,7 @@ object DeviceBindingGuard {
             return DeviceBindingStatus.MATCHED
         }
         // Device binding ketat diterapkan untuk akun Officer agar mencegah titip absen.
-        return if (profile.role == "OFFICER") {
+        return if (profile.isField) {
             DeviceBindingStatus.MISMATCH_BLOCKED
         } else {
             DeviceBindingStatus.MATCHED
@@ -225,12 +258,13 @@ data class ShiftScheduleItem(
 ) {
     val kind: ShiftKind
         get() {
-            val text = "$shiftName $timeRange".lowercase()
-            return when {
-                "libur" in text -> ShiftKind.OFF
-                "malam" in text -> ShiftKind.NIGHT
-                "siang" in text || "sore" in text -> ShiftKind.AFTERNOON
-                else -> ShiftKind.MORNING
+            if (timeRange.equals("Libur", ignoreCase = true) || shiftName.equals("Libur", ignoreCase = true)) return ShiftKind.OFF
+            // Dari jam mulainya, supaya shift buatan sendiri dengan nama apa pun tetap benar.
+            return when (Regex("""^\s*(\d{1,2})[.:]""").find(timeRange)?.groupValues?.get(1)?.toInt()) {
+                in 4..10 -> ShiftKind.MORNING
+                in 11..17 -> ShiftKind.AFTERNOON
+                null -> if ("malam" in shiftName.lowercase()) ShiftKind.NIGHT else ShiftKind.MORNING
+                else -> ShiftKind.NIGHT
             }
         }
 }
@@ -277,7 +311,7 @@ data class BroadcastNotification(
             targetDivision.equals(division.name, ignoreCase = true)
 }
 
-/** Data pribadi dan kontrak petugas. Hanya pemilik dan Manajer yang bisa membacanya. */
+/** Data pribadi dan kontrak petugas. Hanya pemilik dan Admin yang bisa membacanya. */
 data class PrivateInfo(
     val nik: String = "", val birth: String = "", val phone: String = "", val address: String = "",
     val vendor: String = "", val contractStart: String = "", val contractEnd: String = ""

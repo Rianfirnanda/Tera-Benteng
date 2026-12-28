@@ -1,8 +1,7 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { collection, doc, query, serverTimestamp, where, writeBatch } from "firebase/firestore";
+import { useMemo, useState } from "react";
+import { collection, doc, getDocs, query, serverTimestamp, where, writeBatch } from "firebase/firestore";
 import { db } from "../lib/firebase";
 import { useAuth } from "../lib/AuthContext";
-import { useTheme } from "../lib/theme";
 import { useDemoMode } from "../lib/demoMode";
 import { getDemoData } from "../data/dummyData";
 import { useCollection } from "../lib/hooks/useCollection";
@@ -20,14 +19,12 @@ import { errorText } from "../lib/errors";
 import { downloadCsv } from "../utils/csv";
 import { addDaysKey, clock, formatDateKey, toDateKey, weekdayOf } from "../utils/date";
 import Icon, { type IconName } from "../components/Icon";
-import { Empty, Modal, Notice, SkeletonRows, StatusChip, divisionLabel } from "../components/ui";
-
-const SHIFTS = [
-  { name: "Shift Pagi", short: "Pagi", range: "07.00 - 15.00 WIB", shortRange: "07.00 – 15.00", cls: "bg-[#FEF4DA] text-[#92600A]" },
-  { name: "Shift Siang", short: "Sore", range: "15.00 - 23.00 WIB", shortRange: "15.00 – 23.00", cls: "bg-[#ECE4FB] text-[#5B35A0]" },
-  { name: "Shift Malam", short: "Malam", range: "23.00 - 07.00 WIB", shortRange: "23.00 – 07.00", cls: "bg-[#E2E8F0] text-[#1E293B]" },
-  { name: "Libur", short: "Libur", range: "Libur", shortRange: "Libur", cls: "bg-surface-2 text-muted" },
-];
+import ShiftForm, { type ShiftPlan } from "../components/ShiftForm";
+import ShiftTypesPanel from "../components/ShiftTypesPanel";
+import { useShiftTypes } from "../lib/hooks/useShiftTypes";
+import { notify } from "../lib/toast";
+import { hoursOf, isOff, shiftLabel, shiftShort, shiftTone, shortRange } from "../utils/shift";
+import { Avatar, Donut, Empty, Notice, SkeletonRows, StatusChip, divisionLabel } from "../components/ui";
 
 const mondayOf = (key: string) => addDaysKey(key, -((weekdayOf(key) + 6) % 7));
 const DAY = ["Minggu", "Senin", "Selasa", "Rabu", "Kamis", "Jumat", "Sabtu"];
@@ -39,14 +36,6 @@ const MONTH_NAMES = [
 
 const pct = (n: number, total: number) => (total > 0 ? Math.round((n / total) * 1000) / 10 : 0);
 const fmtPct = (n: number) => `${n.toLocaleString("id-ID", { maximumFractionDigits: 1 })}%`;
-const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((w) => w[0] ?? "")
-    .join("")
-    .toUpperCase();
-
 function shiftMonth(ym: string, delta: number): string {
   const [y, m] = ym.split("-").map(Number);
   const d = new Date(Date.UTC(y!, m! - 1 + delta, 1));
@@ -74,12 +63,6 @@ function monthLabel(ym: string): string {
   return `${MONTH_NAMES[(m ?? 1) - 1] ?? ""} ${y ?? ""}`;
 }
 
-const SimBadge = () => (
-  <span className="inline-flex items-center rounded border border-outline bg-surface-2 px-1.5 py-px text-[11px] font-semibold uppercase leading-4 tracking-wide text-muted">
-    Data Simulasi
-  </span>
-);
-
 function SummaryCard({
   title,
   value,
@@ -97,13 +80,13 @@ function SummaryCard({
 }) {
   return (
     <div className={`flex items-center gap-3.5 rounded-xl border p-4 shadow-sm ${cardClass}`}>
-      <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-xl text-white shadow-sm ${iconColor}`}>
+      <span className={`hidden @md:grid h-12 w-12 shrink-0 place-items-center rounded-xl text-white shadow-sm ${iconColor}`}>
         <Icon name={icon} size={24} />
       </span>
       <div className="min-w-0">
         <div className="text-[13px] font-semibold text-ink/80">{title}</div>
         <div className="mt-0.5 font-head text-[23px] font-bold leading-7 tabular-nums text-shell">{value}</div>
-        <div className="mt-0.5 truncate text-[12px] font-medium tabular-nums text-muted">{sub}</div>
+        <div className="mt-0.5 truncate text-[13px] font-medium tabular-nums text-muted">{sub}</div>
       </div>
     </div>
   );
@@ -117,51 +100,30 @@ interface DailyShiftRow {
   shiftName: string;
   shiftShort: string;
   timeRange: string;
-  status: "Hadir" | "Terlaksana" | "Terjadwal" | "Libur";
+  status: "Hadir" | "Terlaksana" | "Terjadwal" | "Libur" | "Belum dijadwalkan";
   taskCount: number;
-  isSim?: boolean;
+  photo?: string;
 }
 
-const SIM_DAILY_ROWS: DailyShiftRow[] = [
-  { id: "s1", nama: "Siti Rahmawati", divisi: "CLEANING", shiftName: "Shift Pagi", shiftShort: "Pagi", timeRange: "07.00 – 15.00", status: "Hadir", taskCount: 4, isSim: true },
-  { id: "s2", nama: "Rina Wulandari", divisi: "CLEANING", shiftName: "Shift Pagi", shiftShort: "Pagi", timeRange: "07.00 – 15.00", status: "Hadir", taskCount: 4, isSim: true },
-  { id: "s3", nama: "Deni Kurniawan", divisi: "CLEANING", shiftName: "Shift Pagi", shiftShort: "Pagi", timeRange: "07.00 – 15.00", status: "Hadir", taskCount: 4, isSim: true },
-  { id: "s4", nama: "Lestari Ningsih", divisi: "CLEANING", shiftName: "Shift Pagi", shiftShort: "Pagi", timeRange: "07.00 – 15.00", status: "Hadir", taskCount: 4, isSim: true },
-  { id: "s5", nama: "Andi Saputra", divisi: "SECURITY", shiftName: "Shift Pagi", shiftShort: "Pagi", timeRange: "07.00 – 15.00", status: "Hadir", taskCount: 5, isSim: true },
-  { id: "s6", nama: "Budi Santoso", divisi: "SECURITY", shiftName: "Shift Pagi", shiftShort: "Pagi", timeRange: "07.00 – 15.00", status: "Hadir", taskCount: 5, isSim: true },
-  { id: "s7", nama: "Mira Yuliana", divisi: "CLEANING", shiftName: "Shift Siang", shiftShort: "Sore", timeRange: "15.00 – 23.00", status: "Terlaksana", taskCount: 4, isSim: true },
-  { id: "s8", nama: "Rizky Pratama", divisi: "CLEANING", shiftName: "Shift Siang", shiftShort: "Sore", timeRange: "15.00 – 23.00", status: "Terlaksana", taskCount: 4, isSim: true },
-  { id: "s9", nama: "Asep Hidayat", divisi: "SECURITY", shiftName: "Shift Siang", shiftShort: "Sore", timeRange: "15.00 – 23.00", status: "Terlaksana", taskCount: 5, isSim: true },
-  { id: "s10", nama: "Fajar Maulana", divisi: "SECURITY", shiftName: "Shift Siang", shiftShort: "Sore", timeRange: "15.00 – 23.00", status: "Terlaksana", taskCount: 5, isSim: true },
-];
-
 export default function JadwalPage() {
-  const { role } = useAuth();
-  const [theme] = useTheme();
+  const { can, isField } = useAuth();
+  const { types } = useShiftTypes();
   const [demoMode] = useDemoMode();
-  const canEdit = role === "MANAGER" && !demoMode;
+  const canEdit = can("schedules") && !demoMode;
   const today = toDateKey();
 
   const [selectedDate, setSelectedDate] = useState(today);
   const demo = useMemo(() => (demoMode ? getDemoData(selectedDate) : null), [demoMode, selectedDate]);
   const [month, setMonth] = useState(() => today.slice(0, 7));
   const [monday, setMonday] = useState(() => mondayOf(today));
-  const [activeTab, setActiveTab] = useState<"shift" | "tasks">("shift");
+  const [activeTab, setActiveTab] = useState<"shift" | "tasks" | "types">("shift");
   const [shiftView, setShiftView] = useState<"daily" | "matrix">("daily");
   const [division, setDivision] = useState<"ALL" | Division>("ALL");
   const [shiftFilter, setShiftFilter] = useState<string>("ALL");
   const [search, setSearch] = useState("");
-  const [showSim, setShowSim] = useState(false);
 
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
-  const [detailRow, setDetailRow] = useState<DailyShiftRow | null>(null);
-  const [createOpen, setCreateOpen] = useState(false);
-
-  // Form modal Buat Penugasan / Jadwal Shift
-  const [formOfficerId, setFormOfficerId] = useState("");
-  const [formDate, setFormDate] = useState(today);
-  const [formShiftName, setFormShiftName] = useState(SHIFTS[0]!.name);
+  const [form, setForm] = useState<{ day: string; person?: string; schedule?: ShiftScheduleDoc } | null>(null);
 
   const lastMonday = addDaysKey(monday, -7);
   const days = useMemo(() => Array.from({ length: 7 }, (_, i) => addDaysKey(monday, i)), [monday]);
@@ -173,7 +135,7 @@ export default function JadwalPage() {
 
   // Firestore real-time collections
   const officers = useCollection<UserProfileDoc>(
-    () => query(collection(db, COLLECTIONS.users), where("role", "==", "OFFICER"), where("status", "==", "ACTIVE")),
+    () => query(collection(db, COLLECTIONS.users), where("status", "==", "ACTIVE")),
     [],
   );
   const shifts = useCollection<ShiftScheduleDoc>(
@@ -194,19 +156,12 @@ export default function JadwalPage() {
     [monthStart, monthEnd],
   );
 
-  const officersData = demo ? demo.users.filter((u) => u.role === "OFFICER" && u.status === "ACTIVE") : officers.data;
+  const officersData = useMemo(() => (demo ? demo.users : officers.data).filter((u) => u.status === "ACTIVE" && isField(u)), [demo, officers.data, isField]);
   const shiftsData = demo ? demo.shifts : shifts.data;
   const checkpointsData = demo ? demo.checkpoints : checkpoints.data;
   const attendanceData = demo ? demo.attendance : attendance.data;
   const dayReportsData = demo ? demo.executions : dayReports.data;
   const monthReportsData = demo ? demo.executions : monthReports.data;
-
-  // Set default petugas untuk modal Buat Penugasan
-  useEffect(() => {
-    if (!formOfficerId && officersData.length > 0) {
-      setFormOfficerId(officersData[0]!.id);
-    }
-  }, [officersData, formOfficerId]);
 
   const byCell = useMemo(() => {
     const m = new Map<string, WithId<ShiftScheduleDoc>[]>();
@@ -219,7 +174,7 @@ export default function JadwalPage() {
   const scheduledDates = useMemo(() => {
     const set = new Set<string>();
     for (const s of shiftsData) {
-      if (s.shiftName !== "Libur") set.add(s.dateLabel);
+      if (!isOff(s)) set.add(s.dateLabel);
     }
     return set;
   }, [shiftsData]);
@@ -237,7 +192,6 @@ export default function JadwalPage() {
   // Pilih tanggal di kalender -> sinkronkan minggu aktif
   const handleSelectDate = (d: string) => {
     setSelectedDate(d);
-    setFormDate(d);
     setMonday(mondayOf(d));
     if (!d.startsWith(month)) setMonth(d.slice(0, 7));
   };
@@ -257,14 +211,15 @@ export default function JadwalPage() {
 
   async function run(fill: (batch: ReturnType<typeof writeBatch>) => number, done?: (n: number) => string) {
     setBusy(true);
-    setMessage(null);
     try {
       const batch = writeBatch(db);
       const n = fill(batch);
       if (n > 0) await batch.commit();
-      if (done) setMessage({ ok: true, text: done(n) });
+      if (done) notify(done(n));
+      return true;
     } catch (e) {
-      setMessage({ ok: false, text: errorText(e, "Jadwal gagal disimpan. Coba lagi.") });
+      notify(errorText(e, "Jadwal gagal disimpan. Coba lagi."), "danger");
+      return false;
     } finally {
       setBusy(false);
     }
@@ -273,10 +228,33 @@ export default function JadwalPage() {
   const setShift = (o: WithId<UserProfileDoc>, dayKey: string, name: string) =>
     run((batch) => {
       byCell.get(`${o.id}|${dayKey}`)?.forEach((s) => batch.delete(doc(db, COLLECTIONS.shiftSchedules, s.id)));
-      const shift = SHIFTS.find((s) => s.name === name);
-      if (shift) batch.set(doc(collection(db, COLLECTIONS.shiftSchedules)), entry(o, dayKey, shift.name, shift.range));
+      const shift = types.find((s) => s.name === name);
+      if (shift) batch.set(doc(collection(db, COLLECTIONS.shiftSchedules)), entry(o, dayKey, shift.name, shift.timeRange));
       return 1;
-    });
+    }, () => `Jadwal ${o.nama}, ${formatDateKey(dayKey)}, disimpan.`);
+
+  /** Jadwal lama pada hari yang sama diganti. Jadwal di luar rentang yang sedang dimuat tidak terlihat di sini, jadi diambil dulu. */
+  const savePlan = async (p: ShiftPlan) => {
+    const first = p.days[0]!;
+    const lastDay = p.days[p.days.length - 1]!;
+    let old = shifts.data;
+    if (first < queryStart || lastDay > queryEnd) {
+      try {
+        old = (await getDocs(query(collection(db, COLLECTIONS.shiftSchedules), where("dateLabel", ">=", first), where("dateLabel", "<=", lastDay)))).docs.map((d) => ({ id: d.id, ...(d.data() as ShiftScheduleDoc) }));
+      } catch (e) {
+        notify(errorText(e, "Jadwal gagal disimpan. Coba lagi."), "danger");
+        return;
+      }
+    }
+    const ids = new Set(p.people.map((o) => o.id));
+    const dates = new Set(p.days);
+    const ok = await run((batch) => {
+      old.filter((s) => ids.has(s.userId) && dates.has(s.dateLabel)).forEach((s) => batch.delete(doc(db, COLLECTIONS.shiftSchedules, s.id)));
+      for (const o of p.people) for (const d of p.days) batch.set(doc(collection(db, COLLECTIONS.shiftSchedules)), entry(o, d, p.shiftName, p.timeRange));
+      return p.people.length * p.days.length;
+    }, (n) => `${n} jadwal ${p.shiftName} disimpan.`);
+    if (ok) setForm(null);
+  };
 
   const copyLastWeek = () =>
     run(
@@ -294,15 +272,6 @@ export default function JadwalPage() {
       (n) => (n ? `${n} jadwal disalin dari minggu lalu` : "Tidak ada jadwal minggu lalu yang bisa disalin"),
     );
 
-  const handleCreateSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    const target = officers.data.find((o) => o.id === formOfficerId);
-    if (!target) return;
-    await setShift(target, formDate, formShiftName);
-    setCreateOpen(false);
-    setMessage({ ok: true, text: `Jadwal ${target.nama} (${formatDateKey(formDate, { weekday: undefined })}) diperbarui.` });
-  };
-
   const handleExportCsv = () => {
     const header = ["Nama Petugas", "Unit", ...days.map((d) => `${DAY[weekdayOf(d)]!.slice(0, 3)} ${d}`)];
     const rows = people.map((o) => [
@@ -313,16 +282,13 @@ export default function JadwalPage() {
     downloadCsv(`jadwal-shift-${days[0]}-sd-${days[6]}.csv`, [header, ...rows]);
   };
 
-  // Metrik & perhitungan live (atau fallback Data Simulasi jika belum ada data live & user aktifkan pratinjau)
-  const usingSim = !demo && !officers.loading && officers.data.length === 0 && showSim;
+  const totalOfficers = officersData.length;
+  const csOfficers = officersData.filter((o) => o.divisi === "CLEANING").length;
+  const secOfficers = officersData.filter((o) => o.divisi === "SECURITY").length;
 
-  const totalOfficers = usingSim ? 20 : officersData.length;
-  const csOfficers = usingSim ? 12 : officersData.filter((o) => o.divisi === "CLEANING").length;
-  const secOfficers = usingSim ? 8 : officersData.filter((o) => o.divisi === "SECURITY").length;
-
-  const cpTotal = usingSim ? 48 : checkpointsData.length;
-  const cpCs = usingSim ? 28 : checkpointsData.filter((c) => c.division === "CLEANING").length;
-  const cpSec = usingSim ? 20 : checkpointsData.filter((c) => c.division === "SECURITY").length;
+  const cpTotal = checkpointsData.length;
+  const cpCs = checkpointsData.filter((c) => c.division === "CLEANING").length;
+  const cpSec = checkpointsData.filter((c) => c.division === "SECURITY").length;
 
   // Status pengerjaan titik hari terpilih
   const cpStates = useMemo(() => {
@@ -338,36 +304,30 @@ export default function JadwalPage() {
     });
   }, [checkpointsData, dayReportsData]);
 
-  const doneToday = usingSim ? 42 : cpStates.filter((x) => x.status === "done").length;
-  const procToday = usingSim ? 6 : cpStates.filter((x) => x.status === "proc").length;
-  const noneToday = usingSim ? 0 : Math.max(cpTotal - doneToday - procToday, 0);
+  const doneToday = cpStates.filter((x) => x.status === "done").length;
+  const procToday = cpStates.filter((x) => x.status === "proc").length;
+  const noneToday = Math.max(cpTotal - doneToday - procToday, 0);
 
-  const monthTaskTotal = usingSim ? 48 : monthReportsData.length > 0 ? monthReportsData.length : cpTotal;
-  const monthTaskCs = usingSim
-    ? 28
-    : monthReportsData.length > 0
+  const monthTaskTotal = monthReportsData.length > 0 ? monthReportsData.length : cpTotal;
+  const monthTaskCs = monthReportsData.length > 0
       ? monthReportsData.filter((r) => r.division === "CLEANING").length
       : cpCs;
-  const monthTaskSec = usingSim
-    ? 20
-    : monthReportsData.length > 0
+  const monthTaskSec = monthReportsData.length > 0
       ? monthReportsData.filter((r) => r.division === "SECURITY").length
       : cpSec;
 
   const scheduledTodayCount = useMemo(() => {
-    if (usingSim) return 20;
     return officersData.filter((o) => {
       const s = byCell.get(`${o.id}|${selectedDate}`)?.[0];
-      return s && s.shiftName !== "Libur";
+      return s && !isOff(s);
     }).length;
-  }, [officersData, byCell, selectedDate, usingSim]);
+  }, [officersData, byCell, selectedDate]);
 
-  const distributedTasks = usingSim ? 48 : scheduledTodayCount > 0 ? cpTotal : 0;
+  const distributedTasks = scheduledTodayCount > 0 ? cpTotal : 0;
   const coveragePct = cpTotal > 0 ? Math.round((distributedTasks / cpTotal) * 100) : 0;
 
   // Bangun baris harian untuk tab "Jadwal Shift"
   const dailyRows = useMemo<DailyShiftRow[]>(() => {
-    if (usingSim) return SIM_DAILY_ROWS;
     const perCs = csOfficers > 0 ? Math.max(1, Math.round(cpCs / csOfficers)) : 0;
     const perSec = secOfficers > 0 ? Math.max(1, Math.round(cpSec / secOfficers)) : 0;
     return officersData
@@ -375,28 +335,27 @@ export default function JadwalPage() {
       .sort((a, b) => a.divisi.localeCompare(b.divisi) || a.nama.localeCompare(b.nama))
       .map((o) => {
         const s = byCell.get(`${o.id}|${selectedDate}`)?.[0];
-        const known = SHIFTS.find((x) => x.name === s?.shiftName);
-        const shiftName = s?.shiftName ?? (o.shiftCode || "Shift Pagi");
-        const shiftShort = known?.short ?? (shiftName.toLowerCase().includes("siang") || shiftName.toLowerCase().includes("sore") ? "Sore" : shiftName.toLowerCase().includes("malam") ? "Malam" : shiftName === "Libur" ? "Libur" : "Pagi");
-        const timeRange = known?.shortRange ?? s?.timeRange ?? (o.shiftTimeRange || "07.00 – 15.00");
+        const shiftName = s ? shiftLabel(s.shiftName, s.timeRange) : "";
+        const shiftShortName = s ? shiftShort(s.shiftName, s.timeRange) : "–";
+        const timeRange = s?.timeRange ?? "";
         const isPresent = presentIds.has(o.id);
         const hasExec = dayReportsData.some((r) => r.userId === o.id);
         const status: DailyShiftRow["status"] =
-          shiftName === "Libur" ? "Libur" : isPresent ? "Hadir" : hasExec ? "Terlaksana" : "Terjadwal";
+          isPresent ? "Hadir" : isOff(s) ? "Libur" : hasExec ? "Terlaksana" : s ? "Terjadwal" : "Belum dijadwalkan";
         return {
           id: o.id,
           officer: demo ? undefined : o,
           nama: o.nama,
           divisi: o.divisi,
           shiftName,
-          shiftShort,
+          shiftShort: shiftShortName,
           timeRange,
           status,
-          taskCount: shiftName === "Libur" ? 0 : o.divisi === "SECURITY" ? perSec : perCs,
-          isSim: Boolean(demo),
+          taskCount: !s || isOff(s) ? 0 : o.divisi === "SECURITY" ? perSec : perCs,
+          photo: o.photoRef,
         };
       });
-  }, [officersData, byCell, selectedDate, presentIds, dayReportsData, csOfficers, secOfficers, cpCs, cpSec, usingSim, demo]);
+  }, [officersData, byCell, selectedDate, presentIds, dayReportsData, csOfficers, secOfficers, cpCs, cpSec, demo]);
 
   const filteredDailyRows = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -408,51 +367,24 @@ export default function JadwalPage() {
     });
   }, [dailyRows, division, shiftFilter, search]);
 
-  // Rincian Shift Hari Ini (Pagi, Sore/Siang, Malam)
+  // Rincian per jenis shift pada tanggal terpilih, termasuk shift buatan sendiri.
   const shiftSummaryCards = useMemo(() => {
-    const pagi = dailyRows.filter((r) => r.shiftShort === "Pagi");
-    const sore = dailyRows.filter((r) => r.shiftShort === "Sore");
-    const malam = dailyRows.filter((r) => r.shiftShort === "Malam");
-    const cards = [
-      {
-        title: "Shift Pagi",
-        time: "07.00 – 15.00",
-        officers: usingSim ? 10 : pagi.length,
-        tasks: usingSim ? 24 : pagi.reduce((n, r) => n + r.taskCount, 0),
-        done: usingSim || pagi.some((r) => r.status === "Hadir" || r.status === "Terlaksana"),
-        iconBg: "bg-[#FEF4DA] text-[#D98218]",
-        icon: "sparkle" as IconName,
-      },
-      {
-        title: "Shift Sore",
-        time: "15.00 – 23.00",
-        officers: usingSim ? 10 : sore.length,
-        tasks: usingSim ? 24 : sore.reduce((n, r) => n + r.taskCount, 0),
-        done: !usingSim && sore.some((r) => r.status === "Hadir" || r.status === "Terlaksana"),
-        iconBg: "bg-[#E3EFFC] text-[#1D63B8]",
-        icon: "schedule" as IconName,
-      },
-    ];
-    if (malam.length > 0) {
-      cards.push({
-        title: "Shift Malam",
-        time: "23.00 – 07.00",
-        officers: malam.length,
-        tasks: malam.reduce((n, r) => n + r.taskCount, 0),
-        done: malam.some((r) => r.status === "Hadir" || r.status === "Terlaksana"),
-        iconBg: "bg-[#E2E8F0] text-[#1E293B]",
-        icon: "shield" as IconName,
-      });
-    }
-    return cards;
-  }, [dailyRows, usingSim]);
+    const groups = new Map<string, DailyShiftRow[]>();
+    for (const r of dailyRows) if (r.shiftName && r.status !== "Libur" && r.timeRange !== "Libur") groups.set(r.shiftName, [...(groups.get(r.shiftName) ?? []), r]);
+    return [...groups].map(([title, rows]) => ({
+      title, short: rows[0]!.shiftShort, range: rows[0]!.timeRange, officers: rows.length,
+      present: rows.filter((r) => r.status === "Hadir" || r.status === "Terlaksana").length,
+    })).sort((a, b) => (hoursOf(a.range)?.[0] ?? "").localeCompare(hoursOf(b.range)?.[0] ?? ""));
+  }, [dailyRows]);
+  const shiftNames = useMemo(() => [...new Set(dailyRows.map((r) => r.shiftShort))].filter((n) => n !== "–"), [dailyRows]);
+  const unscheduled = dailyRows.filter((r) => r.status === "Belum dijadwalkan").length;
 
   function shiftCell(o: WithId<UserProfileDoc>, d: string) {
     const s = byCell.get(`${o.id}|${d}`)?.[0];
-    const known = SHIFTS.find((x) => x.name === s?.shiftName);
-    const cls = known?.cls ?? (s ? "bg-primary-container text-primary" : "bg-surface text-muted");
+    const known = types.find((x) => x.name === s?.shiftName);
+    const cls = s ? shiftTone(s.timeRange) : "bg-surface text-muted";
     if (!canEdit) {
-      return <span className={`block rounded px-2 py-2 text-center text-sm font-semibold ${cls}`}>{known?.short ?? s?.shiftName ?? "–"}</span>;
+      return <span className={`block rounded px-2 py-2 text-center text-sm font-semibold ${cls}`}>{s ? shiftShort(s.shiftName, s.timeRange) : "–"}</span>;
     }
     return (
       <select
@@ -460,22 +392,16 @@ export default function JadwalPage() {
         disabled={busy}
         value={s?.shiftName ?? ""}
         title={s?.timeRange}
-        onChange={(e) => setShift(o, d, e.target.value)}
-        className={`min-h-[40px] w-full min-w-[70px] cursor-pointer rounded border border-outline px-1.5 text-sm font-semibold ${cls}`}
+        onChange={(e) => void setShift(o, d, e.target.value)}
+        className={`min-h-[44px] w-full min-w-[76px] cursor-pointer rounded border border-outline px-1.5 text-sm font-semibold ${cls}`}
       >
         <option value="">–</option>
-        {s && !known && <option value={s.shiftName}>{s.shiftName}</option>}
-        {SHIFTS.map((x) => (
-          <option key={x.name} value={x.name}>
-            {x.short}
-          </option>
-        ))}
+        {s && !known && <option value={s.shiftName}>{shiftShort(s.shiftName, s.timeRange)}</option>}
+        {types.map((x) => <option key={x.id} value={x.name}>{shiftShort(x.name)}</option>)}
       </select>
     );
   }
 
-  const csPct = pct(cpCs, cpTotal);
-  const secPct = pct(cpSec, cpTotal);
 
   return (
     <div className="space-y-4 @2xl:space-y-5">
@@ -487,9 +413,6 @@ export default function JadwalPage() {
           </span>
           <div className="min-w-0">
             <h1>Jadwal &amp; Penugasan</h1>
-            <p className="mt-0.5 text-sm text-muted">
-              Pengaturan shift, jadwal kerja, dan penugasan tugas Cleaning Service &amp; Security
-            </p>
           </div>
         </div>
 
@@ -497,7 +420,7 @@ export default function JadwalPage() {
           <label className="flex min-h-[44px] cursor-pointer items-center gap-2 rounded-lg border border-outline bg-surface px-3 hover:bg-surface-2">
             <Icon name="calendar" size={18} className="text-primary" />
             <span className="leading-tight">
-              <span className="block text-[11px] text-muted">Periode</span>
+              <span className="block text-[13px] text-muted">Periode</span>
               <input
                 type="month"
                 aria-label="Periode bulan"
@@ -522,39 +445,20 @@ export default function JadwalPage() {
             <Icon name="print" size={18} />
             <span>Cetak</span>
           </button>
-          <button
-            type="button"
-            onClick={() => {
-              setFormDate(selectedDate);
-              setCreateOpen(true);
-            }}
-            className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-lg bg-success px-4 text-[14px] font-semibold text-white shadow-sm transition-colors hover:bg-success-text"
-          >
-            <Icon name="plus" size={18} />
-            <span>Buat Penugasan</span>
-          </button>
+          {canEdit && (
+            <button type="button" onClick={() => setForm({ day: selectedDate })} className="btn-primary btn-sm !min-h-[44px]">
+              <Icon name="plus" size={18} />Atur jadwal
+            </button>
+          )}
         </div>
       </div>
 
       {(officers.error || shifts.error) && (
         <Notice tone="warning">Sebagian data jadwal gagal dimuat. Muat ulang halaman.</Notice>
       )}
-      {message && <Notice tone={message.ok ? "success" : "danger"}>{message.text}</Notice>}
-
-      {usingSim && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-outline bg-surface-2 px-4 py-2.5 text-sm">
-          <span className="flex flex-wrap items-center gap-2 text-ink">
-            <SimBadge />
-            <span>Menampilkan contoh data jadwal &amp; penugasan karena belum ada petugas aktif live di Firestore.</span>
-          </span>
-          <button type="button" onClick={() => setShowSim(false)} className="tap text-sm font-semibold text-primary">
-            Kembali ke data live
-          </button>
-        </div>
-      )}
 
       {/* 4 Kartu Ringkasan Gradien */}
-      <div className="grid grid-cols-1 gap-3 @xl:grid-cols-2 @5xl:grid-cols-4 @5xl:gap-4">
+      <div className="grid grid-cols-2 gap-3 @5xl:grid-cols-4 @5xl:gap-4">
         <SummaryCard
           title="Total Petugas"
           value={`${totalOfficers} Orang`}
@@ -603,7 +507,7 @@ export default function JadwalPage() {
                 type="button"
                 aria-label="Bulan sebelumnya"
                 onClick={() => setMonth((m) => shiftMonth(m, -1))}
-                className="grid h-8 w-8 cursor-pointer place-items-center rounded hover:bg-surface-2"
+                className="grid h-10 w-10 cursor-pointer place-items-center rounded hover:bg-surface-2"
               >
                 <Icon name="chevronLeft" size={18} />
               </button>
@@ -614,14 +518,14 @@ export default function JadwalPage() {
                 type="button"
                 aria-label="Bulan berikutnya"
                 onClick={() => setMonth((m) => shiftMonth(m, 1))}
-                className="grid h-8 w-8 cursor-pointer place-items-center rounded hover:bg-surface-2"
+                className="grid h-10 w-10 cursor-pointer place-items-center rounded hover:bg-surface-2"
               >
                 <Icon name="chevronRight" size={18} />
               </button>
             </div>
           </div>
 
-          <div className="grid grid-cols-7 gap-1 text-center text-[12px] font-semibold text-muted">
+          <div className="grid grid-cols-7 gap-1 text-center text-[13px] font-semibold text-muted">
             {WEEK_HEADERS.map((h) => (
               <div key={h} className={`py-1 ${h === "Min" ? "text-danger" : ""}`}>
                 {h}
@@ -631,13 +535,13 @@ export default function JadwalPage() {
           <div className="mt-1 grid grid-cols-7 gap-1 text-center text-[13px] tabular-nums">
             {monthGrid.map((cell) => {
               const isSelected = cell.key === selectedDate;
-              const hasSchedule = usingSim ? cell.inMonth && !cell.isSunday : scheduledDates.has(cell.key);
+              const hasSchedule = scheduledDates.has(cell.key);
               return (
                 <button
                   key={cell.key}
                   type="button"
                   onClick={() => handleSelectDate(cell.key)}
-                  className={`relative flex h-8 cursor-pointer flex-col items-center justify-center rounded-md font-medium transition-colors ${
+                  className={`relative flex h-10 cursor-pointer flex-col items-center justify-center rounded-md font-medium transition-colors ${
                     isSelected
                       ? "bg-[#1D63B8] font-bold text-white shadow-sm"
                       : !cell.inMonth
@@ -658,7 +562,7 @@ export default function JadwalPage() {
               );
             })}
           </div>
-          <div className="mt-3 flex items-center justify-center gap-5 border-t border-outline-variant pt-2.5 text-[12px] text-muted">
+          <div className="mt-3 flex items-center justify-center gap-5 border-t border-outline-variant pt-2.5 text-[13px] text-muted">
             <span className="flex items-center gap-1.5">
               <span className="h-2 w-2 rounded-full bg-success" />
               Ada Penugasan
@@ -677,44 +581,28 @@ export default function JadwalPage() {
               <Icon name="people" size={18} className="text-primary" />
               Rincian Shift Hari Ini
             </h2>
-            <span className="text-[12.5px] font-medium text-muted">
+            <span className="text-[13px] font-medium text-muted">
               {formatDateKey(selectedDate, { year: "numeric" })}
             </span>
           </div>
-          <div className="flex flex-1 flex-col justify-center gap-3">
+          <div className="flex flex-1 flex-col gap-2">
+            {shiftSummaryCards.length === 0 && <Empty>Belum ada jadwal pada tanggal ini.</Empty>}
             {shiftSummaryCards.map((c) => (
-              <div
+              <button
                 key={c.title}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-outline-variant bg-surface-2/60 p-3.5"
+                type="button"
+                aria-pressed={shiftFilter === c.short}
+                onClick={() => { setActiveTab("shift"); setShiftView("daily"); setShiftFilter(shiftFilter === c.short ? "ALL" : c.short); }}
+                className={`lift flex w-full flex-wrap items-center justify-between gap-3 rounded border p-3 text-left ${shiftFilter === c.short ? "border-primary bg-primary-container" : "border-outline-variant bg-surface"}`}
               >
-                <div className="flex items-center gap-3">
-                  <span className={`grid h-10 w-10 shrink-0 place-items-center rounded-full ${c.iconBg}`}>
-                    <Icon name={c.icon} size={20} />
-                  </span>
-                  <div className="leading-tight">
-                    <div className="font-semibold text-shell">{c.title}</div>
-                    <div className="mt-0.5 text-[12.5px] tabular-nums text-muted">{c.time}</div>
-                  </div>
-                </div>
-                <div className="flex items-center gap-4 text-[13px] font-semibold tabular-nums text-ink">
-                  <span className="flex items-center gap-1">
-                    <Icon name="people" size={15} className="text-primary" />
-                    {c.officers} Petugas
-                  </span>
-                  <span className="flex items-center gap-1">
-                    <Icon name="clipboard" size={15} className="text-primary" />
-                    {c.tasks} Tugas
-                  </span>
-                </div>
-                <span
-                  className={`rounded-md px-3 py-1 text-[12px] font-semibold text-white ${
-                    c.done ? "bg-success" : "bg-[#2580C9]"
-                  }`}
-                >
-                  {c.done ? "Terlaksana" : "Terjadwal"}
+                <span className="leading-tight">
+                  <span className={`inline-block rounded px-2 py-0.5 text-sm font-semibold ${shiftTone(c.range)}`}>{c.title}</span>
+                  <span className="mt-1 block text-sm tabular-nums text-muted">{shortRange(c.range)}</span>
                 </span>
-              </div>
+                <span className="text-sm font-semibold tabular-nums">{c.present} / {c.officers} hadir</span>
+              </button>
             ))}
+            {unscheduled > 0 && shiftSummaryCards.length > 0 && <p className="pt-1 text-sm text-muted">{unscheduled} petugas belum dijadwalkan.</p>}
           </div>
         </section>
 
@@ -725,65 +613,11 @@ export default function JadwalPage() {
               <Icon name="chart" size={18} className="text-primary" />
               Distribusi Tugas per Unit
             </h2>
-            {usingSim && <SimBadge />}
           </div>
-          <div className="flex flex-1 flex-wrap items-center justify-center gap-5">
-            <div className="relative h-36 w-36 shrink-0">
-              <svg viewBox="0 0 160 160" className="h-full w-full -rotate-90" aria-hidden="true">
-                <circle cx="80" cy="80" r="56" fill="none" strokeWidth="24" stroke="currentColor" className="text-surface-high" />
-                {cpTotal > 0 && (
-                  <>
-                    <circle
-                      cx="80"
-                      cy="80"
-                      r="56"
-                      fill="none"
-                      strokeWidth="24"
-                      stroke="#1D63B8"
-                      pathLength={100}
-                      strokeDasharray={`${Math.max(csPct - 0.8, 0)} 100`}
-                      strokeDashoffset={0}
-                    />
-                    <circle
-                      cx="80"
-                      cy="80"
-                      r="56"
-                      fill="none"
-                      strokeWidth="24"
-                      stroke="#39AD82"
-                      pathLength={100}
-                      strokeDasharray={`${Math.max(secPct - 0.8, 0)} 100`}
-                      strokeDashoffset={-csPct}
-                    />
-                  </>
-                )}
-              </svg>
-              <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className="font-head text-[26px] font-bold leading-none tabular-nums text-shell">{cpTotal}</span>
-                <span className="mt-0.5 text-[12.5px] font-medium text-muted">Tugas</span>
-              </div>
-            </div>
-            <ul className="space-y-3 text-[13.5px]">
-              <li className="flex items-start gap-2.5">
-                <span className="mt-1 h-3.5 w-3.5 shrink-0 rounded bg-[#1D63B8]" aria-hidden="true" />
-                <div>
-                  <div className="font-semibold text-shell">Cleaning Service</div>
-                  <div className="tabular-nums text-muted">
-                    {cpCs} Tugas ({fmtPct(csPct)})
-                  </div>
-                </div>
-              </li>
-              <li className="flex items-start gap-2.5">
-                <span className="mt-1 h-3.5 w-3.5 shrink-0 rounded bg-success" aria-hidden="true" />
-                <div>
-                  <div className="font-semibold text-shell">Security (Patroli)</div>
-                  <div className="tabular-nums text-muted">
-                    {cpSec} Tugas ({fmtPct(secPct)})
-                  </div>
-                </div>
-              </li>
-            </ul>
-          </div>
+          <Donut unit="Titik" slices={[
+            { label: "Cleaning Service", n: cpCs, color: "#1D63B8", onClick: () => { setDivision("CLEANING"); setActiveTab("tasks"); } },
+            { label: "Security", n: cpSec, color: "#1F8460", onClick: () => { setDivision("SECURITY"); setActiveTab("tasks"); } },
+          ]} />
         </section>
       </div>
 
@@ -793,7 +627,7 @@ export default function JadwalPage() {
         <div className="min-w-0 space-y-0">
           {/* Tab Header */}
           <div className="no-print flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-end gap-1.5" role="tablist" aria-label="Tampilan jadwal dan penugasan">
+            <div className="flex max-w-full items-end gap-1.5 overflow-x-auto [&>button]:shrink-0" role="tablist" aria-label="Tampilan jadwal dan penugasan">
               <button
                 type="button"
                 role="tab"
@@ -822,10 +656,22 @@ export default function JadwalPage() {
                 <Icon name="clipboard" size={17} />
                 Penugasan Tugas
               </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === "types"}
+                onClick={() => setActiveTab("types")}
+                className={`inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-t-lg border border-b-0 px-4 text-[14px] font-semibold transition-colors ${
+                  activeTab === "types" ? "border-[#1D63B8] bg-[#1D63B8] text-white" : "border-outline bg-surface text-shell hover:bg-surface-2"
+                }`}
+              >
+                <Icon name="schedule" size={17} />
+                Jenis Shift
+              </button>
             </div>
 
             {activeTab === "shift" && (
-              <div className="mb-1 inline-flex rounded-lg border border-outline bg-surface p-0.5 text-[12.5px] font-semibold">
+              <div className="mb-1 inline-flex rounded-lg border border-outline bg-surface p-0.5 text-[13px] font-semibold">
                 <button
                   type="button"
                   onClick={() => setShiftView("daily")}
@@ -842,13 +688,13 @@ export default function JadwalPage() {
                     shiftView === "matrix" ? "bg-shell text-white" : "text-muted hover:text-ink"
                   }`}
                 >
-                  Matriks Mingguan (Edit)
+                  Mingguan
                 </button>
               </div>
             )}
           </div>
 
-          <section className="panel overflow-hidden rounded-b-lg rounded-tr-lg">
+          {activeTab === "types" ? <ShiftTypesPanel /> : <section className="panel overflow-hidden rounded-b-lg rounded-tr-lg">
             {activeTab === "shift" && shiftView === "daily" && (
               <>
                 <div className="no-print flex flex-wrap items-center justify-between gap-2.5 border-b border-outline-variant px-4 py-3">
@@ -877,10 +723,7 @@ export default function JadwalPage() {
                       className="input !min-h-[36px] !w-auto py-1 text-[13px]"
                     >
                       <option value="ALL">Semua Shift</option>
-                      <option value="Pagi">Pagi</option>
-                      <option value="Sore">Sore / Siang</option>
-                      <option value="Malam">Malam</option>
-                      <option value="Libur">Libur</option>
+                      {shiftNames.map((n) => <option key={n} value={n}>{n}</option>)}
                     </select>
                     <div className="relative">
                       <span className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted">
@@ -903,17 +746,7 @@ export default function JadwalPage() {
                 ) : filteredDailyRows.length === 0 ? (
                   <Empty>
                     {officers.data.length === 0 ? (
-                      <div className="space-y-3">
-                        <p>Belum ada petugas aktif terjadwal di Firestore.</p>
-                        <button
-                          type="button"
-                          onClick={() => setShowSim(true)}
-                          className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-md border border-outline bg-surface px-4 text-sm font-semibold text-shell hover:bg-surface-2"
-                        >
-                          <Icon name="eye" size={16} />
-                          Pratinjau dengan Data Simulasi
-                        </button>
-                      </div>
+                      "Belum ada petugas aktif."
                     ) : (
                       "Tidak ada petugas yang cocok dengan filter."
                     )}
@@ -923,7 +756,7 @@ export default function JadwalPage() {
                     <table className="table-flat !text-[13.5px]">
                       <caption className="sr-only">Jadwal shift petugas harian</caption>
                       <thead>
-                        <tr className={theme === "tera" ? "bg-shell text-white [&>th]:!border-b-0 [&>th]:!py-2.5 [&>th]:!font-semibold [&>th]:!text-white" : ""}>
+                        <tr className="bg-shell text-white [&>th]:!border-b-0 [&>th]:!py-2.5 [&>th]:!font-semibold [&>th]:!text-white">
                           <th scope="col" className="w-11 text-center">No</th>
                           <th scope="col">Nama Petugas</th>
                           <th scope="col">Unit</th>
@@ -940,37 +773,22 @@ export default function JadwalPage() {
                             <td className="text-center font-semibold tabular-nums">{idx + 1}</td>
                             <th scope="row" className="!font-semibold">
                               <span className="flex items-center gap-2.5 whitespace-nowrap">
-                                <span
-                                  className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-primary-container text-[11px] font-bold text-primary-onContainer"
-                                  aria-hidden="true"
-                                >
-                                  {initials(row.nama)}
-                                </span>
+                                <Avatar name={row.nama} photo={row.photo} />
                                 <span>{row.nama}</span>
                               </span>
                             </th>
                             <td className="whitespace-nowrap">{row.divisi === "SECURITY" ? "Security" : "Cleaning Service"}</td>
                             <td className="whitespace-nowrap text-center">
-                              <span
-                                className={`inline-flex min-w-[66px] items-center justify-center rounded-md px-2.5 py-0.5 text-[12.5px] font-semibold ${
-                                  row.shiftShort === "Pagi"
-                                    ? "bg-[#FEF4DA] text-[#92600A]"
-                                    : row.shiftShort === "Sore"
-                                      ? "bg-[#ECE4FB] text-[#5B35A0]"
-                                      : row.shiftShort === "Malam"
-                                        ? "bg-[#E2E8F0] text-[#1E293B]"
-                                        : "bg-surface-2 text-muted"
-                                }`}
-                              >
-                                {row.shiftShort}
-                              </span>
+                              <span className={`inline-flex min-w-[66px] items-center justify-center rounded-md px-2.5 py-0.5 text-[13px] font-semibold ${shiftTone(row.timeRange || "Libur")}`}>{row.shiftShort}</span>
                             </td>
-                            <td className="whitespace-nowrap tabular-nums text-muted">{row.timeRange}</td>
+                            <td className="whitespace-nowrap tabular-nums text-muted">{shortRange(row.timeRange) || "–"}</td>
                             <td className="whitespace-nowrap">
                               {row.status === "Hadir" ? (
                                 <StatusChip label="Hadir" icon="check" tone="success" />
                               ) : row.status === "Terlaksana" ? (
                                 <StatusChip label="Terlaksana" icon="check" tone="primary" />
+                              ) : row.status === "Belum dijadwalkan" ? (
+                                <StatusChip label="Belum dijadwalkan" icon="error" tone="neutral" />
                               ) : row.status === "Libur" ? (
                                 <StatusChip label="Libur" icon="schedule" tone="neutral" />
                               ) : (
@@ -981,12 +799,13 @@ export default function JadwalPage() {
                             <td className="text-center">
                               <button
                                 type="button"
-                                onClick={() => setDetailRow(row)}
-                                aria-label={`Detail jadwal ${row.nama}`}
-                                title="Lihat / ubah shift"
-                                className="inline-grid h-8 w-8 cursor-pointer place-items-center rounded-md text-[#1D63B8] hover:bg-[#E3EFFC]"
+                                disabled={!canEdit || !row.officer}
+                                onClick={() => setForm({ day: selectedDate, person: row.id, schedule: byCell.get(`${row.id}|${selectedDate}`)?.[0] })}
+                                aria-label={`Ubah jadwal ${row.nama}`}
+                                title="Ubah jadwal"
+                                className="inline-grid h-11 w-11 cursor-pointer place-items-center rounded-md text-[#1D63B8] hover:bg-[#E3EFFC] disabled:cursor-not-allowed disabled:opacity-40"
                               >
-                                <Icon name="eye" size={18} />
+                                <Icon name="edit" size={18} />
                               </button>
                             </td>
                           </tr>
@@ -1007,7 +826,7 @@ export default function JadwalPage() {
                       type="button"
                       aria-label="Minggu sebelumnya"
                       onClick={() => setMonday(lastMonday)}
-                      className="btn-secondary btn-sm !min-h-[38px] !px-2.5"
+                      className="btn-secondary btn-sm !min-h-[40px] !px-2.5"
                     >
                       <Icon name="chevronLeft" size={18} />
                     </button>
@@ -1018,7 +837,7 @@ export default function JadwalPage() {
                       type="button"
                       aria-label="Minggu berikutnya"
                       onClick={() => setMonday(addDaysKey(monday, 7))}
-                      className="btn-secondary btn-sm !min-h-[38px] !px-2.5"
+                      className="btn-secondary btn-sm !min-h-[40px] !px-2.5"
                     >
                       <Icon name="chevronRight" size={18} />
                     </button>
@@ -1026,7 +845,7 @@ export default function JadwalPage() {
                       <button
                         type="button"
                         onClick={() => setMonday(mondayOf(today))}
-                        className="btn-secondary btn-sm !min-h-[38px]"
+                        className="btn-secondary btn-sm !min-h-[40px]"
                       >
                         Minggu ini
                       </button>
@@ -1037,7 +856,7 @@ export default function JadwalPage() {
                       type="button"
                       disabled={busy || shifts.loading}
                       onClick={copyLastWeek}
-                      className="btn-secondary btn-sm !min-h-[38px]"
+                      className="btn-secondary btn-sm !min-h-[40px]"
                     >
                       Salin minggu lalu
                     </button>
@@ -1050,10 +869,10 @@ export default function JadwalPage() {
                   <Empty>Belum ada petugas aktif untuk diatur jadwal mingguannya.</Empty>
                 ) : (
                   <div className="overflow-x-auto">
-                    <table className="table-flat min-w-[780px] !text-[13.5px]">
+                    <table className="no-stack table-flat min-w-[780px] !text-[13.5px]">
                       <caption className="sr-only">Matriks jadwal shift mingguan</caption>
                       <thead>
-                        <tr className={theme === "tera" ? "bg-shell text-white [&>th]:!border-b-0 [&>th]:!py-2.5 [&>th]:!font-semibold [&>th]:!text-white" : ""}>
+                        <tr className="bg-shell text-white [&>th]:!border-b-0 [&>th]:!py-2.5 [&>th]:!font-semibold [&>th]:!text-white">
                           <th scope="col">Petugas</th>
                           {days.map((d) => (
                             <th scope="col" key={d} className={d === today ? "bg-primary !text-white" : ""}>
@@ -1080,8 +899,8 @@ export default function JadwalPage() {
                     </table>
                   </div>
                 )}
-                <p className="border-t border-outline-variant px-4 py-2.5 text-xs text-muted">
-                  Pagi 07.00–15.00, Sore/Siang 15.00–23.00, Malam 23.00–07.00 WIB. Perubahan disimpan otomatis ke Firestore.
+                <p className="flex flex-wrap gap-x-4 gap-y-1 border-t border-outline-variant px-4 py-2.5 text-sm tabular-nums text-muted">
+                  {types.filter((x) => x.timeRange !== "Libur").map((x) => <span key={x.id}>{shiftShort(x.name)} {shortRange(x.timeRange)}</span>)}
                 </p>
               </>
             )}
@@ -1118,7 +937,7 @@ export default function JadwalPage() {
                     <table className="table-flat !text-[13.5px]">
                       <caption className="sr-only">Daftar penugasan tugas per titik</caption>
                       <thead>
-                        <tr className={theme === "tera" ? "bg-shell text-white [&>th]:!border-b-0 [&>th]:!py-2.5 [&>th]:!font-semibold [&>th]:!text-white" : ""}>
+                        <tr className="bg-shell text-white [&>th]:!border-b-0 [&>th]:!py-2.5 [&>th]:!font-semibold [&>th]:!text-white">
                           <th scope="col" className="w-11 text-center">No</th>
                           <th scope="col">Titik / Lokasi</th>
                           <th scope="col">Unit</th>
@@ -1166,7 +985,7 @@ export default function JadwalPage() {
                 )}
               </>
             )}
-          </section>
+          </section>}
         </div>
 
         {/* Kolom Kanan: Aksi Cepat & Rekap Penugasan Hari Ini */}
@@ -1187,21 +1006,19 @@ export default function JadwalPage() {
               >
                 <span className="flex items-center gap-2.5">
                   <Icon name="calendar" size={17} className="text-[#1D63B8]" />
-                  Buat Jadwal Shift
+                  Lihat Jadwal Mingguan
                 </span>
                 <Icon name="chevronRight" size={16} className="text-muted" />
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  setFormDate(selectedDate);
-                  setCreateOpen(true);
-                }}
+                disabled={!canEdit}
+                onClick={() => setForm({ day: selectedDate })}
                 className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-outline-variant bg-surface px-3 py-2.5 text-left text-[13.5px] font-semibold text-shell transition-colors hover:border-primary hover:bg-surface-2"
               >
                 <span className="flex items-center gap-2.5">
                   <Icon name="clipboard" size={17} className="text-primary" />
-                  Tambah Penugasan
+                  Atur Banyak Jadwal
                 </span>
                 <Icon name="chevronRight" size={16} className="text-muted" />
               </button>
@@ -1209,7 +1026,7 @@ export default function JadwalPage() {
                 type="button"
                 disabled={!canEdit || busy || shifts.loading}
                 onClick={copyLastWeek}
-                title={canEdit ? "Salin jadwal dari minggu lalu" : "Hanya Manajer yang dapat menyalin jadwal"}
+                title={canEdit ? "Salin jadwal dari minggu lalu" : "Anda tidak punya hak mengatur jadwal"}
                 className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-outline-variant bg-surface px-3 py-2.5 text-left text-[13.5px] font-semibold text-shell transition-colors hover:border-primary hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <span className="flex items-center gap-2.5">
@@ -1278,124 +1095,8 @@ export default function JadwalPage() {
         </div>
       </div>
 
-      {/* Modal Detail & Edit Cepat Shift Petugas */}
-      {detailRow && (
-        <Modal title={`Detail Jadwal — ${detailRow.nama}`} onClose={() => setDetailRow(null)}>
-          <div className="space-y-4 text-sm">
-            <div className="flex items-center justify-between">
-              <div>
-                <div className="font-semibold text-shell">{detailRow.nama}</div>
-                <div className="text-muted">
-                  {detailRow.divisi === "SECURITY" ? "Security" : "Cleaning Service"} &bull; {formatDateKey(selectedDate, { year: "numeric" })}
-                </div>
-              </div>
-              {detailRow.isSim && <SimBadge />}
-            </div>
-            <dl className="grid grid-cols-2 gap-3 rounded-lg bg-surface-2 p-3">
-              <div>
-                <dt className="text-xs text-muted">Shift</dt>
-                <dd className="font-semibold">{detailRow.shiftName}</dd>
-              </div>
-              <div>
-                <dt className="text-xs text-muted">Waktu</dt>
-                <dd className="font-semibold tabular-nums">{detailRow.timeRange}</dd>
-              </div>
-              <div>
-                <dt className="text-xs text-muted">Status</dt>
-                <dd className="font-semibold">{detailRow.status}</dd>
-              </div>
-              <div>
-                <dt className="text-xs text-muted">Estimasi Penugasan</dt>
-                <dd className="font-semibold tabular-nums">{detailRow.taskCount} Tugas</dd>
-              </div>
-            </dl>
-            {canEdit && detailRow.officer && (
-              <div className="space-y-2 border-t border-outline pt-3">
-                <label className="label" htmlFor="quick-shift">Ubah Shift Tanggal Ini</label>
-                <select
-                  id="quick-shift"
-                  disabled={busy}
-                  value={byCell.get(`${detailRow.officer.id}|${selectedDate}`)?.[0]?.shiftName ?? ""}
-                  onChange={async (e) => {
-                    await setShift(detailRow.officer!, selectedDate, e.target.value);
-                    setDetailRow(null);
-                  }}
-                  className="input"
-                >
-                  <option value="">– Belum diatur –</option>
-                  {SHIFTS.map((x) => (
-                    <option key={x.name} value={x.name}>
-                      {x.name} ({x.shortRange})
-                    </option>
-                  ))}
-                </select>
-              </div>
-            )}
-          </div>
-        </Modal>
-      )}
-
-      {/* Modal Buat Penugasan / Jadwal Shift */}
-      {createOpen && (
-        <Modal title="Buat Penugasan & Jadwal Shift" onClose={() => setCreateOpen(false)}>
-          {!canEdit ? (
-            <Notice tone="warning">Hanya akun Manajer yang dapat mengubah atau menambah jadwal shift di Firestore.</Notice>
-          ) : officers.data.length === 0 ? (
-            <Empty>Belum ada petugas aktif di Firestore. Setujui petugas terlebih dahulu di menu Data Petugas.</Empty>
-          ) : (
-            <form onSubmit={handleCreateSubmit} className="space-y-4">
-              <div>
-                <label className="label" htmlFor="c-officer">Pilih Petugas</label>
-                <select
-                  id="c-officer"
-                  className="input"
-                  value={formOfficerId}
-                  onChange={(e) => setFormOfficerId(e.target.value)}
-                >
-                  {officers.data.map((o) => (
-                    <option key={o.id} value={o.id}>
-                      {o.nama} ({divisionLabel(o.divisi)})
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="label" htmlFor="c-date">Tanggal</label>
-                <input
-                  id="c-date"
-                  type="date"
-                  required
-                  value={formDate}
-                  onChange={(e) => setFormDate(e.target.value)}
-                  className="input tabular-nums"
-                />
-              </div>
-              <div>
-                <label className="label" htmlFor="c-shift">Shift Kerja</label>
-                <select
-                  id="c-shift"
-                  className="input"
-                  value={formShiftName}
-                  onChange={(e) => setFormShiftName(e.target.value)}
-                >
-                  {SHIFTS.map((s) => (
-                    <option key={s.name} value={s.name}>
-                      {s.name} ({s.shortRange})
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => setCreateOpen(false)} className="btn-secondary btn-sm">
-                  Batal
-                </button>
-                <button type="submit" disabled={busy} className="btn-primary btn-sm">
-                  {busy ? "Menyimpan..." : "Simpan Jadwal"}
-                </button>
-              </div>
-            </form>
-          )}
-        </Modal>
+      {form && (
+        <ShiftForm officers={people.length ? people : officersData} types={types} start={form.day} busy={busy} initial={form} onSave={(p) => void savePlan(p)} onClose={() => setForm(null)} />
       )}
     </div>
   );

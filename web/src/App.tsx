@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, type ComponentType } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import RoleGuard from "./components/RoleGuard";
 import DashboardLayout from "./components/DashboardLayout";
+import { PageLoader } from "./components/ui";
 import LoginPage from "./pages/LoginPage";
 import { NAV_ITEMS } from "./nav";
 
@@ -33,7 +34,7 @@ const OLD_PATHS: Record<string, string> = {
   "/pengaturan": "/lokasi",
 };
 
-const loader = <div className="grid place-items-center py-16 text-sm text-muted">Memuat...</div>;
+const loader = <PageLoader />;
 
 export default function App() {
   // Halaman lain diunduh saat senggang, supaya pindah menu tidak menunggu.
@@ -44,12 +45,12 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
-      <Route element={<RoleGuard allow={["SUPERVISOR", "MANAGER"]} />}>
+      <Route element={<RoleGuard need="monitor" />}>
         <Route element={<DashboardLayout />}>
           {NAV_ITEMS.map((i) => {
             const Page = PAGES[i.path]!;
             return (
-              <Route key={i.path} element={<RoleGuard allow={i.roles} />}>
+              <Route key={i.path} element={<RoleGuard need={i.need} />}>
                 <Route path={i.path} element={<Suspense fallback={loader}><Page /></Suspense>} />
               </Route>
             );

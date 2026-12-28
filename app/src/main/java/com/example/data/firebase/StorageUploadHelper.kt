@@ -32,7 +32,8 @@ object StorageUploadHelper {
         ATTENDANCE("attendance"),
         EXECUTIONS("executions"),
         GUESTS("guests"),
-        INCIDENTS("incidents")
+        INCIDENTS("incidents"),
+        PROFILES("profiles")
     }
 
     fun isRemoteReference(path: String?): Boolean {
@@ -44,7 +45,8 @@ object StorageUploadHelper {
             p.startsWith("attendance/") ||
             p.startsWith("executions/") ||
             p.startsWith("guests/") ||
-            p.startsWith("incidents/")
+            p.startsWith("incidents/") ||
+            p.startsWith("profiles/")
     }
 
     fun isLocalFilePath(path: String?): Boolean {
@@ -150,12 +152,17 @@ object StorageUploadHelper {
         }
     }
 
+    /** Foto profil lama dibuang setelah diganti; gagal menghapus tidak mengganggu pengguna. */
+    suspend fun discard(path: String?) {
+        if (path != null && path.startsWith("profiles/")) runCatching { Firebase.storage.reference.child(path).delete().await() }
+    }
+
     fun friendlyUploadError(error: Throwable): String {
         val msg = error.message.orEmpty()
         return when {
             msg.contains("tidak ditemukan") -> "Foto tidak ditemukan. Ambil ulang fotonya."
             msg.contains("permission", ignoreCase = true) || msg.contains("403") ->
-                "Foto ditolak server. Hubungi Manajer."
+                "Foto ditolak server. Hubungi Admin."
             else -> "Foto gagal terkirim. Periksa internet, lalu coba lagi."
         }
     }

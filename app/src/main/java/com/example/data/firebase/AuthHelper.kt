@@ -108,7 +108,7 @@ object AuthHelper {
         val webClientId = resolveWebClientId(context)
         if (webClientId == null) {
             Log.e(TAG, "default_web_client_id resource missing; check app/google-services.json")
-            onError("Aplikasi ini belum lengkap. Pasang versi terbaru dari Manajer.")
+            onError("Aplikasi ini belum lengkap. Pasang versi terbaru dari Admin.")
             return
         }
         val startedAt = System.currentTimeMillis()

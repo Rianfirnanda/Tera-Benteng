@@ -2,52 +2,13 @@
 @tailwind components;
 @tailwind utilities;
 
-/* Tiga tema dengan isi halaman yang sama. Warna ditulis sebagai angka RGB agar opasitas Tailwind berfungsi.
-   Tera (bawaan): tampilan khas aplikasi. BPS: tabel publikasi BPS. Klasik: rancangan web awal oleh Imelda Cyntia. */
+/* Warna ditulis sebagai angka RGB agar opasitas Tailwind berfungsi.
+   Merek AKUSO: navy #193F70, teal #217B91, hijau #39AD82, emas #F5BD4D. */
 @layer base {
-  /* BPS: biru tua untuk bingkai, tiga warna logo BPS dengan arti tetap. Biru = tindakan, oranye = menunggu, hijau = selesai. */
   :root {
-    --font: "Archivo Variable";
-    --font-head: "Archivo Variable";
-    --radius: 3px;
-    --radius-md: 3px;
-    --radius-lg: 6px;
     --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-    --card-border: rgb(var(--outline));
-    --canvas: 233 239 246;
-    --surface: 255 255 255;
-    --surface-2: 241 245 250;
-    --surface-high: 213 227 241;
-    --surface-highest: 188 208 230;
-    --ink: 13 27 46;
-    --muted: 70 88 111;
-    --outline: 169 186 207;
-    --outline-variant: 221 229 238;
-    --primary: 11 92 158;
-    --primary-container: 213 227 241;
-    --primary-on: 11 42 79;
-    --secondary: 11 92 158;
-    --secondary-container: 213 227 241;
-    --secondary-on: 11 42 79;
-    --success: 47 125 30;
-    --success-container: 232 244 226;
-    --success-text: 37 100 24;
-    --warning: 235 137 27;
-    --warning-container: 253 239 220;
-    --warning-text: 138 74 0;
-    --danger: 196 22 28;
-    --danger-container: 252 231 231;
-    --danger-text: 163 17 22;
-    --sos: 196 22 28;
-    --launcher: 11 42 79;
-    --shell: 11 42 79;
-    --shell-muted: 185 201 221;
-    --gold: 245 189 77;
-  }
-  /* Tera (utama/default): Brand Guideline TERA_Benteng_Final.pdf — Navy #193F70, Teal #217B91, Emerald #39AD82, Emas #F5BD4D. */
-  :root[data-theme="tera"] {
-    --font: "Inter", "Instrument Sans Variable";
-    --font-head: "Poppins", "Inter", "Instrument Sans Variable";
+    --font: "Inter";
+    --font-head: "Poppins", "Inter";
     --radius: 8px;
     --radius-md: 12px;
     --radius-lg: 16px;
@@ -67,7 +28,7 @@
     --secondary: 25 63 112;
     --secondary-container: 226 235 247;
     --secondary-on: 25 63 112;
-    --success: 57 173 130;
+    --success: 31 132 96;
     --success-container: 227 246 239;
     --success-text: 27 115 82;
     --warning: 245 189 77;
@@ -81,43 +42,6 @@
     --shell: 25 63 112;
     --shell-muted: 195 212 232;
     --gold: 245 189 77;
-  }
-  /* Klasik: biru BPS, kartu bergaris tipis, status berbentuk kapsul. Nilainya dari rancangan web awal. */
-  :root[data-theme="klasik"] {
-    --font: "Plus Jakarta Sans Variable";
-    --font-head: "Plus Jakarta Sans Variable";
-    --radius: 8px;
-    --radius-md: 12px;
-    --radius-lg: 16px;
-    --card-border: rgb(var(--outline));
-    --canvas: 246 248 251;
-    --surface: 255 255 255;
-    --surface-2: 238 242 247;
-    --surface-high: 231 236 242;
-    --surface-highest: 212 220 231;
-    --ink: 15 27 45;
-    --muted: 85 98 122;
-    --outline: 221 227 236;
-    --outline-variant: 231 236 242;
-    --primary: 30 75 143;
-    --primary-container: 227 236 248;
-    --primary-on: 15 43 86;
-    --secondary: 43 122 140;
-    --secondary-container: 224 240 243;
-    --secondary-on: 17 64 75;
-    --success: 46 125 91;
-    --success-container: 227 243 235;
-    --success-text: 30 107 74;
-    --warning: 183 121 31;
-    --warning-container: 251 241 220;
-    --warning-text: 138 90 18;
-    --danger: 194 65 59;
-    --danger-container: 251 231 229;
-    --danger-text: 163 47 42;
-    --sos: 194 65 59;
-    --launcher: 26 65 120;
-    --shell: 9 43 90;
-    --shell-muted: 200 213 234;
   }
   html,
   body,
@@ -135,28 +59,17 @@
     font-stretch: 112%;
     text-wrap: balance;
   }
-  [data-theme="tera"] h1 {
+  :root h1 {
     @apply text-[22px] font-semibold leading-7 text-shell sm:text-[24px] sm:leading-8;
     font-stretch: normal;
     letter-spacing: -0.015em;
   }
-  [data-theme="klasik"] body {
-    @apply text-[15px] leading-[22px];
-  }
-  [data-theme="klasik"] h1 {
-    @apply text-[22px] font-semibold leading-7 sm:text-2xl;
-    font-stretch: normal;
-    letter-spacing: -0.01em;
-  }
   h2 {
     @apply font-head text-lg font-bold leading-6;
   }
-  [data-theme="tera"] h2 {
+  :root h2 {
     @apply text-[16px] font-semibold leading-6 text-shell sm:text-[17px];
     letter-spacing: -0.01em;
-  }
-  [data-theme="klasik"] h2 {
-    @apply text-base font-semibold;
   }
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-primary;
@@ -259,13 +172,13 @@ dialog.tb-lightbox::backdrop {
   .box {
     @apply min-w-0 border border-outline-variant bg-surface p-4 sm:p-5;
   }
-  [data-theme="tera"] :is(.panel, .box) {
+  :root :is(.panel, .box) {
     @apply rounded-lg;
   }
-  [data-theme="tera"] .panel-title {
+  :root .panel-title {
     @apply pt-5 @2xl:px-6;
   }
-  [data-theme="tera"] .row {
+  :root .row {
     @apply @2xl:px-6;
   }
 
@@ -287,7 +200,7 @@ dialog.tb-lightbox::backdrop {
       transform: scale(0.985);
     }
   }
-  [data-theme="tera"] :is(.btn, .btn-primary, .btn-success, .btn-danger, .btn-secondary) {
+  :root :is(.btn, .btn-primary, .btn-success, .btn-danger, .btn-secondary) {
     @apply px-5 font-semibold;
   }
   .btn-primary {
@@ -302,13 +215,13 @@ dialog.tb-lightbox::backdrop {
   .btn-secondary {
     @apply border-2 border-primary bg-surface text-primary hover:bg-primary-container;
   }
-  [data-theme="tera"] .btn-secondary {
+  :root .btn-secondary {
     @apply border border-outline text-ink hover:border-primary hover:bg-surface-2;
   }
   .btn-sm {
     @apply w-auto whitespace-nowrap;
   }
-  [data-theme="tera"] .table-flat .btn-sm {
+  :root .table-flat .btn-sm {
     @apply min-h-[44px] px-4;
   }
   /* Tautan teks yang tetap mudah ditekan di HP. */
@@ -327,6 +240,15 @@ dialog.tb-lightbox::backdrop {
     @apply mb-1 block text-sm font-semibold text-ink;
   }
 
+  /* Kartu yang bisa ditekan. */
+  .lift {
+    @apply cursor-pointer transition-[transform,box-shadow,border-color,filter] duration-150 hover:shadow-md;
+    transition-timing-function: var(--ease-out);
+  }
+  .row-link {
+    @apply cursor-pointer focus-visible:-outline-offset-2;
+  }
+
   /* Status: ikon + teks (selalu teks + warna, bukan warna saja). */
   .status {
     @apply inline-flex max-w-full shrink-0 items-center gap-1.5 whitespace-nowrap text-sm font-semibold;
@@ -336,14 +258,14 @@ dialog.tb-lightbox::backdrop {
   .status-danger { @apply text-danger-text; }
   .status-primary { @apply text-primary; }
   .status-neutral { @apply text-muted; }
-  [data-theme="tera"] .status {
+  :root .status {
     @apply gap-1.5 rounded-full px-2.5 py-0.5 text-[13px] font-semibold leading-5;
   }
-  [data-theme="tera"] .status-success { @apply bg-success-container text-success-text; }
-  [data-theme="tera"] .status-warning { @apply bg-warning-container text-warning-text; }
-  [data-theme="tera"] .status-danger { @apply bg-danger-container text-danger-text; }
-  [data-theme="tera"] .status-primary { @apply bg-primary-container text-primary-onContainer; }
-  [data-theme="tera"] .status-neutral { @apply bg-surface-2 text-muted; }
+  :root .status-success { @apply bg-success-container text-success-text; }
+  :root .status-warning { @apply bg-warning-container text-warning-text; }
+  :root .status-danger { @apply bg-danger-container text-danger-text; }
+  :root .status-primary { @apply bg-primary-container text-primary-onContainer; }
+  :root .status-neutral { @apply bg-surface-2 text-muted; }
 
   /* Pilihan: di HP dibagi rata selebar layar, jadi tidak ada yang tersembunyi. */
   .tabs {
@@ -356,17 +278,17 @@ dialog.tb-lightbox::backdrop {
   .tab[aria-pressed="true"] {
     @apply bg-shell text-white;
   }
-  [data-theme="tera"] .tabs {
+  :root .tabs {
     @apply rounded-none border-x-0 border-t-0 border-b border-outline bg-transparent sm:gap-6;
   }
-  [data-theme="tera"] .tab {
+  :root .tab {
     @apply border-b-[3px] border-r-0 border-transparent px-1 font-semibold text-muted hover:bg-transparent hover:text-ink sm:px-0;
   }
-  [data-theme="tera"] .tab[aria-pressed="true"] {
+  :root .tab[aria-pressed="true"] {
     @apply border-primary bg-transparent text-primary;
   }
 
-  /* Tabel data. BPS: kepala biru, nomor kolom, dan baris Sumber seperti publikasi. */
+  /* Tabel data. */
   .table-flat {
     @apply w-full text-left text-[15px];
   }
@@ -383,9 +305,6 @@ dialog.tb-lightbox::backdrop {
   .table-flat thead th.is-today {
     @apply bg-shell;
   }
-  .table-flat tr.col-no th {
-    @apply border-outline bg-surface-high py-1 text-center text-[13px] font-medium text-shell;
-  }
   .table-flat tr.group th {
     @apply bg-surface-2 py-2 font-bold text-shell;
   }
@@ -396,51 +315,67 @@ dialog.tb-lightbox::backdrop {
   .table-flat tfoot td.text-right {
     text-align: right;
   }
-  .source {
-    @apply px-4 py-3 text-[13px] text-muted;
-  }
-  [data-theme="tera"] .table-flat thead th {
+  :root .table-flat thead th {
     @apply border-b border-l-0 border-outline bg-transparent pb-3 pt-4 font-medium text-muted;
   }
-  [data-theme="tera"] .table-flat thead th.is-today {
+  :root .table-flat thead th.is-today {
     @apply font-semibold text-primary;
   }
-  [data-theme="tera"] .table-flat tbody tr {
+  :root .table-flat tbody tr {
     @apply transition-colors duration-150 hover:bg-surface-2;
     transition-timing-function: var(--ease-out);
   }
-  [data-theme="tera"] .table-flat :is(tbody th, td) {
+  :root .table-flat :is(tbody th, td) {
     @apply py-3;
   }
-  [data-theme="tera"] .table-flat tbody:last-of-type tr:last-child > * {
+  :root .table-flat tbody:last-of-type tr:last-child > * {
     @apply border-b-0;
   }
-  [data-theme="tera"] .table-flat :is(th, td):first-child {
+  :root .table-flat :is(th, td):first-child {
     @apply @2xl:pl-6;
   }
-  [data-theme="tera"] .table-flat :is(th, td):last-child {
+  :root .table-flat :is(th, td):last-child {
     @apply @2xl:pr-6;
   }
-  [data-theme="tera"] .table-flat tfoot :is(th, td) {
+  :root .table-flat tfoot :is(th, td) {
     @apply border-b-0 border-t border-outline py-3 font-semibold;
   }
-  :is([data-theme="tera"], [data-theme="klasik"]) :is(.col-no, .source, .bps-only) {
-    display: none !important;
+  /* Tabel bersusun di HP: satu baris menjadi satu blok, tanpa digeser ke samping. */
+  @media screen and (max-width: 639px) {
+    .table-flat[data-stack] thead {
+      @apply sr-only;
+    }
+    .table-flat[data-stack],
+    .table-flat[data-stack] tbody {
+      @apply block;
+    }
+    .table-flat[data-stack] tbody tr {
+      @apply block border-b border-outline-variant px-4 py-3 last:border-b-0;
+    }
+    .table-flat[data-stack] tbody tr > * {
+      @apply flex min-h-[36px] max-w-none items-center justify-between gap-4 whitespace-normal border-0 px-0 py-1;
+      text-align: right;
+    }
+    .table-flat[data-stack] tbody tr > [data-label]::before {
+      content: attr(data-label);
+      @apply shrink-0 text-left font-normal text-muted;
+    }
+    .table-flat[data-stack] tbody tr > [data-label="No"] {
+      display: none;
+    }
+    .table-flat[data-stack] tbody tr > th {
+      @apply flex-wrap text-left text-base;
+    }
+    .table-flat[data-stack] tbody tr > th::before {
+      content: none;
+    }
   }
-
-  /* Tiga warna logo BPS. */
-  .tricolor {
-    @apply grid h-[4px] grid-cols-3;
-  }
-  .tricolor > :nth-child(1) { background: #0093dd; }
-  .tricolor > :nth-child(2) { background: #68b92e; }
-  .tricolor > :nth-child(3) { background: #eb891b; }
 
   /* Kepala jendela dialog. */
   .modal-head {
     @apply flex items-center justify-between gap-3 rounded-t-lg bg-shell py-2 pl-4 pr-2 text-white sm:pl-5 sm:pr-3;
   }
-  [data-theme="tera"] .modal-head {
+  :root .modal-head {
     @apply bg-transparent pb-0 pt-3 text-ink;
   }
 
@@ -448,33 +383,12 @@ dialog.tb-lightbox::backdrop {
   .count {
     @apply inline-block min-w-[22px] rounded-sm px-1 text-center text-[13px] font-bold leading-[20px] tabular-nums;
   }
-  [data-theme="tera"] .count {
+  :root .count {
     @apply rounded-[6px] font-semibold;
   }
   .popover {
     @apply absolute z-40 w-64 overflow-hidden rounded-md border border-outline bg-surface py-1 text-base font-normal text-ink;
     box-shadow: 0 8px 24px rgb(var(--ink) / 0.12);
-  }
-  .theme-switch {
-    @apply grid grid-cols-3 gap-1 rounded bg-surface-high p-1;
-  }
-  .theme-switch button {
-    @apply min-h-[44px] cursor-pointer rounded text-[15px] font-semibold text-muted transition-colors duration-150 hover:text-ink;
-    transition-timing-function: var(--ease-out);
-  }
-  .theme-switch button[aria-pressed="true"] {
-    @apply bg-surface text-ink;
-  }
-  .top-link {
-    @apply relative flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded px-3 text-[15px] font-medium text-muted transition-colors duration-150 hover:text-ink focus-visible:-outline-offset-4;
-    transition-timing-function: var(--ease-out);
-  }
-  .top-link-on {
-    @apply font-semibold text-ink;
-  }
-  .top-link-on::after {
-    content: "";
-    @apply absolute inset-x-3 -bottom-px h-[3px] bg-primary;
   }
   .phone-nav {
     @apply relative z-40 order-last flex shrink-0 bg-shell pb-[env(safe-area-inset-bottom)] md:hidden;
@@ -486,13 +400,13 @@ dialog.tb-lightbox::backdrop {
   .phone-tab-on {
     @apply bg-canvas text-shell;
   }
-  [data-theme="tera"] .phone-nav {
+  :root .phone-nav {
     @apply border-t border-outline-variant bg-surface;
   }
-  [data-theme="tera"] .phone-tab {
+  :root .phone-tab {
     @apply font-medium text-muted;
   }
-  [data-theme="tera"] .phone-tab-on {
+  :root .phone-tab-on {
     @apply bg-transparent font-semibold text-primary;
   }
 
@@ -523,71 +437,25 @@ dialog.tb-lightbox::backdrop {
     transition-timing-function: var(--ease-out);
   }
 
-  /* Klasik. */
-  [data-theme="klasik"] :is(.panel, .box) {
-    @apply rounded-md border border-outline;
-  }
-  [data-theme="klasik"] :is(.btn, .btn-primary, .btn-success, .btn-danger, .btn-secondary) {
-    @apply font-semibold;
-  }
-  [data-theme="klasik"] .btn-secondary {
-    @apply border border-surface-highest text-ink hover:bg-surface-2;
-  }
-  [data-theme="klasik"] .table-flat .btn-sm {
-    @apply min-h-[44px];
-  }
-  [data-theme="klasik"] .input {
-    @apply border-surface-highest;
-  }
-  [data-theme="klasik"] :is(.label, .tap) {
-    @apply font-semibold;
-  }
-  [data-theme="klasik"] .status {
-    @apply gap-1 rounded-full px-2.5 py-1 text-[13px] font-semibold leading-4;
-  }
-  [data-theme="klasik"] .status-success { @apply bg-success-container; }
-  [data-theme="klasik"] .status-warning { @apply bg-warning-container; }
-  [data-theme="klasik"] .status-danger { @apply bg-danger-container; }
-  [data-theme="klasik"] .status-primary { @apply bg-primary-container; }
-  [data-theme="klasik"] .status-secondary { @apply bg-secondary-container text-secondary-onContainer; }
-  [data-theme="klasik"] .status-neutral { @apply bg-surface-2; }
-  [data-theme="klasik"] .tabs {
-    @apply gap-1 bg-surface-high p-1;
-  }
-  [data-theme="klasik"] .tab {
-    @apply min-h-[44px] rounded border-r-0 font-semibold text-muted hover:bg-transparent hover:text-ink sm:min-h-[40px];
-  }
-  [data-theme="klasik"] .tab[aria-pressed="true"] {
-    @apply bg-surface text-ink;
-  }
-  [data-theme="klasik"] .table-flat thead th {
-    @apply border-b border-l-0 border-outline bg-transparent py-3 text-[13px] font-semibold text-muted;
-  }
-  [data-theme="klasik"] .table-flat thead th.is-today {
-    @apply font-bold text-primary;
-  }
-  [data-theme="klasik"] .table-flat tbody tr {
-    @apply hover:bg-canvas;
-  }
-  [data-theme="klasik"] .table-flat tbody:last-of-type tr:last-child > * {
-    @apply border-b-0;
-  }
-  [data-theme="klasik"] .table-flat tfoot :is(th, td) {
-    @apply border-b-0 border-t border-outline py-3 font-semibold;
-  }
-  [data-theme="klasik"] .modal-head {
-    @apply border-b border-outline bg-transparent text-ink;
-  }
-  [data-theme="klasik"] .count {
-    @apply rounded-full px-1.5 font-bold;
-  }
-  [data-theme="klasik"] .phone-tab-on {
-    @apply bg-primary text-white;
-  }
-
   @media (prefers-reduced-motion: no-preference) {
     .timeline-mark:hover svg {
       transform: scale(1.1);
+    }
+    .toast-in {
+      animation: toast-in 200ms var(--ease-out);
+    }
+    .ring-in {
+      animation: ring-in 700ms var(--ease-out);
+    }
+    .bar-in {
+      transform-origin: left;
+      animation: bar-in 700ms var(--ease-out);
+    }
+    .lift:hover {
+      transform: translateY(-2px);
+    }
+    .lift:active {
+      transform: scale(0.99);
     }
     .sheet-up {
       animation: sheet-up 220ms var(--ease-out);
@@ -595,6 +463,25 @@ dialog.tb-lightbox::backdrop {
     dialog.tb-dialog[open] {
       animation: dialog-in 180ms var(--ease-out);
     }
+  }
+}
+
+@keyframes toast-in {
+  from {
+    transform: translateY(12px);
+    opacity: 0;
+  }
+}
+
+@keyframes ring-in {
+  from {
+    stroke-dasharray: 0 100;
+  }
+}
+
+@keyframes bar-in {
+  from {
+    transform: scaleX(0);
   }
 }
 

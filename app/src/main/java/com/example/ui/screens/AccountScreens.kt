@@ -346,7 +346,9 @@ fun ProfileScreen(
     onOpenPerformance: () -> Unit = {},
     privateInfo: PrivateInfo? = null,
     onSavePrivate: suspend (PrivateInfo) -> Result<Unit> = { Result.success(Unit) },
-    tasksToday: Pair<Int, Int> = 0 to 0
+    tasksToday: Pair<Int, Int> = 0 to 0,
+    onSavePhoto: suspend (String) -> Result<Unit> = { Result.success(Unit) },
+    onRemovePhoto: suspend () -> Result<Unit> = { Result.success(Unit) }
 ) {
     var confirm by remember { mutableStateOf(false) }
     var editing by rememberSaveable { mutableStateOf(false) }
@@ -364,14 +366,14 @@ fun ProfileScreen(
     }
     val isDark = themeMode == ThemeMode.DARK
     Page {
-        item { ScreenTitle(if (user.isStaff) "Profil" else "Profil Petugas", icon = Icons.Rounded.Person) }
+        item { ScreenTitle(if (!user.isField) "Profil" else "Profil Petugas", icon = Icons.Rounded.Person) }
         item {
             FlatCard {
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    UserPhoto(user, Modifier.size(width = 100.dp, height = 124.dp), RoundedCornerShape(12.dp))
+                    ProfilePhotoEditor(user, onSavePhoto, onRemovePhoto)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text(user.name, style = MaterialTheme.typography.headlineSmall)
-                        Text(if (user.isStaff) user.roleName else user.division.label, style = MaterialTheme.typography.bodyMedium)
+                        Text(user.title, style = MaterialTheme.typography.bodyMedium)
                         StatusPill(if (user.isActive) "Aktif" else user.statusLabel, if (user.isActive) StatusTone.SUCCESS else StatusTone.WARNING)
                         Text("ID : ${user.nip}", style = MaterialTheme.typography.bodySmall)
                         if (privateInfo?.vendor?.isNotBlank() == true) Text("Vendor : ${privateInfo.vendor}", style = MaterialTheme.typography.bodySmall)
@@ -392,7 +394,7 @@ fun ProfileScreen(
         item {
             SectionPanel("Informasi Penugasan", Icons.Rounded.Work, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp)) {
                 InfoRow(Icons.Rounded.Apartment, "Unit Kerja", com.example.data.OfficeConfig.activeOfficeName)
-                if (!user.isStaff) {
+                if (user.isField) {
                     InfoRow(Icons.Rounded.CleaningServices, "Jenis Layanan", user.division.label)
                     if (user.zoneName.isNotBlank()) InfoRow(Icons.Rounded.LocationOn, "Area Tugas", user.zoneName)
                     if (privateInfo?.contractStart?.isNotBlank() == true || privateInfo?.contractEnd?.isNotBlank() == true) InfoRow(
@@ -487,7 +489,7 @@ private fun EditPrivateScreen(info: PrivateInfo, onSave: suspend (PrivateInfo) -
     BackHandler(onBack = onBack)
     Page {
         item { ScreenTitle("Informasi Pribadi", onBack, icon = Icons.Rounded.Badge, plain = true) }
-        item { Text("Hanya Anda dan Manajer yang bisa melihat data ini.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        item { Text("Hanya Anda dan Admin yang bisa melihat data ini.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         item { FormField("NIK (16 angka)", nik, { v -> nik = v.filter { it.isDigit() } }, maxLength = 16, keyboard = KeyboardType.Number) }
         if (!nikOk) item { Text("NIK harus 16 angka, sekarang ${nik.length}", color = SipantauThemeTokens.status.dangerText) }
         item { FormField("Tempat, tanggal lahir", birth, { birth = it }, maxLength = 80) }

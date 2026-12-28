@@ -1,11 +1,14 @@
 import { lazy, Suspense, useState, type ReactNode } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { useAuth } from "../lib/AuthContext";
 import { useOfficeConfig } from "../lib/hooks/useOfficeConfig";
-import type { AttendanceLogDoc, Division, IncidentTicketDoc, UserProfileDoc, VerificationStatus, WithId } from "../lib/types";
+import type { AttendanceLogDoc, CheckpointDoc, Division, ExecutionLogDoc, IncidentTicketDoc, UserProfileDoc, VerificationStatus, WithId } from "../lib/types";
 import { clock, formatDateKey, millis, toDateKey } from "../utils/date";
 import Icon, { type IconName } from "./Icon";
-import type { Point, Report } from "./PointsTable";
-import { Empty, Photo, StatusChip, type Tone, divisionLabel } from "./ui";
+import { Avatar, Donut, Empty, Photo, StatusChip, type Tone, divisionLabel } from "./ui";
+
+type Point = WithId<CheckpointDoc>;
+type Report = WithId<ExecutionLogDoc>;
 
 const StaffMap = lazy(() => import("./StaffMap"));
 
@@ -13,12 +16,6 @@ const pct = (n: number, total: number) => (total > 0 ? Math.round((n / total) * 
 const fmtPct = (n: number) => `${n.toLocaleString("id-ID", { maximumFractionDigits: 1 })}%`;
 const wibTime = (d: Date, seconds = false) =>
   d.toLocaleTimeString("en-GB", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit", ...(seconds ? { second: "2-digit" } : {}), hour12: false });
-const initials = (name: string) => name.split(/\s+/).slice(0, 2).map((w) => w[0] ?? "").join("").toUpperCase();
-
-/** Penanda kecil untuk widget yang belum punya koleksi Firestore. */
-const SimBadge = () => (
-  <span className="rounded border border-outline bg-surface-2 px-1.5 py-px text-[11px] font-semibold uppercase leading-4 tracking-wide text-muted">Data Simulasi</span>
-);
 
 /** Cincin persen; teks angka selalu ikut tampil, tidak hanya warna. */
 function Ring({ value, size = 68, stroke = 7, track, color }: { value: number; size?: number; stroke?: number; track: string; color: string }) {
@@ -38,16 +35,16 @@ function KpiCard({ label, value, ring, detail, icon, className, dividerClass = "
   label: string; value: ReactNode; ring?: number; detail: string; icon: IconName; className: string; dividerClass?: string; to: string; ringColor?: string; ringTrack?: string; extra?: ReactNode;
 }) {
   return (
-    <Link to={to} className={`flex min-h-[116px] flex-col justify-between rounded-lg p-4 transition-[filter] duration-150 hover:brightness-110 focus-visible:outline-white ${className}`}>
+    <Link to={to} className={`lift flex min-h-[116px] flex-col justify-between rounded-lg p-4 focus-visible:outline-white ${className}`}>
       <span className="flex items-center justify-between gap-3">
         <span className="flex min-w-0 items-center gap-3">
-          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/20"><Icon name={icon} size={24} /></span>
+          <span className="hidden h-11 w-11 shrink-0 place-items-center rounded-full bg-white/20 @3xl:grid"><Icon name={icon} size={24} /></span>
           <span className="min-w-0">
             <span className="block text-[14px] font-semibold leading-5">{label}</span>
             <span className="block font-head text-[30px] font-bold leading-9 tabular-nums">{value}</span>
           </span>
         </span>
-        {ring !== undefined ? <Ring value={ring} track={ringTrack ?? "rgba(255,255,255,.3)"} color={ringColor ?? "#fff"} /> : extra}
+        <span className="hidden @xl:block">{ring !== undefined ? <Ring value={ring} track={ringTrack ?? "rgba(255,255,255,.3)"} color={ringColor ?? "#fff"} /> : extra}</span>
       </span>
       <span className={`mt-2 block border-t pt-2 text-[13px] font-medium leading-[18px] tabular-nums ${dividerClass}`}>{detail}</span>
     </Link>
@@ -84,7 +81,7 @@ const UNITS: { key: Division; label: string; icon: IconName; bar: string }[] = [
   { key: "CLEANING", label: "Cleaning Service", icon: "sparkle", bar: "bg-primary" },
   { key: "SECURITY", label: "Security (Patrol)", icon: "shield", bar: "bg-shell" },
 ];
-/** Dashboard Operasional (tema Tera): mengikuti mockup Brand Guideline halaman 10. Data live dari Firestore; widget tanpa koleksi diberi label "Data Simulasi". */
+/** Dashboard Operasional. Semua angka dihitung dari data sebenarnya. */
 export default function BerandaTera({ date, onDateChange, onRefresh, updatedAt, loading, officers, points, reports, attendance, incidents, pendingCount, newOfficers = 0, alerts }: {
   date: string;
   onDateChange: (d: string) => void;
@@ -101,6 +98,10 @@ export default function BerandaTera({ date, onDateChange, onRefresh, updatedAt, 
   alerts: ReactNode;
 }) {
   const office = useOfficeConfig();
+  const go = useNavigate();
+  const { can } = useAuth();
+  const [slot, setSlot] = useState<"done" | "proc" | "none" | null>(null);
+  const photoOf = new Map(officers.map((o) => [o.id, o.photoRef]));
   const maxDate = toDateKey();
 
   // Kehadiran
@@ -131,11 +132,8 @@ export default function BerandaTera({ date, onDateChange, onRefresh, updatedAt, 
     { label: "Laporan Disetujui", value: decided.length ? pct(decided.filter((r) => r.verificationStatus === "APPROVED").length, decided.length) : null, icon: "clipboard" },
   ];
 
-  const slices = [
-    { label: "Selesai", n: done, dot: "bg-success", line: "text-success" },
-    { label: "Proses", n: proc, dot: "bg-warning", line: "text-warning" },
-    { label: "Belum", n: none, dot: "bg-danger", line: "text-danger" },
-  ];
+  const tap = (k: "done" | "proc" | "none") => () => setSlot(slot === k ? null : k);
+  const slotPoints = slot ? state.filter((x) => x.s === slot) : [];
 
   // Peta
   const inside = attendance.filter((a) => a.insideGeofence && !a.mockDetected).length;
@@ -147,7 +145,7 @@ export default function BerandaTera({ date, onDateChange, onRefresh, updatedAt, 
     .filter((r) => r.afterPhotoRef || r.beforePhotoRef)
     .slice(0, 4);
   const [slideIdx, setSlideIdx] = useState(0);
-  const safeSlide = photoReports.length > 0 ? slideIdx % photoReports.length : slideIdx % 3;
+  const safeSlide = photoReports.length > 0 ? slideIdx % photoReports.length : 0;
   const evidence = photoReports[safeSlide] ?? null;
   const urgent = [...incidents]
     .sort((a, b) => Number(b.priority === "SOS") - Number(a.priority === "SOS") || millis(b.createdAt) - millis(a.createdAt))
@@ -161,13 +159,12 @@ export default function BerandaTera({ date, onDateChange, onRefresh, updatedAt, 
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h1>Dashboard Operasional</h1>
-          <p className="mt-0.5 text-sm text-muted">Monitoring Cleaning Service &amp; Security</p>
         </div>
         <div className="no-print flex flex-wrap items-center gap-2">
           <label className="flex min-h-[48px] cursor-pointer items-center gap-2 rounded-lg border border-outline bg-surface px-3 hover:bg-surface-2">
             <Icon name="calendar" size={20} className="text-primary" />
             <span className="leading-tight">
-              <span className="block text-[12px] text-muted">Periode</span>
+              <span className="block text-[13px] text-muted">Periode</span>
               <input
                 type="date"
                 aria-label="Periode tanggal"
@@ -181,7 +178,7 @@ export default function BerandaTera({ date, onDateChange, onRefresh, updatedAt, 
           <button type="button" onClick={onRefresh} className="flex min-h-[48px] cursor-pointer items-center gap-2 rounded-lg border border-outline bg-surface px-3 text-left hover:bg-surface-2">
             <Icon name="redo" size={20} className="text-primary" />
             <span className="leading-tight">
-              <span className="block text-[12px] text-muted">Perbarui</span>
+              <span className="block text-[13px] text-muted">Perbarui</span>
               <span className="block text-[14px] font-semibold tabular-nums">{wibTime(updatedAt, true)} WIB</span>
             </span>
           </button>
@@ -198,25 +195,25 @@ export default function BerandaTera({ date, onDateChange, onRefresh, updatedAt, 
       )}
 
       {/* Baris 1: 4 KPI Gradien */}
-      <div className="grid grid-cols-1 gap-3 @xl:grid-cols-2 @5xl:grid-cols-4 @5xl:gap-4">
+      <div className="grid grid-cols-2 gap-3 @5xl:grid-cols-4 @5xl:gap-4">
         <KpiCard
-          label="Kehadiran Petugas" value={`${here} / ${officers.length}`} ring={pct(here, officers.length)} icon="people" to="/rekap"
+          label="Kehadiran Petugas" value={`${here} / ${officers.length}`} ring={pct(here, officers.length)} icon="people" to={can("people") ? "/petugas" : "/jadwal"}
           className="bg-gradient-to-br from-[#1D63B8] to-[#124280] text-white shadow-sm" detail={`Hadir: ${here} | Tidak Hadir: ${absent}`}
           ringColor="#4ADE80"
         />
         <KpiCard
-          label="Tugas Dikirim" value={`${sent} / ${total}`} ring={pct(sent, total)} icon="clipboard" to="/monitoring-tugas"
-          className="bg-gradient-to-br from-[#2EA56E] to-[#1B7A4E] text-white shadow-sm" detail={`Selesai: ${done} | Proses: ${proc}`}
+          label="Tugas Dikirim" value={`${sent} / ${total}`} ring={pct(sent, total)} icon="clipboard" to={`/monitoring-tugas?tanggal=${date}`}
+          className="bg-gradient-to-br from-[#1F8460] to-[#17694C] text-white shadow-sm" detail={`Selesai: ${done} | Proses: ${proc}`}
           ringColor="#E2FCEB"
         />
         <KpiCard
-          label="Audit Tertunda" value={pendingCount} icon="search" to="/laporan-tugas"
-          className="bg-gradient-to-br from-[#F5B429] to-[#D67F0E] text-white shadow-sm" dividerClass="border-white/30" detail="Menunggu Validasi Supervisor"
+          label="Audit Tertunda" value={pendingCount} icon="search" to={can("reports") ? "/laporan-tugas" : "/monitoring-tugas"}
+          className="bg-gradient-to-br from-[#B36A10] to-[#945307] text-white shadow-sm" dividerClass="border-white/30" detail={pendingCount ? "Ketuk untuk memeriksa" : "Semua sudah diperiksa"}
           extra={<Icon name="photo" size={40} className="opacity-80" />}
         />
         <KpiCard
-          label="Insiden Aktif" value={incidents.length} icon="error" to="/kejadian"
-          className="bg-gradient-to-br from-[#E03131] to-[#B01C1C] text-white shadow-sm" detail={sos > 0 ? `${sos} Darurat (SOS) | Perlu Tindak Lanjut` : "Perlu Tindak Lanjut"}
+          label="Insiden Aktif" value={incidents.length} icon="error" to={can("incidents") ? "/kejadian" : "/beranda"}
+          className="bg-gradient-to-br from-[#E03131] to-[#B01C1C] text-white shadow-sm" detail={sos > 0 ? `${sos} Darurat (SOS) | Perlu Tindak Lanjut` : (incidents.length ? "Perlu ditangani" : "Tidak ada insiden")}
           extra={<Icon name="siren" size={40} className="opacity-85" />}
         />
       </div>
@@ -224,36 +221,21 @@ export default function BerandaTera({ date, onDateChange, onRefresh, updatedAt, 
       {/* Baris 2 */}
       <div className="grid gap-4 @3xl:grid-cols-2 @6xl:grid-cols-3">
         <Panel title="Distribusi Tugas Hari Ini" icon="chart">
-          <div className="flex flex-1 flex-wrap items-center justify-center gap-x-6 gap-y-4">
-            <div className="relative h-36 w-36 shrink-0">
-              <svg viewBox="0 0 160 160" className="h-full w-full -rotate-90" aria-hidden="true">
-                <circle cx="80" cy="80" r="58" fill="none" strokeWidth="22" stroke="currentColor" className="text-surface-high" />
-                {(() => {
-                  let start = 0;
-                  return slices.filter((s) => s.n > 0).map((s, _i, arr) => {
-                    const size = (s.n / total) * 100;
-                    const offset = -start;
-                    start += size;
-                    return <circle key={s.label} cx="80" cy="80" r="58" fill="none" strokeWidth="22" stroke="currentColor" pathLength={100} className={s.line} strokeDasharray={arr.length > 1 ? `${Math.max(size - 0.8, 0.4)} 100` : undefined} strokeDashoffset={offset} />;
-                  });
-                })()}
-              </svg>
-              <div className="absolute inset-0 flex flex-col items-center justify-center">
-                <span className="font-head text-[28px] font-bold leading-none tabular-nums">{total}</span>
-                <span className="mt-0.5 text-[13px] text-muted">Tugas</span>
-              </div>
+          <Donut unit="Titik" slices={[
+            { label: "Selesai", n: done, color: "#1F8460", onClick: tap("done") },
+            { label: "Proses", n: proc, color: "#F5BD4D", onClick: tap("proc") },
+            { label: "Belum", n: none, color: "#D63B3B", onClick: tap("none") },
+          ]} />
+          {slot && (
+            <div className="mt-3 border-t border-outline-variant pt-2">
+              <p className="mb-1 text-sm font-semibold">{{ done: "Sudah selesai", proc: "Menunggu diperiksa", none: "Belum dikerjakan" }[slot]}</p>
+              {slotPoints.length === 0 ? <p className="py-2 text-sm text-muted">Tidak ada titik.</p> : (
+                <ul className="max-h-44 divide-y divide-outline-variant overflow-y-auto text-sm">
+                  {slotPoints.map(({ p }) => <li key={p.id} className="flex min-h-[40px] items-center justify-between gap-3"><span>{p.title}</span><span className="text-muted">{divisionLabel(p.division)}</span></li>)}
+                </ul>
+              )}
             </div>
-            <ul className="space-y-2 text-[14px]">
-              {slices.map((s) => (
-                <li key={s.label} className="flex items-center gap-2.5 tabular-nums">
-                  <span className={`h-3 w-3 shrink-0 rounded-full ${s.dot}`} aria-hidden="true" />
-                  <span className="w-[58px] font-medium">{s.label}</span>
-                  <span className="font-semibold">({s.n})</span>
-                  <span className="ml-1 text-muted">{fmtPct(pct(s.n, total))}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
+          )}
         </Panel>
 
         <Panel title={<>Kinerja per Unit <span className="text-[13px] font-normal italic text-muted">(Tingkat Penyelesaian)</span></>} icon="check">
@@ -269,7 +251,7 @@ export default function BerandaTera({ date, onDateChange, onRefresh, updatedAt, 
                     <span className="font-semibold tabular-nums">{v}% <span className="font-normal text-muted">({ok}/{mine.length})</span></span>
                   </div>
                   <div className="h-3 overflow-hidden rounded-full bg-surface-high" role="progressbar" aria-label={u.label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={v}>
-                    <div className={`h-full rounded-full ${u.bar}`} style={{ width: `${v}%` }} />
+                    <div className={`bar-in h-full rounded-full ${u.bar}`} style={{ width: `${v}%` }} />
                   </div>
                 </div>
               );
@@ -291,7 +273,7 @@ export default function BerandaTera({ date, onDateChange, onRefresh, updatedAt, 
 
       {/* Baris 3 */}
       <div className="grid items-start gap-4 @5xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <Panel title={<>Aktivitas Terbaru <span className="text-[13px] font-normal text-muted">(Real Time)</span></>} icon="schedule" right={<SeeAll to="/laporan-tugas" />}>
+        <Panel title={<>Aktivitas Terbaru <span className="text-[13px] font-normal text-muted">(Real Time)</span></>} icon="schedule" right={can("reports") && <SeeAll to="/laporan-tugas" />}>
           {loading ? <Empty>Memuat...</Empty> : feed.length === 0 ? <Empty>Belum ada aktivitas pada tanggal ini.</Empty> : (
             <div className="overflow-x-auto">
               <table className="table-flat !text-[13.5px]">
@@ -303,12 +285,12 @@ export default function BerandaTera({ date, onDateChange, onRefresh, updatedAt, 
                   {feed.map((r, n) => {
                     const v = VERIF[r.verificationStatus];
                     return (
-                      <tr key={r.id}>
+                      <tr key={r.id} className={can("reports") ? "row-link" : ""} tabIndex={can("reports") ? 0 : undefined} onClick={() => can("reports") && go(`/laporan-tugas?id=${r.id}`)} onKeyDown={(e) => e.key === "Enter" && can("reports") && go(`/laporan-tugas?id=${r.id}`)}>
                         <td className="tabular-nums">{n + 1}</td>
                         <td className="tabular-nums">{clock(r.timeLabel)}</td>
                         <th scope="row" className="!font-semibold">
                           <span className="flex items-center gap-2 whitespace-nowrap">
-                            <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-primary-container text-[11px] font-bold text-primary-onContainer" aria-hidden="true">{initials(r.userName)}</span>
+                            <Avatar name={r.userName} photo={photoOf.get(r.userId)} size={30} />
                             {r.userName}
                           </span>
                         </th>
@@ -325,7 +307,7 @@ export default function BerandaTera({ date, onDateChange, onRefresh, updatedAt, 
           )}
         </Panel>
 
-        <Panel title={<>Foto Bukti Kegiatan <span className="text-[13px] font-normal text-muted">(Terbaru)</span></>} icon="photo" right={<SeeAll to="/laporan-tugas" />}>
+        <Panel title={<>Foto Bukti Kegiatan <span className="text-[13px] font-normal text-muted">(Terbaru)</span></>} icon="photo" right={can("reports") && <SeeAll to="/laporan-tugas" />}>
           {evidence ? (
             <>
               <div className="relative grid grid-cols-2 gap-3">
@@ -333,11 +315,11 @@ export default function BerandaTera({ date, onDateChange, onRefresh, updatedAt, 
                   const ref = cap === "Sebelum" ? evidence.beforePhotoRef : evidence.afterPhotoRef;
                   return (
                     <figure key={cap} className="relative overflow-hidden rounded-lg border border-outline-variant bg-surface-2">
-                      <span className={`absolute left-2 top-2 z-10 rounded px-2 py-0.5 text-[11.5px] font-semibold text-white shadow-sm ${cap === "Sesudah" ? "bg-success" : "bg-shell"}`}>{cap}</span>
+                      <span className={`absolute left-2 top-2 z-10 rounded px-2 py-0.5 text-[13px] font-semibold text-white shadow-sm ${cap === "Sesudah" ? "bg-success" : "bg-shell"}`}>{cap}</span>
                       {ref ? <Photo path={ref} alt={`Foto ${cap.toLowerCase()} ${evidence.locationName}`} className="h-40" /> : (
                         <div className="grid h-40 place-items-center px-3 text-center text-[13px] text-muted">{cap === "Sebelum" && evidence.proofMode === "AFTER_ONLY" ? "Tidak diwajibkan" : "Tidak ada foto"}</div>
                       )}
-                      <figcaption className="absolute inset-x-0 bottom-0 bg-ink/75 px-2 py-1 text-[11px] font-medium tabular-nums text-white">
+                      <figcaption className="absolute inset-x-0 bottom-0 bg-ink/75 px-2 py-1 text-[13px] font-medium tabular-nums text-white">
                         {formatDateKey(evidence.dateKey, { weekday: undefined, year: "numeric" })}, {clock(evidence.timeLabel)} WIB
                       </figcaption>
                     </figure>
@@ -348,7 +330,7 @@ export default function BerandaTera({ date, onDateChange, onRefresh, updatedAt, 
                 </span>
               </div>
               <div className="mt-2.5 flex items-center justify-between gap-2">
-                <p className="truncate text-[12.5px] text-muted tabular-nums">{evidence.locationName} · {evidence.userName}</p>
+                <p className="truncate text-[13px] text-muted tabular-nums">{evidence.locationName} · {evidence.userName}</p>
                 <div className="flex items-center gap-1.5" role="tablist" aria-label="Pilih foto bukti">
                   {photoReports.map((pr, i) => (
                     <button
@@ -356,49 +338,21 @@ export default function BerandaTera({ date, onDateChange, onRefresh, updatedAt, 
                       type="button"
                       aria-label={`Slide ${i + 1}`}
                       onClick={() => setSlideIdx(i)}
-                      className={`h-2 rounded-full transition-all ${i === safeSlide ? "w-5 bg-[#1D63B8]" : "w-2 bg-outline hover:bg-primary"}`}
-                    />
+                      className="grid h-9 min-w-[28px] cursor-pointer place-items-center"
+                    ><span className={`h-2.5 rounded-full transition-all ${i === safeSlide ? "w-6 bg-[#1D63B8]" : "w-2.5 bg-outline"}`} /></button>
                   ))}
                 </div>
               </div>
             </>
           ) : (
-            <>
-              <div className="relative grid grid-cols-2 gap-3" aria-label="Contoh tampilan foto sebelum dan sesudah">
-                {(["Sebelum", "Sesudah"] as const).map((cap) => (
-                  <div key={cap} className="relative grid h-40 place-items-center rounded-lg border border-dashed border-outline bg-surface-2 text-muted">
-                    <span className={`absolute left-2 top-2 rounded px-2 py-0.5 text-[11.5px] font-semibold text-white ${cap === "Sesudah" ? "bg-success" : "bg-shell"}`}>{cap}</span>
-                    <Icon name="photo" size={34} />
-                    <span className="absolute inset-x-0 bottom-0 bg-ink/70 px-2 py-1 text-[11px] tabular-nums text-white">
-                      {formatDateKey(date, { weekday: undefined, year: "numeric" })} · Simulasi
-                    </span>
-                  </div>
-                ))}
-                <span aria-hidden="true" className="pointer-events-none absolute left-1/2 top-1/2 z-10 grid h-7 w-7 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-[#1D63B8] text-sm font-bold text-white shadow">
-                  →
-                </span>
-              </div>
-              <div className="mt-2.5 flex items-center justify-between gap-2">
-                <p className="flex items-center gap-2 text-[12.5px] text-muted">Belum ada foto bukti pada tanggal ini. <SimBadge /></p>
-                <div className="flex items-center gap-1.5" aria-hidden="true">
-                  {[0, 1, 2].map((i) => (
-                    <button
-                      key={i}
-                      type="button"
-                      onClick={() => setSlideIdx(i)}
-                      className={`h-2 rounded-full transition-all ${i === safeSlide ? "w-5 bg-[#1D63B8]" : "w-2 bg-outline"}`}
-                    />
-                  ))}
-                </div>
-              </div>
-            </>
+            <Empty>Belum ada foto bukti pada tanggal ini.</Empty>
           )}
         </Panel>
       </div>
 
       {/* Baris 4 */}
       <div className="grid items-start gap-4 @5xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <Panel title={<>Capaian Harian <span className="text-[13px] font-normal italic text-muted">({day})</span></>} icon="chart" right={<SeeAll to="/rekap" />}>
+        <Panel title={<>Capaian Harian <span className="text-[13px] font-normal italic text-muted">({day})</span></>} icon="chart" right={can("recap") && <SeeAll to="/rekap" />}>
           <div className="grid grid-cols-2 gap-3 @3xl:grid-cols-4">
             {results.map((k) => (
               <div key={k.label} className="rounded-lg border border-outline-variant bg-surface-2 p-3">
@@ -413,7 +367,7 @@ export default function BerandaTera({ date, onDateChange, onRefresh, updatedAt, 
           </div>
         </Panel>
 
-        <Panel title="Daftar Insiden Aktif" icon="siren" right={<SeeAll to="/kejadian" />}>
+        <Panel title="Daftar Insiden Aktif" icon="siren" right={can("incidents") && <SeeAll to="/kejadian" />}>
           {loading ? <Empty>Memuat...</Empty> : urgent.length === 0 ? (
             <p className="status status-success !flex px-1 py-4"><Icon name="check" size={18} />Tidak ada insiden aktif</p>
           ) : (
@@ -423,7 +377,7 @@ export default function BerandaTera({ date, onDateChange, onRefresh, updatedAt, 
                 <thead><tr><th scope="col">No</th><th scope="col">Waktu</th><th scope="col">Jenis Insiden</th><th scope="col">Lokasi</th><th scope="col">Status</th></tr></thead>
                 <tbody>
                   {urgent.map((i, n) => (
-                    <tr key={i.id}>
+                    <tr key={i.id} className={can("incidents") ? "row-link" : ""} tabIndex={can("incidents") ? 0 : undefined} onClick={() => can("incidents") && go("/kejadian")} onKeyDown={(e) => e.key === "Enter" && can("incidents") && go("/kejadian")}>
                       <td className="tabular-nums">{n + 1}</td>
                       <td className="tabular-nums">{i.createdAt?.toDate ? wibTime(i.createdAt.toDate()) : "–"}</td>
                       <th scope="row" className="!font-semibold">{i.title}</th>

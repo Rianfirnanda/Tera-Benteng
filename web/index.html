@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="id" data-theme="tera">
+<html lang="id">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -11,17 +11,6 @@
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:wght@500;600;700&display=swap"
       rel="stylesheet"
     />
-    <script>
-      // Sebelum halaman digambar, supaya tema tidak berkedip.
-      try {
-        const theme = localStorage.getItem("tb_theme");
-        const bar = { tera: "#193F70", bps: "#0B2A4F", klasik: "#0D3B7A" }[theme];
-        if (bar) {
-          document.documentElement.dataset.theme = theme;
-          document.querySelector("meta[name=theme-color]").content = bar;
-        }
-      } catch {}
-    </script>
     <title>AKUSO — Dashboard Operasional</title>
   </head>
   <body>

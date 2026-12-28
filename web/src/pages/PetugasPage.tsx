@@ -1,9 +1,9 @@
 import ContractForm from "../components/ContractForm";
+import { useSearchParams } from "react-router-dom";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { collection, doc, query, serverTimestamp, updateDoc, where } from "firebase/firestore";
 import { db } from "../lib/firebase";
 import { useAuth } from "../lib/AuthContext";
-import { useTheme } from "../lib/theme";
 import { useDemoMode } from "../lib/demoMode";
 import { getDemoData } from "../data/dummyData";
 import { useCollection } from "../lib/hooks/useCollection";
@@ -17,20 +17,18 @@ import {
   type UserStatus,
   type WithId,
 } from "../lib/types";
+import { useShiftTypes } from "../lib/hooks/useShiftTypes";
+import { notify } from "../lib/toast";
+import { removeProfilePhoto } from "../lib/photo";
+import { shiftShort, shiftTone, shortRange } from "../utils/shift";
 import { errorText } from "../lib/errors";
 import { clock, toDateKey } from "../utils/date";
 import Icon, { type IconName } from "../components/Icon";
-import { ConfirmDialog, Empty, FieldError, Modal, Notice, SkeletonRows, StatusChip } from "../components/ui";
+import { Avatar, ConfirmDialog, Empty, FieldError, Modal, Notice, SkeletonRows, StatusChip } from "../components/ui";
 
 type User = WithId<UserProfileDoc>;
-type Editable = Pick<UserProfileDoc, "nama" | "nip" | "divisi" | "role" | "zoneName" | "shiftCode">;
-type ShiftKey = "Pagi" | "Siang" | "Sore" | "Malam" | "-";
+type Editable = Pick<UserProfileDoc, "nama" | "nip" | "divisi" | "role" | "zoneName" | "shiftCode" | "shiftTimeRange">;
 type StatusFilter = "ALL" | "HADIR" | "TIDAK_HADIR" | "PENDING" | "INACTIVE";
-
-const ROLE_LABEL: Record<UserRole, string> = { OFFICER: "Petugas", SUPERVISOR: "Supervisor", MANAGER: "Manajer" };
-
-const jabatanFor = (role: UserRole, d: Division) =>
-  role === "OFFICER" ? (d === "SECURITY" ? "Petugas Security" : "Petugas Cleaning Service") : ROLE_LABEL[role];
 
 const pct = (n: number, total: number) => (total > 0 ? Math.round((n / total) * 100) : 0);
 const wibTime = (d: Date) =>
@@ -41,23 +39,6 @@ const wibTime = (d: Date) =>
     second: "2-digit",
     hour12: false,
   });
-const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .slice(0, 2)
-    .map((w) => w[0] ?? "")
-    .join("")
-    .toUpperCase();
-
-function normalizeShift(code?: string, range?: string): ShiftKey {
-  const s = `${code ?? ""} ${range ?? ""}`.toLowerCase();
-  if (s.includes("pagi") || s.includes("07") || s.includes("06") || s.includes("08")) return "Pagi";
-  if (s.includes("siang") || s.includes("12") || s.includes("13") || s.includes("14")) return "Siang";
-  if (s.includes("sore") || s.includes("15") || s.includes("16") || s.includes("17")) return "Sore";
-  if (s.includes("malam") || s.includes("20") || s.includes("21") || s.includes("22")) return "Malam";
-  return "-";
-}
-
 interface OfficerRow {
   id: string;
   user?: User;
@@ -67,7 +48,9 @@ interface OfficerRow {
   divisi: Division;
   role: UserRole;
   zoneName: string;
-  shift: ShiftKey;
+  shift: string;
+  shiftRange: string;
+  photo?: string;
   accountStatus: UserStatus;
   presentToday: boolean;
   checkInLabel: string;
@@ -76,36 +59,16 @@ interface OfficerRow {
   isSim?: boolean;
 }
 
-const SIM_OFFICERS: OfficerRow[] = [
-  { id: "sim-1", nama: "Siti Rahmawati", nip: "CS-017", email: "siti.rahmawati@simulasi.local", divisi: "CLEANING", role: "OFFICER", zoneName: "R. Kerja Subbag Umum", shift: "Pagi", accountStatus: "ACTIVE", presentToday: true, checkInLabel: "07:03 WIB", kpiPercent: 96, kpiSource: "sim", isSim: true },
-  { id: "sim-2", nama: "Rina Wulandari", nip: "CS-018", email: "rina.wulandari@simulasi.local", divisi: "CLEANING", role: "OFFICER", zoneName: "Toilet Lantai 1", shift: "Pagi", accountStatus: "ACTIVE", presentToday: true, checkInLabel: "07:01 WIB", kpiPercent: 94, kpiSource: "sim", isSim: true },
-  { id: "sim-3", nama: "Andi Saputra", nip: "SCT-001", email: "andi.saputra@simulasi.local", divisi: "SECURITY", role: "OFFICER", zoneName: "Patroli Area Kantor", shift: "Pagi", accountStatus: "ACTIVE", presentToday: true, checkInLabel: "06:59 WIB", kpiPercent: 95, kpiSource: "sim", isSim: true },
-  { id: "sim-4", nama: "Budi Santoso", nip: "SCT-002", email: "budi.santoso@simulasi.local", divisi: "SECURITY", role: "OFFICER", zoneName: "Keamanan & Parkir", shift: "Pagi", accountStatus: "ACTIVE", presentToday: true, checkInLabel: "07:05 WIB", kpiPercent: 95, kpiSource: "sim", isSim: true },
-  { id: "sim-5", nama: "Lestari Ningsih", nip: "CS-019", email: "lestari.ningsih@simulasi.local", divisi: "CLEANING", role: "OFFICER", zoneName: "Koridor Lantai 1", shift: "Pagi", accountStatus: "ACTIVE", presentToday: true, checkInLabel: "07:07 WIB", kpiPercent: 97, kpiSource: "sim", isSim: true },
-  { id: "sim-6", nama: "Deni Kurniawan", nip: "SCT-003", email: "deni.kurniawan@simulasi.local", divisi: "SECURITY", role: "OFFICER", zoneName: "Patroli Lantai 2", shift: "Siang", accountStatus: "ACTIVE", presentToday: true, checkInLabel: "12:59 WIB", kpiPercent: 91, kpiSource: "sim", isSim: true },
-  { id: "sim-7", nama: "Wulan Sari", nip: "CS-020", email: "wulan.sari@simulasi.local", divisi: "CLEANING", role: "OFFICER", zoneName: "R. Rapat", shift: "Siang", accountStatus: "ACTIVE", presentToday: true, checkInLabel: "13:02 WIB", kpiPercent: 92, kpiSource: "sim", isSim: true },
-  { id: "sim-8", nama: "Agus Permana", nip: "SCT-004", email: "agus.permana@simulasi.local", divisi: "SECURITY", role: "OFFICER", zoneName: "Gerbang & Tamu", shift: "Siang", accountStatus: "ACTIVE", presentToday: false, checkInLabel: "-", kpiPercent: 0, kpiSource: "sim", isSim: true },
-  { id: "sim-9", nama: "Maya Puspita", nip: "CS-015", email: "maya.puspita@simulasi.local", divisi: "CLEANING", role: "OFFICER", zoneName: "Toilet Lantai 2", shift: "Sore", accountStatus: "ACTIVE", presentToday: true, checkInLabel: "15:03 WIB", kpiPercent: 89, kpiSource: "sim", isSim: true },
-  { id: "sim-10", nama: "Fajar Hidayat", nip: "SCT-005", email: "fajar.hidayat@simulasi.local", divisi: "SECURITY", role: "OFFICER", zoneName: "Patroli Halaman", shift: "Sore", accountStatus: "ACTIVE", presentToday: false, checkInLabel: "-", kpiPercent: 0, kpiSource: "sim", isSim: true },
-];
-
 const SimBadge = () => (
-  <span className="inline-flex items-center rounded border border-outline bg-surface-2 px-1.5 py-px text-[11px] font-semibold uppercase leading-4 tracking-wide text-muted">
+  <span className="inline-flex items-center rounded border border-outline bg-surface-2 px-1.5 py-px text-[13px] font-semibold uppercase leading-4 tracking-wide text-muted">
     Data Simulasi
   </span>
 );
 
-function ShiftPill({ shift }: { shift: ShiftKey }) {
-  const cls: Record<ShiftKey, string> = {
-    Pagi: "bg-[#E2EEFC] text-[#19539E]",
-    Siang: "bg-[#ECE4FB] text-[#5B35A0]",
-    Sore: "bg-[#DFF3EA] text-[#1E7552]",
-    Malam: "bg-[#E5E9F0] text-[#334155]",
-    "-": "bg-surface-2 text-muted",
-  };
+function ShiftPill({ name, range }: { name: string; range: string }) {
   return (
-    <span className={`inline-flex min-w-[54px] items-center justify-center rounded-md px-2.5 py-0.5 text-[12.5px] font-semibold ${cls[shift]}`}>
-      {shift}
+    <span title={shortRange(range)} className={`inline-flex min-w-[64px] items-center justify-center rounded-md px-2.5 py-0.5 text-[13px] font-semibold ${shiftTone(range)}`}>
+      {shiftShort(name, range) || "-"}
     </span>
   );
 }
@@ -113,14 +76,14 @@ function ShiftPill({ shift }: { shift: ShiftKey }) {
 function JenisPill({ divisi }: { divisi: Division }) {
   if (divisi === "SECURITY") {
     return (
-      <span className="inline-flex items-center gap-1.5 rounded-md bg-[#FEF4DA] px-2.5 py-0.5 text-[12.5px] font-semibold text-[#92600A]">
+      <span className="inline-flex items-center gap-1.5 rounded-md bg-[#FEF4DA] px-2.5 py-0.5 text-[13px] font-semibold text-[#92600A]">
         <Icon name="shield" size={14} />
         Security
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1.5 rounded-md bg-[#E3EFFC] px-2.5 py-0.5 text-[12.5px] font-semibold text-[#19539E]">
+    <span className="inline-flex items-center gap-1.5 rounded-md bg-[#E3EFFC] px-2.5 py-0.5 text-[13px] font-semibold text-[#19539E]">
       <Icon name="sparkle" size={14} />
       Cleaning
     </span>
@@ -134,6 +97,8 @@ function SummaryGradientCard({
   icon,
   bgIcon,
   gradient,
+  active,
+  onClick,
 }: {
   title: string;
   value: string;
@@ -141,21 +106,23 @@ function SummaryGradientCard({
   icon: IconName;
   bgIcon: IconName;
   gradient: string;
+  active: boolean;
+  onClick: () => void;
 }) {
   return (
-    <div className={`relative flex items-center gap-4 overflow-hidden rounded-xl p-4 text-white shadow-sm ${gradient}`}>
+    <button type="button" aria-pressed={active} onClick={onClick} className={`lift relative flex w-full text-left ${active ? "ring-2 ring-shell ring-offset-2" : ""} items-center gap-4 overflow-hidden rounded-xl p-4 text-white shadow-sm ${gradient}`}>
       <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-white text-shell shadow-sm">
         <Icon name={icon} size={26} />
       </span>
       <div className="min-w-0 flex-1">
         <div className="text-[13.5px] font-semibold text-white/95">{title}</div>
         <div className="mt-0.5 font-head text-[24px] font-bold leading-7 tabular-nums">{value}</div>
-        <div className="mt-1 text-[12.5px] font-medium text-white/90 tabular-nums">{sub}</div>
+        <div className="mt-1 text-[13px] font-medium text-white/90 tabular-nums">{sub}</div>
       </div>
       <span aria-hidden="true" className="pointer-events-none shrink-0 opacity-25">
         <Icon name={bgIcon} size={42} />
       </span>
-    </div>
+    </button>
   );
 }
 
@@ -176,13 +143,20 @@ function EditUser({
     divisi: user.divisi,
     role: user.role,
     zoneName: user.zoneName,
-    shiftCode: user.shiftCode || "Pagi",
+    shiftCode: user.shiftCode,
+    shiftTimeRange: user.shiftTimeRange,
   });
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<{ nama?: string; nip?: string; zoneName?: string }>({});
   const [pendingAction, setPendingAction] = useState<null | "device" | "deactivate">(null);
   const isNew = user.status === "PENDING";
+  const { can, isAdmin, nameOfRole, roles } = useAuth();
+  const { types } = useShiftTypes();
+  const shiftOptions = types.filter((t) => t.timeRange !== "Libur");
+  const known = shiftOptions.find((t) => shiftShort(t.name) === shiftShort(f.shiftCode, f.shiftTimeRange));
+  const roleIds = ["OFFICER", "SUPERVISOR", ...Object.keys(roles).filter((r) => r !== "SUPERVISOR"), "MANAGER"];
+  if (!roleIds.includes(f.role)) roleIds.push(f.role);
 
   async function run(patch: Partial<UserProfileDoc>) {
     setSaving(true);
@@ -212,9 +186,10 @@ function EditUser({
       nip,
       zoneName,
       divisi: f.divisi,
-      role: f.role,
+      ...(isAdmin && !isSelf ? { role: f.role } : {}),
       shiftCode: f.shiftCode,
-      ...(f.role !== user.role || f.divisi !== user.divisi ? { jabatan: jabatanFor(f.role, f.divisi) } : {}),
+      shiftTimeRange: f.shiftTimeRange,
+      ...(f.role !== user.role || f.divisi !== user.divisi ? { jabatan: nameOfRole(f.role, f.divisi) } : {}),
       ...(isNew ? { status: "ACTIVE" as const } : {}),
     });
   }
@@ -267,21 +242,22 @@ function EditUser({
             <select
               id="u-shift"
               className="input"
-              value={normalizeShift(f.shiftCode) === "-" ? "Pagi" : normalizeShift(f.shiftCode)}
-              onChange={(e) => setF({ ...f, shiftCode: e.target.value })}
+              value={known?.id ?? ""}
+              onChange={(e) => {
+                const t = shiftOptions.find((x) => x.id === e.target.value);
+                if (t) setF({ ...f, shiftCode: t.name, shiftTimeRange: t.timeRange });
+              }}
             >
-              <option value="Pagi">Pagi</option>
-              <option value="Siang">Siang</option>
-              <option value="Sore">Sore</option>
-              <option value="Malam">Malam</option>
+              {!known && <option value="">{shiftShort(f.shiftCode, f.shiftTimeRange)}</option>}
+              {shiftOptions.map((t) => <option key={t.id} value={t.id}>{t.name} ({shortRange(t.timeRange)})</option>)}
             </select>
           </div>
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="label" htmlFor="u-role">Peran</label>
-            <select id="u-role" disabled={isSelf} className="input" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value as UserRole })}>
-              {Object.entries(ROLE_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            <select id="u-role" disabled={isSelf || !isAdmin} className="input" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}>
+              {roleIds.map((r) => <option key={r} value={r}>{nameOfRole(r)}</option>)}
             </select>
           </div>
           <div>
@@ -313,7 +289,7 @@ function EditUser({
         {error && <Notice tone="danger">{error}</Notice>}
         <button className="btn-primary" disabled={saving}>{saving ? "Menyimpan..." : isNew ? "Setujui Petugas" : "Simpan Perubahan"}</button>
       </form>
-      {!isNew && user.role === "OFFICER" && <ContractForm userId={user.id} />}
+      {!isNew && can("private") && user.role !== "MANAGER" && <ContractForm userId={user.id} />}
       {!isSelf && (
         <div className="grid gap-2 border-t border-outline pt-4">
           {user.status === "ACTIVE" && user.deviceId && (
@@ -357,8 +333,8 @@ function EditUser({
 }
 
 export default function PetugasPage() {
-  const { firebaseUser } = useAuth();
-  const [theme] = useTheme();
+  const { firebaseUser, isAdmin, nameOfRole, isField } = useAuth();
+  const [params, setParams] = useSearchParams();
   const [demoMode] = useDemoMode();
   const today = toDateKey();
   const demo = useMemo(() => (demoMode ? getDemoData(today) : null), [demoMode, today]);
@@ -367,13 +343,12 @@ export default function PetugasPage() {
   const [updatedAt, setUpdatedAt] = useState(() => new Date());
 
   // Filter & pagination
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(params.get("cari") ?? "");
   const [unitFilter, setUnitFilter] = useState<"ALL" | Division>("ALL");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("ALL");
-  const [shiftFilter, setShiftFilter] = useState<"ALL" | ShiftKey>("ALL");
+  const [shiftFilter, setShiftFilter] = useState<string>("ALL");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
-  const [showSim, setShowSim] = useState(false);
 
   // Modals
   const [detailRow, setDetailRow] = useState<OfficerRow | null>(null);
@@ -407,7 +382,16 @@ export default function PetugasPage() {
 
   useEffect(() => {
     setPage(1);
-  }, [search, unitFilter, statusFilter, shiftFilter, pageSize, month, showSim, demoMode]);
+  }, [search, unitFilter, statusFilter, shiftFilter, pageSize, month, demoMode]);
+
+  // Dibuka dari pencarian cepat.
+  const asked = params.get("cari");
+  useEffect(() => {
+    if (!asked) return;
+    setSearch(asked);
+    setStatusFilter("ALL");
+    setParams({}, { replace: true });
+  }, [asked, setParams]);
 
   // Peta kehadiran hari ini & kinerja bulan terpilih per userId
   const attMap = useMemo(() => {
@@ -446,7 +430,9 @@ export default function PetugasPage() {
           divisi: u.divisi,
           role: u.role,
           zoneName: u.zoneName || "-",
-          shift: normalizeShift(u.shiftCode, u.shiftTimeRange),
+          shift: shiftShort(u.shiftCode, u.shiftTimeRange),
+          shiftRange: u.shiftTimeRange,
+          photo: u.photoRef,
           accountStatus: u.status,
           presentToday: Boolean(a),
           checkInLabel: a?.checkInTimeLabel ? `${clock(a.checkInTimeLabel)} WIB` : "-",
@@ -457,13 +443,13 @@ export default function PetugasPage() {
       });
   }, [rawUsers, attMap, kpiMap, demo]);
 
-  const usingSim = !demo && !loading && liveRows.length === 0 && showSim;
-  const activeRows = usingSim ? SIM_OFFICERS : liveRows;
+  const activeRows = liveRows;
+  const shiftNames = useMemo(() => [...new Set(liveRows.map((r) => r.shift))].sort(), [liveRows]);
 
   // Hitung 3 kartu ringkasan (petugas aktif/terjadwal)
   const scheduled = useMemo(
-    () => (usingSim ? SIM_OFFICERS : activeRows.filter((r) => r.accountStatus === "ACTIVE" && r.role === "OFFICER")),
-    [activeRows, usingSim],
+    () => activeRows.filter((r) => r.accountStatus === "ACTIVE" && isField(r)),
+    [activeRows, isField],
   );
   const totalCount = scheduled.length;
   const totalCs = scheduled.filter((r) => r.divisi === "CLEANING").length;
@@ -520,7 +506,7 @@ export default function PetugasPage() {
     try {
       await updateDoc(doc(db, COLLECTIONS.users, user.id), { ...patch, updatedAt: serverTimestamp() });
       setEditing(null);
-      setNotice(`Data ${patch.nama ?? user.nama} berhasil disimpan.`);
+      notify(`Data ${patch.nama ?? user.nama} disimpan.`);
       return null;
     } catch (e) {
       return errorText(e);
@@ -545,9 +531,6 @@ export default function PetugasPage() {
           </span>
           <div className="min-w-0">
             <h1>Data Petugas</h1>
-            <p className="mt-0.5 text-sm text-muted">
-              Daftar, profil, status kehadiran, dan kinerja tenaga alih daya (Cleaning Service &amp; Security)
-            </p>
           </div>
         </div>
 
@@ -555,7 +538,7 @@ export default function PetugasPage() {
           <label className="flex min-h-[48px] cursor-pointer items-center gap-2 rounded-lg border border-outline bg-surface px-3 hover:bg-surface-2">
             <Icon name="calendar" size={20} className="text-primary" />
             <span className="leading-tight">
-              <span className="block text-[12px] text-muted">Periode Data</span>
+              <span className="block text-[13px] text-muted">Periode Data</span>
               <input
                 type="month"
                 aria-label="Periode data bulan"
@@ -576,7 +559,7 @@ export default function PetugasPage() {
           >
             <Icon name="redo" size={20} className="text-primary" />
             <span className="leading-tight">
-              <span className="block text-[12px] text-muted">Perbarui</span>
+              <span className="block text-[13px] text-muted">Perbarui</span>
               <span className="block text-[14px] font-semibold tabular-nums">{wibTime(updatedAt)} WIB</span>
             </span>
           </button>
@@ -593,32 +576,20 @@ export default function PetugasPage() {
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#F5DDA7] bg-[#FFF8E6] px-4 py-3 text-sm text-[#7A4E04]">
           <span className="flex items-center gap-2 font-semibold">
             <Icon name="schedule" size={18} className="shrink-0 text-[#D98218]" />
-            {pendingUsers.length} petugas baru menunggu persetujuan Manajer.
+            {pendingUsers.length} petugas baru menunggu persetujuan.
           </span>
           <button
             type="button"
             onClick={() => setStatusFilter(statusFilter === "PENDING" ? "ALL" : "PENDING")}
-            className="rounded-md bg-shell px-3 py-1.5 text-xs font-semibold text-white hover:bg-primary"
+            className="rounded-md bg-shell min-h-[40px] px-4 text-sm font-semibold text-white hover:bg-primary"
           >
             {statusFilter === "PENDING" ? "Tampilkan Semua" : "Filter Menunggu"}
           </button>
         </div>
       )}
 
-      {usingSim && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-outline bg-surface-2 px-4 py-2.5 text-sm">
-          <span className="flex flex-wrap items-center gap-2 text-ink">
-            <SimBadge />
-            <span>Menampilkan contoh data petugas karena belum ada data live di Firestore.</span>
-          </span>
-          <button type="button" onClick={() => setShowSim(false)} className="tap text-sm font-semibold text-primary">
-            Kembali ke data live
-          </button>
-        </div>
-      )}
-
       {/* 3 Kartu Ringkasan Gradien */}
-      <div className="grid grid-cols-1 gap-3 @xl:grid-cols-3 @5xl:gap-4">
+      <div className="grid gap-3 @xl:grid-cols-3 @5xl:gap-4">
         <SummaryGradientCard
           title="Total Terjadwal"
           value={`${totalCount} Orang`}
@@ -626,6 +597,8 @@ export default function PetugasPage() {
           icon="people"
           bgIcon="calendar"
           gradient="bg-gradient-to-r from-[#1D63B8] to-[#193F70]"
+          active={statusFilter === "ALL"}
+          onClick={() => setStatusFilter("ALL")}
         />
         <SummaryGradientCard
           title="Hadir Hari Ini"
@@ -633,7 +606,9 @@ export default function PetugasPage() {
           sub={`CS: ${presentCs} | Security: ${presentSec}`}
           icon="check"
           bgIcon="people"
-          gradient="bg-gradient-to-r from-[#39AD82] to-[#238560]"
+          gradient="bg-gradient-to-r from-[#1F8460] to-[#17694C]"
+          active={statusFilter === "HADIR"}
+          onClick={() => setStatusFilter(statusFilter === "HADIR" ? "ALL" : "HADIR")}
         />
         <SummaryGradientCard
           title="Tidak Hadir"
@@ -641,7 +616,9 @@ export default function PetugasPage() {
           sub={`CS: ${absentCs} | Security: ${absentSec}`}
           icon="close"
           bgIcon="people"
-          gradient="bg-gradient-to-r from-[#F5BD4D] to-[#D98218]"
+          gradient="bg-gradient-to-r from-[#B36A10] to-[#945307]"
+          active={statusFilter === "TIDAK_HADIR"}
+          onClick={() => setStatusFilter(statusFilter === "TIDAK_HADIR" ? "ALL" : "TIDAK_HADIR")}
         />
       </div>
 
@@ -662,7 +639,7 @@ export default function PetugasPage() {
         </div>
 
         <label className="min-w-[140px] flex-1 @4xl:flex-none">
-          <span className="mb-0.5 block text-[12px] font-medium text-muted">Unit / Jenis</span>
+          <span className="mb-0.5 block text-[13px] font-medium text-muted">Unit / Jenis</span>
           <select
             aria-label="Filter Unit atau Jenis"
             value={unitFilter}
@@ -676,7 +653,7 @@ export default function PetugasPage() {
         </label>
 
         <label className="min-w-[145px] flex-1 @4xl:flex-none">
-          <span className="mb-0.5 block text-[12px] font-medium text-muted">Status</span>
+          <span className="mb-0.5 block text-[13px] font-medium text-muted">Status</span>
           <select
             aria-label="Filter Status"
             value={statusFilter}
@@ -692,18 +669,15 @@ export default function PetugasPage() {
         </label>
 
         <label className="min-w-[130px] flex-1 @4xl:flex-none">
-          <span className="mb-0.5 block text-[12px] font-medium text-muted">Shift</span>
+          <span className="mb-0.5 block text-[13px] font-medium text-muted">Shift</span>
           <select
             aria-label="Filter Shift"
             value={shiftFilter}
-            onChange={(e) => setShiftFilter(e.target.value as "ALL" | ShiftKey)}
+            onChange={(e) => setShiftFilter(e.target.value)}
             className="input !min-h-[44px] py-1.5 text-[14px]"
           >
             <option value="ALL">Semua Shift</option>
-            <option value="Pagi">Pagi</option>
-            <option value="Siang">Siang</option>
-            <option value="Sore">Sore</option>
-            <option value="Malam">Malam</option>
+            {shiftNames.map((n) => <option key={n} value={n}>{n}</option>)}
           </select>
         </label>
 
@@ -755,17 +729,7 @@ export default function PetugasPage() {
                 </button>
               </div>
             ) : (
-              <div className="space-y-3">
-                <p>Belum ada data petugas di Firestore. Petugas baru yang masuk via Google di aplikasi Android akan tampil otomatis di sini.</p>
-                <button
-                  type="button"
-                  onClick={() => setShowSim(true)}
-                  className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-md border border-outline bg-surface px-4 text-sm font-semibold text-shell hover:bg-surface-2"
-                >
-                  <Icon name="eye" size={16} />
-                  Pratinjau dengan Data Simulasi
-                </button>
-              </div>
+              <p>Belum ada petugas. Yang mendaftar lewat aplikasi akan muncul di sini.</p>
             )}
           </Empty>
         ) : (
@@ -773,9 +737,8 @@ export default function PetugasPage() {
             <table className="table-flat !text-[13.5px]">
               <caption className="sr-only">Daftar Data Petugas</caption>
               <thead>
-                <tr className={theme === "tera" ? "bg-shell text-white [&>th]:!border-b-0 [&>th]:!py-3 [&>th]:!font-semibold [&>th]:!text-white" : ""}>
+                <tr className="bg-shell text-white [&>th]:!border-b-0 [&>th]:!py-3 [&>th]:!font-semibold [&>th]:!text-white">
                   <th scope="col" className="w-12 text-center">No</th>
-                  <th scope="col" className="w-14 text-center">Foto</th>
                   <th scope="col">Nama Petugas</th>
                   <th scope="col">ID Petugas</th>
                   <th scope="col">Jenis</th>
@@ -793,24 +756,12 @@ export default function PetugasPage() {
                   return (
                     <tr key={row.id}>
                       <td className="text-center font-semibold tabular-nums">{startIdx + idx + 1}</td>
-                      <td className="text-center">
-                        <span
-                          className={`mx-auto grid h-9 w-9 place-items-center rounded-full text-[12px] font-bold ring-2 ring-surface-high ${
-                            row.divisi === "SECURITY"
-                              ? "bg-[#FEF4DA] text-[#92600A]"
-                              : "bg-primary-container text-primary-onContainer"
-                          }`}
-                          aria-hidden="true"
-                        >
-                          {initials(row.nama)}
-                        </span>
-                      </td>
                       <th scope="row" className="!font-semibold">
-                        <div className="whitespace-nowrap text-ink">{row.nama}</div>
+                        <div className="flex items-center gap-2.5 whitespace-nowrap text-ink"><Avatar name={row.nama} photo={row.photo} size={36} />{row.nama}</div>
                         {(row.role !== "OFFICER" || row.accountStatus !== "ACTIVE") && (
-                          <div className="mt-0.5 flex flex-wrap items-center gap-1 text-[11.5px] font-medium">
+                          <div className="ml-[46px] flex flex-wrap items-center gap-1 text-[13px] font-medium">
                             {row.role !== "OFFICER" && (
-                              <span className="rounded bg-surface-high px-1.5 py-px text-shell">{ROLE_LABEL[row.role]}</span>
+                              <span className="rounded bg-surface-high px-1.5 py-px text-shell">{nameOfRole(row.role, row.divisi)}</span>
                             )}
                             {row.accountStatus === "PENDING" && (
                               <span className="rounded bg-warning-container px-1.5 py-px text-warning-text">Menunggu Persetujuan</span>
@@ -829,7 +780,7 @@ export default function PetugasPage() {
                         {row.zoneName}
                       </td>
                       <td className="whitespace-nowrap text-center">
-                        <ShiftPill shift={row.shift} />
+                        <ShiftPill name={row.shift} range={row.shiftRange} />
                       </td>
                       <td className="whitespace-nowrap">
                         {row.accountStatus === "PENDING" ? (
@@ -843,7 +794,7 @@ export default function PetugasPage() {
                             </span>
                             <span className="leading-tight">
                               <span className="block text-[13px] font-semibold text-success-text">Hadir</span>
-                              <span className="block text-[11.5px] tabular-nums text-muted">{row.checkInLabel}</span>
+                              <span className="block text-[13px] tabular-nums text-muted">{row.checkInLabel}</span>
                             </span>
                           </span>
                         ) : (
@@ -853,15 +804,15 @@ export default function PetugasPage() {
                             </span>
                             <span className="leading-tight">
                               <span className="block text-[13px] font-semibold text-danger-text">Tidak Hadir</span>
-                              <span className="block text-[11.5px] text-muted">-</span>
+                              <span className="block text-[13px] text-muted">-</span>
                             </span>
                           </span>
                         )}
                       </td>
                       <td className="min-w-[130px]">
-                        <div className="flex items-center justify-between text-[12.5px] font-bold tabular-nums">
+                        <div className="flex items-center justify-between text-[13px] font-bold tabular-nums">
                           <span>{row.kpiPercent !== null ? `${row.kpiPercent}%` : "-"}</span>
-                          {row.kpiSource === "sim" && <span className="text-[10px] font-medium text-muted">Simulasi</span>}
+                          {row.kpiSource === "sim" && <span className="text-[13px] font-medium text-muted">Simulasi</span>}
                         </div>
                         <div
                           className="mt-1 h-2 w-full overflow-hidden rounded-full bg-surface-high"
@@ -884,13 +835,13 @@ export default function PetugasPage() {
                             onClick={() => setDetailRow(row)}
                             aria-label={`Lihat profil ${row.nama}`}
                             title="Lihat profil"
-                            className="grid h-8 w-8 cursor-pointer place-items-center rounded-md text-[#1D63B8] transition-colors hover:bg-[#E3EFFC]"
+                            className="grid h-10 w-10 cursor-pointer place-items-center rounded-md text-[#1D63B8] transition-colors hover:bg-[#E3EFFC]"
                           >
                             <Icon name="eye" size={18} />
                           </button>
                           <button
                             type="button"
-                            disabled={!row.user}
+                            disabled={!row.user || (row.role === "MANAGER" && !isAdmin) || (isSelf && !isAdmin)}
                             onClick={() => {
                               if (row.user) {
                                 setNotice(null);
@@ -899,13 +850,13 @@ export default function PetugasPage() {
                             }}
                             aria-label={`Ubah data ${row.nama}`}
                             title={row.user ? (row.accountStatus === "PENDING" ? "Periksa & Setujui" : "Ubah data") : "Data simulasi tidak dapat diubah"}
-                            className="grid h-8 w-8 cursor-pointer place-items-center rounded-md text-primary transition-colors hover:bg-primary-container disabled:cursor-not-allowed disabled:opacity-40"
+                            className="grid h-10 w-10 cursor-pointer place-items-center rounded-md text-primary transition-colors hover:bg-primary-container disabled:cursor-not-allowed disabled:opacity-40"
                           >
                             <Icon name="edit" size={17} />
                           </button>
                           <button
                             type="button"
-                            disabled={!row.user || isSelf || row.accountStatus === "INACTIVE"}
+                            disabled={!row.user || isSelf || row.accountStatus === "INACTIVE" || (row.role === "MANAGER" && !isAdmin)}
                             onClick={() => row.user && setDeactivating(row.user)}
                             aria-label={`Nonaktifkan ${row.nama}`}
                             title={
@@ -917,7 +868,7 @@ export default function PetugasPage() {
                                     ? "Sudah nonaktif"
                                     : "Nonaktifkan akun"
                             }
-                            className="grid h-8 w-8 cursor-pointer place-items-center rounded-md text-danger transition-colors hover:bg-danger-container disabled:cursor-not-allowed disabled:opacity-35"
+                            className="grid h-10 w-10 cursor-pointer place-items-center rounded-md text-danger transition-colors hover:bg-danger-container disabled:cursor-not-allowed disabled:opacity-35"
                           >
                             <Icon name="trash" size={17} />
                           </button>
@@ -936,7 +887,7 @@ export default function PetugasPage() {
           <div className="tabular-nums text-muted">
             Menampilkan <span className="font-semibold text-ink">{showFrom} – {showTo}</span> dari{" "}
             <span className="font-semibold text-ink">{totalItems}</span> data
-            {usingSim && <span className="ml-2"><SimBadge /></span>}
+            
           </div>
 
           <nav aria-label="Navigasi halaman" className="flex items-center gap-1">
@@ -945,7 +896,7 @@ export default function PetugasPage() {
               disabled={safePage <= 1}
               onClick={() => setPage(1)}
               aria-label="Halaman pertama"
-              className="grid h-9 w-9 cursor-pointer place-items-center rounded border border-outline bg-surface font-semibold text-ink hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-45"
+              className="grid h-10 w-10 cursor-pointer place-items-center rounded border border-outline bg-surface font-semibold text-ink hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-45"
             >
               «
             </button>
@@ -954,7 +905,7 @@ export default function PetugasPage() {
               disabled={safePage <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
               aria-label="Halaman sebelumnya"
-              className="grid h-9 w-9 cursor-pointer place-items-center rounded border border-outline bg-surface font-semibold text-ink hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-45"
+              className="grid h-10 w-10 cursor-pointer place-items-center rounded border border-outline bg-surface font-semibold text-ink hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-45"
             >
               ‹
             </button>
@@ -964,7 +915,7 @@ export default function PetugasPage() {
                 type="button"
                 aria-current={num === safePage ? "page" : undefined}
                 onClick={() => setPage(num)}
-                className={`grid h-9 min-w-[36px] cursor-pointer place-items-center rounded border px-2 font-semibold tabular-nums transition-colors ${
+                className={`grid h-10 min-w-[40px] cursor-pointer place-items-center rounded border px-2 font-semibold tabular-nums transition-colors ${
                   num === safePage
                     ? "border-shell bg-shell text-white"
                     : "border-outline bg-surface text-ink hover:bg-surface-2"
@@ -978,7 +929,7 @@ export default function PetugasPage() {
               disabled={safePage >= totalPages}
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
               aria-label="Halaman berikutnya"
-              className="grid h-9 w-9 cursor-pointer place-items-center rounded border border-outline bg-surface font-semibold text-ink hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-45"
+              className="grid h-10 w-10 cursor-pointer place-items-center rounded border border-outline bg-surface font-semibold text-ink hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-45"
             >
               ›
             </button>
@@ -987,7 +938,7 @@ export default function PetugasPage() {
               disabled={safePage >= totalPages}
               onClick={() => setPage(totalPages)}
               aria-label="Halaman terakhir"
-              className="grid h-9 w-9 cursor-pointer place-items-center rounded border border-outline bg-surface font-semibold text-ink hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-45"
+              className="grid h-10 w-10 cursor-pointer place-items-center rounded border border-outline bg-surface font-semibold text-ink hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-45"
             >
               »
             </button>
@@ -1015,9 +966,7 @@ export default function PetugasPage() {
         <Modal title={`Profil Petugas — ${detailRow.nama}`} onClose={() => setDetailRow(null)}>
           <div className="space-y-4 text-sm">
             <div className="flex items-center gap-3">
-              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-primary-container text-base font-bold text-primary-onContainer">
-                {initials(detailRow.nama)}
-              </span>
+              <Avatar name={detailRow.nama} photo={detailRow.photo} size={64} />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-base font-semibold text-shell">{detailRow.nama}</span>
@@ -1033,7 +982,7 @@ export default function PetugasPage() {
               </div>
               <div>
                 <dt className="text-xs text-muted">Peran</dt>
-                <dd className="font-semibold">{ROLE_LABEL[detailRow.role]}</dd>
+                <dd className="font-semibold">{nameOfRole(detailRow.role, detailRow.divisi)}</dd>
               </div>
               <div>
                 <dt className="text-xs text-muted">Unit / Jenis</dt>
@@ -1041,7 +990,7 @@ export default function PetugasPage() {
               </div>
               <div>
                 <dt className="text-xs text-muted">Shift</dt>
-                <dd className="mt-0.5"><ShiftPill shift={detailRow.shift} /></dd>
+                <dd className="mt-0.5"><ShiftPill name={detailRow.shift} range={detailRow.shiftRange} /></dd>
               </div>
               <div className="col-span-2">
                 <dt className="text-xs text-muted">Area Tugas</dt>
@@ -1061,7 +1010,18 @@ export default function PetugasPage() {
               </div>
             </dl>
             {detailRow.user && (
-              <div className="flex justify-end">
+              <div className="flex flex-wrap justify-end gap-2">
+                {detailRow.photo && detailRow.id !== firebaseUser?.uid && (
+                  <button type="button" className="btn-secondary btn-sm" onClick={async () => {
+                    try {
+                      await removeProfilePhoto(detailRow.id, detailRow.photo, false);
+                      notify("Foto profil dihapus.");
+                      setDetailRow({ ...detailRow, photo: "" });
+                    } catch (e) {
+                      notify(errorText(e), "danger");
+                    }
+                  }}>Hapus foto</button>
+                )}
                 <button
                   type="button"
                   onClick={() => {

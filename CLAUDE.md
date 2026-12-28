@@ -29,18 +29,18 @@ Bila skill bertentangan, aturan ini yang menang:
   Tambahan yang tidak ada di gambar hanya Masuk dengan Google (cara mendaftar) dan Lapor Insiden di bawah daftar tugas Cleaning Service.
   Kepala halaman hanya memakai satu logo: perisai dan tulisan AKUSO.
   NIK, alamat, dan kontrak disimpan di `user_private` (hanya pemilik dan Manajer). Jangan pindahkan ke `users`.
-  Foto petugas diambil dari swafoto absen; foto lokasi dari laporan terakhir di titik itu. Jangan pakai foto contoh.
-  Animasi pembuka sekitar satu detik, dan `FortLoader` untuk memuat.
+  Foto petugas: `photoRef` (foto profil), kalau kosong swafoto absen; foto lokasi dari laporan terakhir di titik itu. Jangan pakai foto contoh.
+  Animasi pembuka 1,15 detik (`OpeningScreen`), bersambung ke `BrandLoading` di posisi yang sama; `FortLoader` untuk memuat.
   Merek: `AppLogo` minimal 32 dp dan tidak diubah bentuknya; tulisan AKUSO memakai gambar dari logo (`BrandName`, di web `AppName`). Navy 193F70, teal 217B91, hijau 39AD82, emas F5BD4D.
-- Acuan bentuk web Tera (bawaan): *tera* = cap tanda sah, *benteng* = denah berpojok. Cap benteng menandai laporan, garis waktu di Beranda
-  menunjukkan jam kunjungan (`Fort.tsx`, `DayTimeline.tsx`). Hijau laut tua, abu batu, dan kuning hanya untuk hal yang menunggu. Menu satu baris di atas.
-- Acuan bentuk web Biru: tabel publikasi statistik. Latar biru pucat, blok putih, kepala tabel biru, nomor kolom (1)(2)(3),
-  baris Jumlah, dan baris Sumber (`ColNumbers`, `Source`, `PointsTable.tsx`). Menu biru tua di samping, di HP di bawah.
-- Acuan bentuk web Klasik: rancangan web awal oleh Imelda Cyntia. Kepala biru, menu biru tua di samping, empat kartu angka berwarna,
-  grafik, peta absen, dan aktivitas (`BerandaKlasik.tsx`, `StaffMap.tsx`). Pertahankan gayanya; aturan daftar tanpa kartu tidak berlaku di sini.
-- Warna punya arti tetap: biru (di Android teal, di web Tera hijau laut tua) = tindakan, oranye/kuning = menunggu, hijau = selesai, merah = masalah. Status selalu ikon + teks.
-- Daftar memakai garis pemisah, bukan satu kartu per baris. Kotak bergaris hanya untuk isi yang berdiri sendiri. Android: sudut panel 16, tombol 12. Web BPS: sudut 3. Web Tera: sudut 10 untuk tombol, 18 untuk wadah. Web Klasik: 8 dan 12.
-- Huruf Android: Poppins untuk judul dan angka besar, Inter untuk teks. Web Tera: Instrument Sans. Web BPS: Archivo. Web Klasik: Plus Jakarta Sans. Huruf web paling kecil 13 px.
-- Web punya tiga tema: AKUSO (kode `tera`), Biru (kode `bps`), dan Klasik (`web/src/index.css`, `NavBars.tsx`). Setiap perubahan harus benar di ketiganya.
+- Web hanya punya satu tema (pemilik minta dua tema lain dihapus). Kepala navy ke teal, menu navy di samping, kartu angka berwarna, panel putih.
+  Kartu dan grafik (`Donut`, `KpiTrend`) harus bisa ditekan untuk menyaring atau membuka rinciannya. Pesan singkat memakai `notify`.
+  Angka selalu dari data sebenarnya; bila belum ada data tampilkan "–", jangan angka contoh. Data contoh hanya lewat Mode Demo.
+  Tabel lima kolom ke atas otomatis bersusun di HP (`useStackedTables`); beri kelas `no-stack` bila tidak cocok.
+- Peran: `OFFICER`, `SUPERVISOR`, `MANAGER` (tampil "Admin"), atau ID di `/roles`. Jangan membandingkan nama peran; pakai `can(hak)` dan `isField`.
+  Daftar hak ada di empat tempat dan harus sama: `firestore.rules`, `web/src/lib/access.ts`, `Access` di `Models.kt`, `functions/push.js`.
+- Jenis shift ada di `/shift_types`; golongan pagi, sore, malam dihitung dari jam mulainya, bukan namanya.
+- Warna punya arti tetap: teal = tindakan, oranye/kuning = menunggu, hijau = selesai, merah = masalah. Status selalu ikon + teks.
+- Daftar memakai garis pemisah, bukan satu kartu per baris. Kotak bergaris hanya untuk isi yang berdiri sendiri. Android: sudut panel 16, tombol 12. Web: 8 untuk tombol, 16 untuk wadah.
+- Huruf Android: Poppins untuk judul dan angka besar, Inter untuk teks. Web sama. Huruf web paling kecil 13 px.
 - Lihat hasil render di ukuran HP, tablet (768), dan laptop sebelum menyatakan selesai.
   Isi halaman memakai titik pergantian menurut lebar ruang isi (`@2xl:` dan seterusnya), bukan lebar layar (`lg:`).

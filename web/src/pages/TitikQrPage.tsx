@@ -1,9 +1,9 @@
+import { useSearchParams } from "react-router-dom";
 import { useEffect, useMemo, useState } from "react";
 import { collection, deleteDoc, doc } from "firebase/firestore";
 import { Circle, CircleMarker, MapContainer, Popup } from "react-leaflet";
 import { db } from "../lib/firebase";
 import { useAuth } from "../lib/AuthContext";
-import { useTheme } from "../lib/theme";
 import { useDemoMode } from "../lib/demoMode";
 import { getDemoData } from "../data/dummyData";
 import { useCollection } from "../lib/hooks/useCollection";
@@ -38,19 +38,8 @@ interface QrRow {
   isSim?: boolean;
 }
 
-const SIM_POINTS: QrRow[] = [
-  { id: "sim-qr-1", qrCode: "RKU-001", title: "R. Kerja Subbag Umum", area: "Lantai 1", division: "CLEANING", radiusMeters: 50, latitude: -3.865421, longitude: 102.487693, active: true, createdLabel: "10 Des 2026, 14:20 WIB", updatedLabel: "15 Des 2026, 09:10 WIB", isSim: true },
-  { id: "sim-qr-2", qrCode: "TL1-008", title: "Toilet Lantai 1", area: "Lantai 1", division: "CLEANING", radiusMeters: 50, latitude: -3.86548, longitude: 102.48772, active: true, createdLabel: "10 Des 2026, 14:25 WIB", updatedLabel: "15 Des 2026, 09:12 WIB", isSim: true },
-  { id: "sim-qr-3", qrCode: "KOR-004", title: "Koridor Lantai 1", area: "Lantai 1", division: "CLEANING", radiusMeters: 50, latitude: -3.86539, longitude: 102.48765, active: true, createdLabel: "10 Des 2026, 14:30 WIB", updatedLabel: "15 Des 2026, 09:15 WIB", isSim: true },
-  { id: "sim-qr-4", qrCode: "RRT-017", title: "Ruang Rapat", area: "Lantai 2", division: "CLEANING", radiusMeters: 50, latitude: -3.86544, longitude: 102.48762, active: true, createdLabel: "10 Des 2026, 14:35 WIB", updatedLabel: "15 Des 2026, 09:18 WIB", isSim: true },
-  { id: "sim-qr-5", qrCode: "PRK-002", title: "Area Parkir", area: "Halaman Depan", division: "SECURITY", radiusMeters: 50, latitude: -3.86552, longitude: 102.48778, active: true, createdLabel: "10 Des 2026, 14:40 WIB", updatedLabel: "15 Des 2026, 09:20 WIB", isSim: true },
-  { id: "sim-qr-6", qrCode: "GRT-001", title: "Gerbang Utama", area: "Pos Depan", division: "SECURITY", radiusMeters: 50, latitude: -3.86556, longitude: 102.48781, active: true, createdLabel: "10 Des 2026, 14:45 WIB", updatedLabel: "15 Des 2026, 09:22 WIB", isSim: true },
-  { id: "sim-qr-7", qrCode: "HLM-003", title: "Halaman Belakang", area: "Area Belakang", division: "SECURITY", radiusMeters: 50, latitude: -3.86531, longitude: 102.48758, active: true, createdLabel: "10 Des 2026, 14:50 WIB", updatedLabel: "15 Des 2026, 09:25 WIB", isSim: true },
-  { id: "sim-qr-8", qrCode: "ARS-016", title: "Ruang Arsip", area: "Lantai 2", division: "CLEANING", radiusMeters: 50, latitude: -3.86536, longitude: 102.48774, active: false, createdLabel: "10 Des 2026, 14:55 WIB", updatedLabel: "15 Des 2026, 09:30 WIB", isSim: true },
-];
-
 const SimBadge = () => (
-  <span className="inline-flex items-center rounded border border-outline bg-surface-2 px-1.5 py-px text-[11px] font-semibold uppercase leading-4 tracking-wide text-muted">
+  <span className="inline-flex items-center rounded border border-outline bg-surface-2 px-1.5 py-px text-[13px] font-semibold uppercase leading-4 tracking-wide text-muted">
     Data Simulasi
   </span>
 );
@@ -70,11 +59,11 @@ function SummaryCard({
 }) {
   return (
     <div className={`flex items-center gap-3 rounded-xl border p-3.5 shadow-sm ${cardClass}`}>
-      <span className={`grid h-11 w-11 shrink-0 place-items-center rounded-xl text-white shadow-sm ${iconBg}`}>
+      <span className={`hidden @xl:grid h-11 w-11 shrink-0 place-items-center rounded-xl text-white shadow-sm ${iconBg}`}>
         <Icon name={icon} size={22} />
       </span>
       <div className="min-w-0">
-        <div className="truncate text-[12.5px] font-semibold text-ink/80">{label}</div>
+        <div className="text-[13px] font-semibold leading-4 text-ink/80">{label}</div>
         <div className="mt-0.5 font-head text-[20px] font-bold leading-6 tabular-nums text-shell">{count} titik</div>
       </div>
     </div>
@@ -122,14 +111,14 @@ function QrImage({ code, size }: { code: string; size: number }) {
 function UnitBadge({ division }: { division: Division }) {
   if (division === "SECURITY") {
     return (
-      <span className="inline-flex items-center gap-1 rounded-md bg-[#E3EFFC] px-2 py-0.5 text-[12px] font-semibold text-[#19539E]">
+      <span className="inline-flex items-center gap-1 rounded-md bg-[#E3EFFC] px-2 py-0.5 text-[13px] font-semibold text-[#19539E]">
         <Icon name="shield" size={13} />
         Security
       </span>
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 rounded-md bg-[#E3F5FA] px-2 py-0.5 text-[12px] font-semibold text-primary">
+    <span className="inline-flex items-center gap-1 rounded-md bg-[#E3F5FA] px-2 py-0.5 text-[13px] font-semibold text-primary">
       <Icon name="sparkle" size={13} />
       Cleaning
     </span>
@@ -138,7 +127,6 @@ function UnitBadge({ division }: { division: Division }) {
 
 export default function TitikQrPage() {
   const { firebaseUser } = useAuth();
-  const [theme] = useTheme();
   const [demoMode] = useDemoMode();
   const demo = useMemo(() => (demoMode ? getDemoData() : null), [demoMode]);
   const office = useOfficeConfig();
@@ -146,11 +134,10 @@ export default function TitikQrPage() {
   const { data, loading, error } = useCollection<CheckpointDoc>(() => collection(db, COLLECTIONS.checkpoints), []);
 
   const [division, setDivision] = useState<"ALL" | Division>("ALL");
-  const [search, setSearch] = useState("");
+  const [search, setSearch] = useState(useSearchParams()[0].get("cari") ?? "");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(8);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [showSim, setShowSim] = useState(false);
 
   const [form, setForm] = useState<{ editing: Point | null } | null>(null);
   const [print, setPrint] = useState<Point | "ALL" | null>(null);
@@ -160,10 +147,9 @@ export default function TitikQrPage() {
 
   useEffect(() => {
     setPage(1);
-  }, [division, search, pageSize, showSim]);
+  }, [division, search, pageSize]);
 
   const rawPoints = demo ? demo.checkpoints : data;
-  const isLoading = demo ? false : loading;
 
   const liveRows = useMemo<QrRow[]>(() => {
     return [...rawPoints]
@@ -185,8 +171,7 @@ export default function TitikQrPage() {
       }));
   }, [rawPoints, office.geofenceRadiusMeters, demo]);
 
-  const usingSim = !demo && !isLoading && liveRows.length === 0 && showSim;
-  const activeRows = usingSim ? SIM_POINTS : liveRows;
+  const activeRows = liveRows;
 
   const filteredRows = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -208,11 +193,11 @@ export default function TitikQrPage() {
   const selected = filteredRows.find((r) => r.id === selectedId) ?? pagedRows[0] ?? activeRows[0] ?? null;
 
   // Ringkasan 5 kartu
-  const totalCount = usingSim ? 24 : activeRows.length;
-  const activeCount = usingSim ? 22 : activeRows.filter((r) => r.active).length;
-  const inactiveCount = usingSim ? 2 : activeRows.filter((r) => !r.active).length;
-  const csCount = usingSim ? 14 : activeRows.filter((r) => r.division === "CLEANING").length;
-  const secCount = usingSim ? 10 : activeRows.filter((r) => r.division === "SECURITY").length;
+  const totalCount = activeRows.length;
+  const activeCount = activeRows.filter((r) => r.active).length;
+  const inactiveCount = activeRows.filter((r) => !r.active).length;
+  const csCount = activeRows.filter((r) => r.division === "CLEANING").length;
+  const secCount = activeRows.filter((r) => r.division === "SECURITY").length;
 
   const center = useMemo<[number, number]>(() => [office.latitude, office.longitude], [office.latitude, office.longitude]);
   const mapMarkers = useMemo(
@@ -264,11 +249,8 @@ export default function TitikQrPage() {
           </span>
           <div className="min-w-0">
             <h1>
-              Titik QR <span className="text-[16px] font-normal text-muted sm:text-[18px]">(Checkpoint Pekerjaan)</span>
+              Titik QR
             </h1>
-            <p className="mt-0.5 text-sm text-muted">
-              Pengelolaan lokasi, QR, dan geofence titik pekerjaan Cleaning Service &amp; Security
-            </p>
           </div>
         </div>
 
@@ -304,18 +286,6 @@ export default function TitikQrPage() {
 
       {error && <Notice tone="warning">Data titik QR gagal dimuat. Muat ulang halaman.</Notice>}
       {failed && <Notice tone="danger">{failed}</Notice>}
-
-      {usingSim && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-outline bg-surface-2 px-4 py-2.5 text-sm">
-          <span className="flex flex-wrap items-center gap-2 text-ink">
-            <SimBadge />
-            <span>Menampilkan contoh data Titik QR karena belum ada checkpoint live di Firestore.</span>
-          </span>
-          <button type="button" onClick={() => setShowSim(false)} className="tap text-sm font-semibold text-primary">
-            Kembali ke data live
-          </button>
-        </div>
-      )}
 
       {/* 5 Kartu Ringkasan */}
       <div className="grid grid-cols-2 gap-3 @xl:grid-cols-3 @5xl:grid-cols-5">
@@ -398,18 +368,10 @@ export default function TitikQrPage() {
             <Empty>
               {activeRows.length === 0 ? (
                 <div className="space-y-3">
-                  <p>Belum ada titik QR di Firestore.</p>
+                  <p>Belum ada titik QR .</p>
                   <div className="flex flex-wrap justify-center gap-3">
                     <button type="button" onClick={() => setForm({ editing: null })} className="btn-primary btn-sm">
                       + Tambah Titik QR
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setShowSim(true)}
-                      className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-md border border-outline bg-surface px-4 text-sm font-semibold text-shell hover:bg-surface-2"
-                    >
-                      <Icon name="eye" size={16} />
-                      Pratinjau Data Simulasi
                     </button>
                   </div>
                 </div>
@@ -422,7 +384,7 @@ export default function TitikQrPage() {
               <table className="table-flat !text-[13px]">
                 <caption className="sr-only">Daftar titik QR checkpoint</caption>
                 <thead>
-                  <tr className={theme === "tera" ? "bg-surface-2 [&>th]:!border-b [&>th]:!border-outline-variant [&>th]:!py-2.5 [&>th]:!font-semibold [&>th]:!text-shell" : ""}>
+                  <tr className="bg-surface-2 [&>th]:!border-b [&>th]:!border-outline-variant [&>th]:!py-2.5 [&>th]:!font-semibold [&>th]:!text-shell">
                     <th scope="col" className="w-10 text-center">No</th>
                     <th scope="col" className="w-12 text-center">QR</th>
                     <th scope="col">Kode QR</th>
@@ -449,7 +411,7 @@ export default function TitikQrPage() {
                         <td className="whitespace-nowrap font-semibold tabular-nums text-shell">{row.qrCode}</td>
                         <th scope="row" className="!font-semibold">
                           <div className="text-ink">{row.title}</div>
-                          <div className="text-[11.5px] font-normal text-muted">{row.area}</div>
+                          <div className="text-[13px] font-normal text-muted">{row.area}</div>
                         </th>
                         <td className="whitespace-nowrap">
                           <UnitBadge division={row.division} />
@@ -462,12 +424,12 @@ export default function TitikQrPage() {
                         </td>
                         <td className="whitespace-nowrap">
                           {row.active ? (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-success px-2.5 py-0.5 text-[11.5px] font-semibold text-white">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-success px-2.5 py-0.5 text-[13px] font-semibold text-white">
                               <Icon name="tick" size={12} />
                               Aktif
                             </span>
                           ) : (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-surface-high px-2.5 py-0.5 text-[11.5px] font-semibold text-muted">
+                            <span className="inline-flex items-center gap-1 rounded-full bg-surface-high px-2.5 py-0.5 text-[13px] font-semibold text-muted">
                               Tidak Aktif
                             </span>
                           )}
@@ -480,7 +442,7 @@ export default function TitikQrPage() {
                               onClick={() => row.point && setForm({ editing: row.point })}
                               aria-label={`Ubah ${row.title}`}
                               title="Ubah titik"
-                              className="grid h-8 w-8 cursor-pointer place-items-center rounded text-[#1D63B8] hover:bg-[#E3EFFC] disabled:cursor-not-allowed disabled:opacity-35"
+                              className="grid h-10 w-10 cursor-pointer place-items-center rounded text-[#1D63B8] hover:bg-[#E3EFFC] disabled:cursor-not-allowed disabled:opacity-35"
                             >
                               <Icon name="edit" size={16} />
                             </button>
@@ -489,7 +451,7 @@ export default function TitikQrPage() {
                               onClick={() => (row.point ? setPrint(row.point) : window.print())}
                               aria-label={`Cetak QR ${row.title}`}
                               title="Cetak QR"
-                              className="grid h-8 w-8 cursor-pointer place-items-center rounded text-primary hover:bg-primary-container"
+                              className="grid h-10 w-10 cursor-pointer place-items-center rounded text-primary hover:bg-primary-container"
                             >
                               <Icon name="print" size={16} />
                             </button>
@@ -499,7 +461,7 @@ export default function TitikQrPage() {
                               onClick={() => row.point && setConfirmDelete(row.point)}
                               aria-label={`Hapus ${row.title}`}
                               title="Hapus titik"
-                              className="grid h-8 w-8 cursor-pointer place-items-center rounded text-danger hover:bg-danger-container disabled:cursor-not-allowed disabled:opacity-35"
+                              className="grid h-10 w-10 cursor-pointer place-items-center rounded text-danger hover:bg-danger-container disabled:cursor-not-allowed disabled:opacity-35"
                             >
                               <Icon name="trash" size={16} />
                             </button>
@@ -518,7 +480,7 @@ export default function TitikQrPage() {
             <div className="tabular-nums text-muted">
               Menampilkan <span className="font-semibold text-ink">{showFrom} – {showTo}</span> dari{" "}
               <span className="font-semibold text-ink">{totalItems}</span> data
-              {usingSim && <span className="ml-2"><SimBadge /></span>}
+              
             </div>
             <div className="flex items-center gap-1">
               <button
@@ -526,7 +488,7 @@ export default function TitikQrPage() {
                 disabled={safePage <= 1}
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                 aria-label="Halaman sebelumnya"
-                className="grid h-8 w-8 cursor-pointer place-items-center rounded border border-outline bg-surface font-semibold disabled:opacity-45"
+                className="grid h-10 w-10 cursor-pointer place-items-center rounded border border-outline bg-surface font-semibold disabled:opacity-45"
               >
                 ‹
               </button>
@@ -535,7 +497,7 @@ export default function TitikQrPage() {
                   key={n}
                   type="button"
                   onClick={() => setPage(n)}
-                  className={`grid h-8 min-w-[32px] cursor-pointer place-items-center rounded border px-2 font-semibold tabular-nums ${
+                  className={`grid h-10 min-w-[40px] cursor-pointer place-items-center rounded border px-2 font-semibold tabular-nums ${
                     n === safePage ? "border-shell bg-shell text-white" : "border-outline bg-surface text-ink"
                   }`}
                 >
@@ -547,7 +509,7 @@ export default function TitikQrPage() {
                 disabled={safePage >= totalPages}
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                 aria-label="Halaman berikutnya"
-                className="grid h-8 w-8 cursor-pointer place-items-center rounded border border-outline bg-surface font-semibold disabled:opacity-45"
+                className="grid h-10 w-10 cursor-pointer place-items-center rounded border border-outline bg-surface font-semibold disabled:opacity-45"
               >
                 ›
               </button>
@@ -623,7 +585,7 @@ export default function TitikQrPage() {
                   ))}
                 </MapContainer>
               </div>
-              <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-muted">
+              <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-muted">
                 <span className="flex items-center gap-1.5">
                   <span className="h-2.5 w-2.5 rounded-full bg-danger" />
                   Lokasi Kantor
@@ -652,12 +614,12 @@ export default function TitikQrPage() {
                   <QrImage code={selected.qrCode} size={132} />
                   <div className="w-full rounded-lg bg-shell px-3 py-2 text-white">
                     <div className="text-[13.5px] font-bold tabular-nums">{selected.qrCode}</div>
-                    <div className="truncate text-[11.5px] text-white/85">{selected.title}</div>
+                    <div className="truncate text-[13px] text-white/85">{selected.title}</div>
                   </div>
                   <button
                     type="button"
                     onClick={() => (selected.point ? setPrint(selected.point) : window.print())}
-                    className="inline-flex min-h-[38px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-outline bg-surface px-3 text-[13px] font-semibold text-shell hover:bg-surface-2"
+                    className="inline-flex min-h-[40px] w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-outline bg-surface px-3 text-[13px] font-semibold text-shell hover:bg-surface-2"
                   >
                     <Icon name="print" size={16} />
                     Cetak QR
@@ -674,7 +636,7 @@ export default function TitikQrPage() {
                 <h2 className="!text-[14px] !text-white">Detail Titik</h2>
               </div>
               {selected ? (
-                <div className="flex flex-1 flex-col justify-between gap-3 p-3.5 text-[12.5px]">
+                <div className="flex flex-1 flex-col justify-between gap-3 p-3.5 text-[13px]">
                   <dl className="space-y-2">
                     <div className="flex items-start justify-between gap-2">
                       <dt className="text-muted">Koordinat</dt>

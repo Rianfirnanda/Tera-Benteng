@@ -1,15 +1,16 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { Link, Outlet, useLocation } from "react-router-dom";
 import { collection, query, where } from "firebase/firestore";
 import { db } from "../lib/firebase";
 import { useAuth } from "../lib/AuthContext";
-import { useTheme } from "../lib/theme";
 import { useDemoMode } from "../lib/demoMode";
 import { useCollection } from "../lib/hooks/useCollection";
 import { COLLECTIONS, type ExecutionLogDoc, type IncidentTicketDoc } from "../lib/types";
 import { NAV_ITEMS } from "../nav";
 import Icon from "./Icon";
 import { TeraBars } from "./NavBars";
+import QuickSearch from "./QuickSearch";
+import { onToast, type ToastMessage } from "../lib/toast";
 
 function getBrowserNotifPermission(): NotificationPermission | "unsupported" {
   if (typeof window === "undefined" || !("Notification" in window)) return "unsupported";
@@ -34,12 +35,29 @@ function showBrowserNotification(title: string, body: string, tag: string) {
   }
 }
 
-/** Semua tema (Tera / BPS / Klasik) menggunakan kerangka Header + Sidebar 9 menu Brand Guideline. */
-const FRAME = {
-  tera: { Bars: TeraBars, className: "md:grid md:grid-cols-[auto_minmax(0,1fr)] md:grid-rows-[auto_minmax(0,1fr)]" },
-  bps: { Bars: TeraBars, className: "md:grid md:grid-cols-[auto_minmax(0,1fr)] md:grid-rows-[auto_minmax(0,1fr)]" },
-  klasik: { Bars: TeraBars, className: "md:grid md:grid-cols-[auto_minmax(0,1fr)] md:grid-rows-[auto_minmax(0,1fr)]" },
-};
+/** Di HP, tabel berkolom banyak ditampilkan bersusun; judul kolomnya ditempel ke tiap sel. */
+function useStackedTables(root: RefObject<HTMLElement>) {
+  useEffect(() => {
+    const el = root.current;
+    if (!el) return;
+    let queued = 0;
+    const label = () => {
+      queued = 0;
+      el.querySelectorAll<HTMLTableElement>("table.table-flat:not(.no-stack)").forEach((table) => {
+        const heads = [...table.querySelectorAll("thead th")].map((h) => h.textContent?.trim() ?? "");
+        if (heads.length < 5) return;
+        table.dataset.stack = "";
+        table.querySelectorAll<HTMLTableRowElement>("tbody tr").forEach((row) => {
+          if (row.cells.length === heads.length) [...row.cells].forEach((c, i) => c.dataset.label !== heads[i] && (c.dataset.label = heads[i]!));
+        });
+      });
+    };
+    const watch = new MutationObserver(() => (queued ||= requestAnimationFrame(label)));
+    watch.observe(el, { childList: true, subtree: true });
+    label();
+    return () => { watch.disconnect(); cancelAnimationFrame(queued); };
+  }, [root]);
+}
 
 /** Diingat supaya pertanyaan notifikasi tidak muncul terus. */
 const NOTIF_LATER = "tb_notif_later";
@@ -53,13 +71,13 @@ interface LiveToast {
 }
 
 export default function DashboardLayout() {
-  const { profile, role, logout } = useAuth();
+  const { profile, role, can, nameOfRole, logout } = useAuth();
   const { pathname } = useLocation();
   const [toast, setToast] = useState<LiveToast | null>(null);
   const [notifPerm, setNotifPerm] = useState<NotificationPermission | "unsupported">(
     getBrowserNotifPermission,
   );
-  const items = NAV_ITEMS.filter((i) => role && i.roles.includes(role));
+  const items = NAV_ITEMS.filter((i) => can(i.need));
 
   // Real-time counter untuk badge sidebar, lonceng notifikasi, toast, & Web Notification
   const openIncidents = useCollection<IncidentTicketDoc>(
@@ -70,8 +88,8 @@ export default function DashboardLayout() {
     () => query(collection(db, COLLECTIONS.executionLogs), where("verificationStatus", "==", "PENDING")),
     [],
   );
-  const incidentCount = openIncidents.data.length;
-  const pendingCount = pendingAudits.data.length;
+  const incidentCount = can("incidents") ? openIncidents.data.length : 0;
+  const pendingCount = can("reports") ? pendingAudits.data.length : 0;
   const totalNotifCount = incidentCount + pendingCount;
 
   // Sinkronkan judul tab browser dengan halaman aktif dan jumlah notifikasi
@@ -88,7 +106,7 @@ export default function DashboardLayout() {
     const currentIds = new Set(openIncidents.data.map((d) => d.id));
     if (prevIncidentIds.current !== null) {
       const newest = openIncidents.data.find((d) => !prevIncidentIds.current!.has(d.id));
-      if (newest) {
+      if (newest && can("incidents")) {
         const urgent = newest.priority === "SOS";
         const title = urgent ? `Darurat: ${newest.title}` : newest.title;
         const body = `${newest.location}, ${newest.pelaporNama}`;
@@ -112,20 +130,41 @@ export default function DashboardLayout() {
     setAsked(true);
   };
 
-  const [theme] = useTheme();
   const [demoMode, setDemoMode] = useDemoMode();
-  const { Bars, className } = FRAME[theme];
+  const [searching, setSearching] = useState(false);
+  const [notes, setNotes] = useState<(ToastMessage & { id: number })[]>([]);
+  useEffect(() => onToast((m) => {
+    const id = Date.now() + Math.random();
+    setNotes((all) => [...all.slice(-1), { ...m, id }]);
+    window.setTimeout(() => setNotes((all) => all.filter((x) => x.id !== id)), 5000);
+  }), []);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setSearching(true);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  // Halaman baru selalu dibuka dari atas.
+  const mainRef = useRef<HTMLElement>(null);
+  useStackedTables(mainRef);
+  useEffect(() => {
+    if (mainRef.current) mainRef.current.scrollTop = 0;
+  }, [pathname]);
   const badges: Record<string, number> = demoMode
     ? { "/kejadian": 2, "/laporan-tugas": 3 }
     : { "/kejadian": incidentCount, "/laporan-tugas": pendingCount };
 
   return (
-    <div className={`print-unclip flex h-[100dvh] flex-col overflow-hidden bg-canvas ${className}`}>
+    <div className={`print-unclip flex h-[100dvh] flex-col overflow-hidden bg-canvas md:grid md:grid-cols-[auto_minmax(0,1fr)] md:grid-rows-[auto_minmax(0,1fr)]`}>
       <a href="#main-content" className="skip-link no-print">Lewati ke isi utama</a>
-      <Bars items={items} badges={badges} name={profile?.nama ?? ""} role={role === "MANAGER" ? "Manajer" : "Supervisor"} onLogout={logout} />
+      <TeraBars items={items} badges={badges} name={profile?.nama ?? ""} role={role ? nameOfRole(role) : ""} photo={profile?.photoRef} onSearch={() => setSearching(true)} onLogout={logout} />
 
       {/* Tata letak halaman mengikuti lebar ruang isi (@container), bukan lebar layar. */}
-      <main id="main-content" tabIndex={-1} className="print-unclip min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden p-4 focus:outline-none md:p-6 xl:px-8">
+      <main ref={mainRef} id="main-content" tabIndex={-1} className="print-unclip min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden p-4 focus:outline-none md:p-6 xl:px-8">
         <div className="mx-auto w-full max-w-[1680px] @container print:max-w-none">
           {demoMode && (
             <div
@@ -133,17 +172,17 @@ export default function DashboardLayout() {
               className="no-print mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#F5DDA7] bg-[#FFF8E6] px-4 py-2 text-[13px] text-[#7A4E04]"
             >
               <span className="flex flex-wrap items-center gap-2">
-                <span className="rounded bg-warning px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-shell">
-                  DATA SIMULASI
+                <span className="rounded bg-warning px-2 py-0.5 text-[13px] font-semibold text-shell">
+                  Mode Demo
                 </span>
-                <span>Mode Demo aktif — seluruh metrik, grafik, peta, dan tabel menampilkan data contoh (client-side, tidak mengubah Firestore).</span>
+                <span>Yang tampil adalah data contoh, bukan data sebenarnya.</span>
               </span>
               <button
                 type="button"
                 onClick={() => setDemoMode(false)}
-                className="cursor-pointer rounded-md bg-shell px-3 py-1 text-xs font-semibold text-white hover:bg-primary"
+                className="cursor-pointer min-h-[40px] rounded bg-shell px-4 text-sm font-semibold text-white hover:bg-primary"
               >
-                Kembali ke Data Live
+                Matikan
               </button>
             </div>
           )}
@@ -159,6 +198,15 @@ export default function DashboardLayout() {
           <Outlet />
         </div>
       </main>
+
+      {searching && <QuickSearch items={items} onClose={() => setSearching(false)} />}
+      <div aria-live="polite" className="no-print pointer-events-none fixed inset-x-4 bottom-20 z-50 flex flex-col items-center gap-2 md:bottom-6">
+        {notes.map((n) => (
+          <div key={n.id} className={`toast-in flex max-w-md items-center gap-2 rounded px-4 py-3 text-sm font-semibold text-white shadow-lg ${n.tone === "danger" ? "bg-danger" : "bg-shell"}`}>
+            <Icon name={n.tone === "danger" ? "error" : "check"} size={18} />{n.text}
+          </div>
+        ))}
+      </div>
 
       {toast && (
         <div

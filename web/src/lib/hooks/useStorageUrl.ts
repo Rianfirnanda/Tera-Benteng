@@ -22,6 +22,9 @@ export function isAndroidLocalPath(path: string): boolean {
   );
 }
 
+/** URL yang sudah pernah diambil, supaya foto yang sama tidak diminta berulang. */
+const known = new Map<string, string>();
+
 /**
  * Ubah referensi foto dari Firestore menjadi URL siap tampil:
  * - URL `https://` / `http://` / `data:` → langsung dipakai.
@@ -59,10 +62,17 @@ export function useStorageUrl(path?: string | null): StorageUrlState {
       return;
     }
 
+    const cached = known.get(clean);
+    if (cached) {
+      setState({ url: cached, loading: false, error: null, isLocalDevicePath: false });
+      return;
+    }
+
     let cancelled = false;
     setState({ url: null, loading: true, error: null, isLocalDevicePath: false });
     getDownloadURL(ref(storage, clean))
       .then((u) => {
+        known.set(clean, u);
         if (!cancelled) {
           setState({ url: u, loading: false, error: null, isLocalDevicePath: false });
         }

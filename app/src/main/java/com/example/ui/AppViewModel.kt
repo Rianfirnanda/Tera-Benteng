@@ -1,5 +1,8 @@
 package com.example.ui
 
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.withTimeoutOrNull
+import com.example.data.firebase.RoleDoc
 import com.example.data.PrivateInfo
 import com.example.push.ShiftReminders
 import kotlinx.coroutines.flow.collectLatest
@@ -157,10 +160,22 @@ class SipantauSessionViewModel(
     private fun <T> Flow<T>.state(initial: T): StateFlow<T> =
         stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), initial)
 
-    val profileState: StateFlow<ProfileSessionState> = repository.observeUserProfile(currentUserId)
-        .map<_, ProfileSessionState> { doc ->
-            if (doc == null) ProfileSessionState.NeedsOnboarding else ProfileSessionState.Ready(doc.toDomain())
+    /** Daftar peran baru boleh dibaca setelah akun disetujui. */
+    private val roles: Flow<Map<String, RoleDoc>> = repository.observeUserProfile(currentUserId)
+        .map { it?.status == "ACTIVE" }.catch { emit(false) }.distinctUntilChanged()
+        .flatMapLatest { active ->
+            if (!active) flowOf(emptyMap())
+            else repository.observeRoles().catch { e ->
+                if (e is CancellationException) throw e
+                Log.w(TAG, "Gagal memuat peran", e)
+                emit(emptyMap())
+            }
         }
+
+    val profileState: StateFlow<ProfileSessionState> = combine(repository.observeUserProfile(currentUserId), roles) { doc, roles ->
+            if (doc == null) ProfileSessionState.NeedsOnboarding else ProfileSessionState.Ready(doc.toDomain(roles))
+        }
+        .map<ProfileSessionState, ProfileSessionState> { it }
         .catch { error ->
             if (error is CancellationException) throw error
             Log.w(TAG, "Gagal memuat profil", error)
@@ -168,18 +183,18 @@ class SipantauSessionViewModel(
         }
         .state(ProfileSessionState.Loading)
 
-    private data class Access(val division: Division, val isStaff: Boolean)
+    private data class Access(val division: Division, val isField: Boolean)
 
     /** Null sampai akun disetujui; server juga menolak data untuk akun yang belum aktif. */
     private val access: Flow<Access?> = profileState.map { state ->
-        (state as? ProfileSessionState.Ready)?.profile?.takeIf { it.isActive }?.let { Access(it.division, it.isStaff) }
+        (state as? ProfileSessionState.Ready)?.profile?.takeIf { it.isActive }?.let { Access(it.division, it.isField) }
     }.distinctUntilChanged()
 
     private val loadedParts = MutableStateFlow(emptySet<String>())
 
     private fun <T> forOfficer(label: String, build: (Division) -> Flow<List<T>>): StateFlow<List<T>> =
         access.flatMapLatest { a ->
-            if (a == null || a.isStaff) flowOf(emptyList()) else build(a.division).orEmptyOnError(label).onEach { loadedParts.update { it + label } }
+            if (a == null || !a.isField) flowOf(emptyList()) else build(a.division).orEmptyOnError(label).onEach { loadedParts.update { it + label } }
         }.state(emptyList())
 
     private val rawAttendance = forOfficer("absensi") { repository.observeAttendanceLogs(currentUserId) }
@@ -218,7 +233,7 @@ class SipantauSessionViewModel(
     }.state(emptyList())
 
     val privateInfo: StateFlow<PrivateInfo> = access.flatMapLatest { a ->
-        if (a == null || a.isStaff) flowOf(PrivateInfo())
+        if (a == null || !a.isField) flowOf(PrivateInfo())
         else repository.observePrivate(currentUserId).map { it?.toDomain() ?: PrivateInfo() }.catch { e ->
             if (e is CancellationException) throw e
             Log.w(TAG, "Gagal memuat data pribadi", e)
@@ -228,6 +243,18 @@ class SipantauSessionViewModel(
 
     suspend fun savePrivate(info: PrivateInfo): Result<Unit> =
         submit("Data pribadi tersimpan") { repository.savePrivate(currentUserId, info.nik, info.birth, info.phone, info.address) }
+
+    suspend fun saveProfilePhoto(localPath: String): Result<Unit> {
+        val old = profile()?.photoRef
+        return submit("Foto profil diganti") {
+            repository.saveProfilePhoto(currentUserId, upload(StorageUploadHelper.Folder.PROFILES, localPath)!!)
+        }.onSuccess { StorageUploadHelper.discard(old) }
+    }
+
+    suspend fun removeProfilePhoto(): Result<Unit> {
+        val old = profile()?.photoRef
+        return submit("Foto profil dihapus") { repository.saveProfilePhoto(currentUserId, "") }.onSuccess { StorageUploadHelper.discard(old) }
+    }
 
     init {
         // Pengingat mengikuti jadwal dan absen terbaru; dipasang ulang hanya bila rencananya berubah.
@@ -349,6 +376,14 @@ class SipantauSessionViewModel(
 
     suspend fun refreshLiveGps(): LiveGpsReading =
         LocationHelper.fetchLiveGpsStatus(appContext).also { _liveGpsReading.value = it }
+
+    suspend fun refresh() {
+        val ok = withTimeoutOrNull(8_000L) {
+            // Tandanya tetap terlihat sebentar walau jawabannya datang seketika.
+            coroutineScope { launch { delay(500L) }; runCatching { repository.refresh(currentUserId) }.onFailure { if (it is CancellationException) throw it }.isSuccess }
+        } ?: false
+        if (!ok) _feedbackMessage.value = "Belum tersambung. Periksa internet, lalu tarik lagi."
+    }
 
     fun bindCurrentDevice() {
         viewModelScope.launch {

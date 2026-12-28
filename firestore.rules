@@ -3,12 +3,11 @@ rules_version = '2';
 // ===============================================================
 // Assumed Data Model & RBAC (Tera Benteng)
 // ===============================================================
-// Roles stored in /users/{uid}:
-//   - OFFICER: Android field officer (owner-scoped access only)
-//   - SUPERVISOR: Active web dashboard staff (read all 7 collections,
-//                 manage checkpoints, verify execution_logs, resolve incident_tickets)
-//   - MANAGER: Active web dashboard admin (all SUPERVISOR permissions +
-//              create/update users, manage shift_schedules)
+// Peran di /users/{uid}.role:
+//   - MANAGER (Admin): semua hak, satu-satunya yang mengatur peran.
+//   - SUPERVISOR: hak bawaan di supervisorDefaults(), bisa diubah lewat roles/SUPERVISOR.
+//   - OFFICER (Petugas): hanya datanya sendiri.
+//   - ID lain: peran buatan Admin di /roles/{id} dengan daftar `permissions`.
 // Collections:
 //   1. users/{userId}
 //   2. checkpoints/{cpId}
@@ -20,9 +19,10 @@ rules_version = '2';
 //   8. app_config/{configId} (office_geofence: shared GPS & geofence config)
 //   9. broadcast_notifications/{notifId} (custom push broadcasts from staff to officers)
 //  10. device_tokens/{installId} (token FCM per HP, tulis-saja dari aplikasi)
-//  11. user_private/{uid} (NIK, alamat, kontrak: hanya pemilik dan Manajer)
+//  11. user_private/{uid} (NIK, alamat, kontrak: hanya pemilik dan Admin)
+//  13. roles/{roleId}, 14. shift_types/{id} (jenis shift buatan sendiri)
 //  12. system_alerts/{id} (penanda peringatan terkirim, hanya Cloud Functions)
-// Status akun: PENDING (baru daftar) -> ACTIVE (disetujui Manajer) -> INACTIVE
+// Status akun: PENDING (baru daftar) -> ACTIVE (disetujui Admin) -> INACTIVE
 // ===============================================================
 
 service cloud.firestore {
@@ -45,28 +45,41 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
     }
 
-    function isActiveStaff(roles) {
-      return isSignedIn()
-        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
-        && userDoc().status == 'ACTIVE'
-        && userDoc().role in roles;
-    }
-
     // Petugas maupun pengawas yang akunnya sudah disetujui dan tidak dinonaktifkan.
     function isActiveUser() {
-      return isActiveStaff(['OFFICER', 'SUPERVISOR', 'MANAGER']);
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && userDoc().status == 'ACTIVE';
     }
 
-    function isActiveSecurity() {
-      return isActiveStaff(['OFFICER']) && userDoc().divisi == 'SECURITY';
+    function rolePath() {
+      return /databases/$(database)/documents/roles/$(userDoc().role);
     }
 
-    function isSupervisorOrManager() {
-      return isActiveStaff(['SUPERVISOR', 'MANAGER']);
+    function supervisorDefaults() {
+      return ['monitor', 'reports', 'incidents', 'guests', 'broadcast', 'points', 'recap'];
     }
 
     function isManager() {
-      return isActiveStaff(['MANAGER']);
+      return isActiveUser() && userDoc().role == 'MANAGER';
+    }
+
+    function can(permission) {
+      return isActiveUser() && (
+        userDoc().role == 'MANAGER'
+        || (userDoc().role != 'OFFICER' && (
+          exists(rolePath())
+            ? permission in get(rolePath()).data.permissions
+            : userDoc().role == 'SUPERVISOR' && permission in supervisorDefaults()
+        ))
+      );
+    }
+
+    // Security yang bertugas di lapangan: Petugas, atau peran buatan yang ikut absen.
+    function isActiveSecurity() {
+      return isActiveUser() && userDoc().divisi == 'SECURITY'
+        && (userDoc().role == 'OFFICER'
+          || (exists(rolePath()) && get(rolePath()).data.field == true));
     }
 
     function isValidId(id) {
@@ -134,14 +147,15 @@ service cloud.firestore {
         && d.keys().hasOnly([
           'userId', 'nip', 'nama', 'email', 'divisi', 'role', 'jabatan',
           'siteId', 'siteName', 'shiftCode', 'shiftTimeRange', 'zoneName',
-          'supervisorName', 'deviceId', 'status', 'createdAt', 'updatedAt'
+          'supervisorName', 'deviceId', 'status', 'photoRef', 'createdAt', 'updatedAt'
         ])
+        && (!('photoRef' in d) || d.photoRef == '' || (d.photoRef is string && d.photoRef.size() <= 300 && d.photoRef.split('/')[0] == 'profiles' && d.photoRef.split('/')[1] == userId))
         && d.userId == userId
         && d.nip is string && d.nip.size() >= 2 && d.nip.size() <= 40
         && d.nama is string && d.nama.size() >= 2 && d.nama.size() <= 100
         && d.email is string && d.email.size() >= 3 && d.email.size() <= 120
         && d.divisi in ['CLEANING', 'SECURITY']
-        && d.role in ['OFFICER', 'SUPERVISOR', 'MANAGER']
+        && d.role is string && d.role.matches('^[A-Za-z0-9_-]{2,60}$')
         && d.jabatan is string && d.jabatan.size() >= 2 && d.jabatan.size() <= 80
         && d.siteId is string && d.siteId.size() >= 2 && d.siteId.size() <= 60
         && d.siteName is string && d.siteName.size() >= 2 && d.siteName.size() <= 120
@@ -367,13 +381,13 @@ service cloud.firestore {
         && d.priority in ['NORMAL', 'URGENT']
         && d.senderUid is string && d.senderUid == request.auth.uid
         && d.senderName is string && d.senderName.size() >= 2 && d.senderName.size() <= 100
-        && d.senderRole in ['SUPERVISOR', 'MANAGER']
+        && d.senderRole == userDoc().role
         && d.createdAt is timestamp && d.createdAt <= request.time;
     }
 
     match /users/{userId} {
-      allow get: if isOwner(userId) || isSupervisorOrManager();
-      allow list: if isSupervisorOrManager();
+      allow get: if isOwner(userId) || can('monitor');
+      allow list: if can('monitor');
       allow create: if isValidId(userId)
         && isValidUserProfile(incoming(), userId)
         && (
@@ -392,17 +406,30 @@ service cloud.firestore {
         && isValidUserProfile(incoming(), userId)
         && (
           (
-            // Petugas hanya boleh mengikat HP saat belum terikat; ganti HP harus direset Manajer.
+            // Petugas hanya boleh mengikat HP saat belum terikat; ganti HP harus direset Admin.
             isOwner(userId)
             && existing().deviceId in ['', 'ANDROID']
             && incoming().diff(existing()).affectedKeys().hasOnly(['deviceId', 'updatedAt'])
+          )
+          || (
+            isOwner(userId) && existing().status == 'ACTIVE'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['photoRef', 'updatedAt'])
+          )
+          || (
+            // Pengelola petugas tidak bisa mengubah peran, menyentuh akun Admin, atau akunnya sendiri.
+            can('people') && !isOwner(userId) && existing().role != 'MANAGER'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'nip', 'nama', 'divisi', 'jabatan', 'shiftCode', 'shiftTimeRange',
+              'zoneName', 'supervisorName', 'deviceId', 'status', 'photoRef', 'updatedAt'
+            ])
+            && (!('photoRef' in incoming().diff(existing()).affectedKeys()) || incoming().photoRef == '')
           )
           || (
             isManager()
             && incoming().diff(existing()).affectedKeys().hasOnly([
               'nip', 'nama', 'email', 'divisi', 'role', 'jabatan',
               'siteId', 'siteName', 'shiftCode', 'shiftTimeRange',
-              'zoneName', 'supervisorName', 'deviceId', 'status', 'updatedAt'
+              'zoneName', 'supervisorName', 'deviceId', 'status', 'photoRef', 'updatedAt'
             ])
           )
         );
@@ -422,44 +449,44 @@ service cloud.firestore {
           && isOptionalString(d, 'contractEnd', 10)
           && d.updatedAt == request.time;
       }
-      allow get: if (isActiveUser() && isOwner(userId)) || isManager();
+      allow get: if (isActiveUser() && isOwner(userId)) || can('private');
       allow list: if false;
       allow create: if isValidId(userId) && isValidPrivate(incoming())
-        && (isManager() || (isActiveUser() && isOwner(userId)
+        && (can('private') || (isActiveUser() && isOwner(userId)
           && !incoming().keys().hasAny(['vendor', 'contractStart', 'contractEnd'])));
       allow update: if isValidPrivate(incoming())
-        && (isManager() || (isActiveUser() && isOwner(userId)
+        && (can('private') || (isActiveUser() && isOwner(userId)
           && incoming().diff(existing()).affectedKeys().hasOnly(['nik', 'birth', 'phone', 'address', 'updatedAt'])));
-      allow delete: if isManager();
+      allow delete: if can('private');
     }
 
     match /checkpoints/{cpId} {
       allow get, list: if isActiveUser();
-      allow create: if isSupervisorOrManager()
+      allow create: if can('points')
         && isValidId(cpId)
         && incoming().createdByUid == request.auth.uid
         && isValidCheckpoint(incoming());
-      allow update: if isSupervisorOrManager()
+      allow update: if can('points')
         && incoming().createdByUid == existing().createdByUid
         && incoming().createdAt == existing().createdAt
         && isValidCheckpoint(incoming());
-      allow delete: if isSupervisorOrManager();
+      allow delete: if can('points');
     }
 
     match /shift_schedules/{schedId} {
-      allow get, list: if (isSignedIn() && resource.data.userId == request.auth.uid) || isSupervisorOrManager();
-      allow create: if isManager()
+      allow get, list: if (isSignedIn() && resource.data.userId == request.auth.uid) || can('monitor');
+      allow create: if can('schedules')
         && isValidId(schedId)
         && isValidShiftSchedule(incoming());
-      allow update: if isManager()
+      allow update: if can('schedules')
         && incoming().userId == existing().userId
         && incoming().createdAt == existing().createdAt
         && isValidShiftSchedule(incoming());
-      allow delete: if isManager();
+      allow delete: if can('schedules');
     }
 
     match /attendance_logs/{attId} {
-      allow get, list: if (isSignedIn() && resource.data.userId == request.auth.uid) || isSupervisorOrManager();
+      allow get, list: if (isSignedIn() && resource.data.userId == request.auth.uid) || can('monitor');
       // Satu absensi per orang per hari: ID dokumen = uid_tanggal.
       allow create: if isActiveUser()
         && attId == request.auth.uid + '_' + incoming().dateKey
@@ -495,7 +522,7 @@ service cloud.firestore {
     }
 
     match /execution_logs/{execId} {
-      allow get, list: if (isSignedIn() && resource.data.userId == request.auth.uid) || isSupervisorOrManager();
+      allow get, list: if (isSignedIn() && resource.data.userId == request.auth.uid) || can('monitor');
       allow create: if isActiveUser()
         && isValidId(execId)
         && incoming().userId == request.auth.uid
@@ -510,7 +537,7 @@ service cloud.firestore {
         && isValidExecutionLog(incoming())
         && (
           (
-            isSupervisorOrManager()
+            can('reports')
             && incoming().diff(existing()).affectedKeys().hasOnly([
               'verificationStatus', 'verifiedBy', 'verifiedByName', 'verifiedAt', 'rejectionReason', 'updatedAt'
             ])
@@ -519,7 +546,7 @@ service cloud.firestore {
           )
           || (
             // Foto yang sudah terunggah tidak boleh diganti siapa pun; hanya boleh mengisi yang kosong.
-            (isSupervisorOrManager() || (isActiveUser() && isOwner(existing().userId)))
+            (can('reports') || (isActiveUser() && isOwner(existing().userId)))
             && incoming().diff(existing()).affectedKeys().hasOnly([
               'beforePhotoRef', 'afterPhotoRef', 'updatedAt'
             ])
@@ -532,14 +559,14 @@ service cloud.firestore {
 
     match /guest_logs/{guestId} {
       // Buku tamu dipakai bersama antar-shift Security, jadi penjaga berikutnya bisa mencatat tamu keluar.
-      allow get, list: if isActiveSecurity() || isSupervisorOrManager();
+      allow get, list: if isActiveSecurity() || can('guests');
       // Pengawas juga bisa mencatat tamu dari web.
-      allow create: if (isActiveSecurity() || isSupervisorOrManager())
+      allow create: if (isActiveSecurity() || can('guests'))
         && isValidId(guestId)
         && incoming().createdByUid == request.auth.uid
         && incoming().status in ['INSIDE', 'REJECTED']
         && isValidGuestLog(incoming());
-      allow update: if isActiveSecurity()
+      allow update: if (isActiveSecurity() || can('guests'))
         && incoming().createdByUid == existing().createdByUid
         && incoming().createdAt == existing().createdAt
         && isValidGuestLog(incoming())
@@ -558,7 +585,7 @@ service cloud.firestore {
     }
 
     match /incident_tickets/{ticketId} {
-      allow get, list: if (isSignedIn() && resource.data.pelaporUid == request.auth.uid) || isSupervisorOrManager();
+      allow get, list: if (isSignedIn() && resource.data.pelaporUid == request.auth.uid) || can('monitor');
       allow create: if isActiveUser()
         && isValidId(ticketId)
         && incoming().pelaporUid == request.auth.uid
@@ -576,7 +603,7 @@ service cloud.firestore {
             && isLegacyLocalOrMissing(existing(), 'photoRef')
           )
           || (
-            isSupervisorOrManager()
+            can('incidents')
             && incoming().diff(existing()).affectedKeys().hasOnly([
               'resolved', 'resolvedAt', 'picName', 'assignedAt', 'updatedAt'
             ])
@@ -588,8 +615,8 @@ service cloud.firestore {
 
     match /app_config/{configId} {
       allow get: if isActiveUser() && configId == 'office_geofence';
-      allow list: if isSupervisorOrManager();
-      allow create, update: if isManager()
+      allow list: if can('monitor');
+      allow create, update: if can('settings')
         && configId == 'office_geofence'
         && isValidOfficeGeofenceConfig(incoming());
       allow delete: if false;
@@ -597,12 +624,45 @@ service cloud.firestore {
 
     match /broadcast_notifications/{notifId} {
       allow get, list: if isActiveUser();
-      allow create: if isSupervisorOrManager()
+      allow create: if can('broadcast')
         && isValidId(notifId)
         && incoming().senderUid == request.auth.uid
         && isValidBroadcastNotification(incoming());
       allow update: if false;
       allow delete: if isManager();
+    }
+
+    // Peran buatan Admin beserta hak aksesnya.
+    match /roles/{roleId} {
+      allow get, list: if isActiveUser();
+      allow create, update: if isManager()
+        && roleId.matches('^[A-Za-z0-9_-]{2,60}$')
+        && !(roleId in ['MANAGER', 'OFFICER'])
+        && incoming().keys().hasOnly(['name', 'permissions', 'field', 'updatedAt'])
+        && incoming().name is string && incoming().name.size() >= 2 && incoming().name.size() <= 40
+        && incoming().field is bool
+        && incoming().permissions is list
+        && incoming().permissions.hasOnly([
+          'monitor', 'reports', 'incidents', 'guests', 'broadcast', 'points',
+          'recap', 'schedules', 'people', 'private', 'settings'
+        ])
+        // Hak apa pun perlu melihat data dasarnya dulu.
+        && (incoming().permissions.size() == 0 || 'monitor' in incoming().permissions)
+        && incoming().updatedAt == request.time;
+      allow delete: if isManager();
+    }
+
+    match /shift_types/{shiftId} {
+      allow get, list: if isActiveUser();
+      allow create, update: if can('schedules')
+        && isValidId(shiftId)
+        && incoming().keys().hasOnly(['name', 'timeRange', 'order', 'updatedAt'])
+        && incoming().name is string && incoming().name.size() >= 2 && incoming().name.size() <= 40
+        && incoming().timeRange is string
+        && incoming().timeRange.matches('^(Libur|[0-2][0-9][.][0-5][0-9] - [0-2][0-9][.][0-5][0-9] WIB)$')
+        && incoming().order is int
+        && incoming().updatedAt == request.time;
+      allow delete: if can('schedules');
     }
 
     // Token FCM per HP. Hanya server (Admin SDK) yang membaca.

@@ -6,7 +6,6 @@ const LATE_AFTER = 10 * MINUTE;
 const LATE_WINDOW = 2 * HOUR;
 const PATROL_GRACE = 30 * MINUTE;
 const PERIOD = { HOURLY: HOUR, PATROL_2H: 2 * HOUR };
-const STAFF = ["SUPERVISOR", "MANAGER"];
 
 const dayKey = (ms) => new Date(ms + 7 * HOUR).toISOString().slice(0, 10);
 const time = (ms) => new Date(ms + 7 * HOUR).toISOString().slice(11, 16).replace(":", ".");
@@ -21,7 +20,7 @@ function shiftStart(key, range) {
 function lateOfficers({ now, users, shifts, attendance }) {
   const today = dayKey(now);
   const present = new Set(attendance.filter((a) => a.dateKey === today).map((a) => a.userId));
-  const active = new Map(users.filter((u) => u.role === "OFFICER" && u.status === "ACTIVE").map((u) => [u.id, u]));
+  const active = new Map(users.filter((u) => !["SUPERVISOR", "MANAGER"].includes(u.role) && u.status === "ACTIVE").map((u) => [u.id, u]));
   return shifts
     .filter((s) => s.dateLabel === today && active.has(s.userId) && !present.has(s.userId))
     .map((s) => ({ user: active.get(s.userId), start: shiftStart(today, s.timeRange), shift: s.shiftName }))
@@ -45,12 +44,12 @@ function missedPatrols({ now, checkpoints, attendance, latest }) {
 }
 
 const latePush = ({ user, start, shift, alertId }) => ({
-  to: (u) => STAFF.includes(u.role) || u.uid === user.id,
+  to: (u) => u.can("monitor") || u.uid === user.id,
   data: { type: "late", id: alertId, title: `Terlambat check-in: ${user.nama}`, body: `${shift} mulai pukul ${time(start)} WIB.`, priority: "URGENT" },
 });
 
 const patrolPush = ({ point, since, officers, alertId }) => ({
-  to: (u) => STAFF.includes(u.role) || officers.includes(u.uid),
+  to: (u) => u.can("monitor") || officers.includes(u.uid),
   data: { type: "patrol", id: alertId, title: `Patroli terlewat: ${point.title}`, body: `Terakhir tercatat pukul ${time(since)} WIB.`, priority: "URGENT" },
 });
 

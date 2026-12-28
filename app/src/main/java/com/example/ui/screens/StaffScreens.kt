@@ -1,5 +1,9 @@
 package com.example.ui.screens
 
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.foundation.shape.CircleShape
+import com.example.ui.components.PhotoThumb
+import com.example.data.Access
 import com.example.data.DutyWatch
 import com.example.ui.components.MessageBox
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -105,11 +109,11 @@ fun StaffHomeScreen(
     late: List<DutyWatch.Late> = emptyList(),
     missed: List<DutyWatch.Missed> = emptyList()
 ) {
-    val toCheck = reports?.count { it.verificationStatus == VerificationStatus.PENDING }
-    val open = incidents?.filter { !it.isResolved }
+    val toCheck = if (user.can(Access.REPORTS)) reports?.count { it.verificationStatus == VerificationStatus.PENDING } else 0
+    val open = if (user.can(Access.INCIDENTS)) incidents?.filter { !it.isResolved } else emptyList()
     val sosRed = SipantauThemeTokens.status.sosRed
     val (sos, others) = open.orEmpty().partition { it.priority == IncidentPriority.SOS }
-    val newAccounts = if (user.isManager) waitingAccounts else 0
+    val newAccounts = if (user.can(Access.PEOPLE)) waitingAccounts else 0
     Page {
         item {
             HomeHeader(user) {
@@ -129,7 +133,7 @@ fun StaffHomeScreen(
                         Modifier
                             .weight(1f)
                             .clip(MaterialTheme.shapes.small)
-                            .clickable(onClick = onOpenReports)
+                            .clickable(enabled = user.can(Access.REPORTS), onClick = onOpenReports)
                             .heightIn(min = 56.dp)
                             .padding(vertical = 4.dp)
                     )
@@ -138,10 +142,10 @@ fun StaffHomeScreen(
         }
         item {
             Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                QuickAction("Cek\nLaporan", Icons.Rounded.FactCheck, onOpenReports, filled = true)
+                if (user.can(Access.REPORTS)) QuickAction("Cek\nLaporan", Icons.Rounded.FactCheck, onOpenReports, filled = true)
                 QuickAction("Data\nPetugas", Icons.Rounded.Groups, onOpenPeople)
-                QuickAction("Insiden\n/ SOS", Icons.Rounded.Warning, onOpenIncidents, tint = SipantauThemeTokens.status.dangerText)
-                QuickAction("Kirim\nInfo", Icons.Rounded.Campaign, onAnnounce, Modifier.testTag("announce"))
+                if (user.can(Access.INCIDENTS)) QuickAction("Insiden\n/ SOS", Icons.Rounded.Warning, onOpenIncidents, tint = SipantauThemeTokens.status.dangerText)
+                if (user.can(Access.BROADCAST)) QuickAction("Kirim\nInfo", Icons.Rounded.Campaign, onAnnounce, Modifier.testTag("announce"))
             }
         }
         items(sos, key = { it.id }) { t ->
@@ -158,7 +162,7 @@ fun StaffHomeScreen(
         if (toCheck == 0 && open?.isEmpty() == true && newAccounts == 0 && late.isEmpty() && missed.isEmpty()) {
             item { StatusChip("Tidak ada yang menunggu Anda", Icons.Rounded.CheckCircle, StatusTone.SUCCESS, Modifier.padding(vertical = 8.dp)) }
         }
-        val latest = reports.orEmpty().filter { it.dateKey == WorkTime.dateKey() }.take(5)
+        val latest = if (!user.can(Access.REPORTS)) emptyList() else reports.orEmpty().filter { it.dateKey == WorkTime.dateKey() }.take(5)
         if (latest.isNotEmpty()) {
             item { SectionHeader("Laporan terbaru") }
             groupedItems(latest, key = { it.id }, onClick = { onOpenReport(it) }) { ReportRow(it) }
@@ -290,7 +294,7 @@ fun StaffReportsScreen(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StaffPeopleScreen(
-    isManager: Boolean,
+    canManage: Boolean,
     people: List<PersonToday>?,
     otherAccounts: List<UserProfile>,
     reports: List<ExecutionLogItem>,
@@ -307,7 +311,7 @@ fun StaffPeopleScreen(
     val (waiting, inactive) = otherAccounts.partition { it.isPending }
     Page {
         item { ScreenTitle("Petugas", icon = Icons.Rounded.Groups) }
-        if (isManager && waiting.isNotEmpty()) {
+        if (canManage && waiting.isNotEmpty()) {
             item { SectionHeader("Menunggu persetujuan") }
             items(waiting, key = { it.userId }) { u ->
                 FlatCard {
@@ -330,6 +334,7 @@ fun StaffPeopleScreen(
             else -> people.groupBy { it.profile.division }.forEach { (division, list) ->
                 item(key = division.name) { SectionHeader(division.label) }
                 groupedItems(list, key = { it.profile.userId }, onClick = { selectedId = it.profile.userId }) { p ->
+                    PhotoThumb(p.profile.photoRef ?: p.selfiePath, Icons.Rounded.Person, Modifier.size(44.dp), CircleShape, iconSize = 24.dp)
                     Column(Modifier.weight(1f)) {
                         Text(p.profile.name, style = MaterialTheme.typography.titleMedium)
                         Text(p.attendanceText(), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -338,7 +343,7 @@ fun StaffPeopleScreen(
                 }
             }
         }
-        if (isManager && inactive.isNotEmpty()) {
+        if (canManage && inactive.isNotEmpty()) {
             item { SectionHeader("Nonaktif") }
             groupedItems(inactive, key = { it.userId }) { u ->
                 Text(u.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
@@ -377,7 +382,7 @@ fun StaffPeopleScreen(
                         if (i < today.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     }
                 }
-                if (isManager) {
+                if (canManage) {
                     SecondaryFlatButton("Izinkan ganti HP", {
                         confirm = Triple("${p.profile.name} ganti HP? HP lama tidak bisa dipakai absen lagi.", "${p.profile.name} bisa masuk dari HP baru") { onResetDevice(p.profile) }
                     })

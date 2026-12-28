@@ -264,3 +264,77 @@ test('query pantauan pengawas diizinkan, petugas tidak', async () => {
     await check(db.collection('incident_tickets').orderBy('createdAt', 'desc').limit(50).get());
   }
 });
+
+const role = (permissions, extra = {}) => ({ name: 'Komandan Regu', permissions, field: false, updatedAt: now(), ...extra });
+
+test('peran buatan: hanya Admin yang mengatur, dan haknya dijaga server', async () => {
+  await seedPeople();
+  await seed('users/danru', user('danru', { role: 'danru', divisi: 'SECURITY' }));
+  await assertFails(as('spv').doc('roles/danru').set(role(['monitor'])));
+  await assertFails(as('danru').doc('roles/danru').set(role(['monitor'])));
+  await assertFails(as('danru').collection('users').get());
+  const mgr = as('mgr');
+  await assertFails(mgr.doc('roles/danru').set(role(['reports'])));
+  await assertFails(mgr.doc('roles/danru').set(role(['monitor', 'semua'])));
+  await assertFails(mgr.doc('roles/MANAGER').set(role([])));
+  await assertFails(mgr.doc('roles/OFFICER').set(role(['monitor'])));
+  await assertSucceeds(mgr.doc('roles/danru').set(role(['monitor', 'reports'])));
+
+  await seed('execution_logs/e', { ...execution('alice'), createdAt: new Date(), updatedAt: new Date() });
+  const danru = as('danru');
+  const check = { verificationStatus: 'APPROVED', verifiedBy: 'danru', verifiedAt: 'x', updatedAt: now() };
+  await assertSucceeds(danru.collection('users').get());
+  await assertSucceeds(danru.doc('execution_logs/e').update(check));
+  await assertFails(danru.doc('user_private/alice').get());
+  await assertFails(danru.collection('guest_logs').get());
+  await assertFails(danru.doc('checkpoints/cp1').delete());
+  await assertFails(danru.doc('users/alice').update({ status: 'INACTIVE', updatedAt: now() }));
+  await assertFails(danru.doc('app_config/office_geofence').set({}));
+  // Peran lapangan di Security bisa membuka buku tamu.
+  await assertSucceeds(mgr.doc('roles/danru').set(role([], { field: true })));
+  await assertSucceeds(danru.collection('guest_logs').get());
+  await assertFails(danru.collection('users').get());
+});
+
+test('hak Supervisor bisa diubah Admin', async () => {
+  await seedPeople();
+  await assertSucceeds(as('spv').doc('checkpoints/cp1').delete());
+  await assertSucceeds(as('mgr').doc('roles/SUPERVISOR').set(role(['monitor'], { name: 'Supervisor' })));
+  await seed('checkpoints/cp1', { qrCode: 'QR-LOBBY', division: 'CLEANING' });
+  await assertFails(as('spv').doc('checkpoints/cp1').delete());
+  await assertSucceeds(as('spv').collection('users').get());
+});
+
+test('pengelola petugas tidak bisa menaikkan hak siapa pun', async () => {
+  await seedPeople();
+  await seed('users/hrd', user('hrd', { role: 'hrd' }));
+  await seed('roles/hrd', role(['monitor', 'people', 'schedules']));
+  const hrd = as('hrd');
+  await assertSucceeds(hrd.doc('users/baru').update({ status: 'ACTIVE', nama: 'Baru Sekali', updatedAt: now() }));
+  await assertFails(hrd.doc('users/baru').update({ role: 'MANAGER', updatedAt: now() }));
+  await assertFails(hrd.doc('users/hrd').update({ role: 'MANAGER', updatedAt: now() }));
+  await assertFails(hrd.doc('users/hrd').update({ nama: 'Saya Sendiri', updatedAt: now() }));
+  await assertFails(hrd.doc('users/mgr').update({ status: 'INACTIVE', updatedAt: now() }));
+  await assertSucceeds(as('mgr').doc('users/baru').update({ role: 'hrd', updatedAt: now() }));
+});
+
+test('jenis shift buatan sendiri', async () => {
+  await seedPeople();
+  const type = (timeRange) => ({ name: 'Shift Tengah', timeRange, order: 1, updatedAt: now() });
+  await assertFails(as('spv').doc('shift_types/t').set(type('10.00 - 18.00 WIB')));
+  await assertFails(as('mgr').doc('shift_types/t').set(type('jam sepuluh')));
+  await assertSucceeds(as('mgr').doc('shift_types/t').set(type('10.00 - 18.00 WIB')));
+  await assertSucceeds(as('mgr').doc('shift_types/l').set(type('Libur')));
+  await assertSucceeds(as('alice').collection('shift_types').get());
+  await assertFails(as('alice').doc('shift_types/t').delete());
+});
+
+test('foto profil hanya diganti pemiliknya; Admin hanya bisa menghapus', async () => {
+  await seedPeople();
+  const alice = as('alice').doc('users/alice');
+  await assertSucceeds(alice.update({ photoRef: 'profiles/alice/1.jpg', updatedAt: now() }));
+  await assertFails(alice.update({ photoRef: 'profiles/sec1/1.jpg', updatedAt: now() }));
+  await assertFails(alice.update({ photoRef: 'https://jahat.example/x.jpg', updatedAt: now() }));
+  await assertFails(as('sec1').doc('users/alice').update({ photoRef: '', updatedAt: now() }));
+  await assertSucceeds(as('mgr').doc('users/alice').update({ photoRef: '', updatedAt: now() }));
+});

@@ -36,14 +36,14 @@ function SummaryCard({
       <div className="min-w-0">
         <div className="text-[13px] font-semibold text-ink/80">{label}</div>
         <div className="mt-0.5 font-head text-[23px] font-bold leading-7 tabular-nums text-shell">{value}</div>
-        <div className="mt-0.5 truncate text-[12px] text-muted">{sub}</div>
+        <div className="mt-0.5 truncate text-[13px] text-muted">{sub}</div>
       </div>
     </div>
   );
 }
 
 export default function PengumumanPage() {
-  const { firebaseUser, profile, role } = useAuth();
+  const { firebaseUser, profile, role, isAdmin } = useAuth();
   const [demoMode] = useDemoMode();
   const today = toDateKey();
   const demo = useMemo(() => (demoMode ? getDemoData(today) : null), [demoMode, today]);
@@ -146,9 +146,6 @@ export default function PengumumanPage() {
         </span>
         <div className="min-w-0">
           <h1>Pengumuman</h1>
-          <p className="mt-0.5 text-sm text-muted">
-            Kirim pemberitahuan dan instruksi penting kepada petugas Cleaning Service &amp; Security
-          </p>
         </div>
       </div>
 
@@ -205,7 +202,7 @@ export default function PengumumanPage() {
                     type="button"
                     aria-pressed={target === opt.value}
                     onClick={() => setTarget(opt.value)}
-                    className={`min-h-[38px] cursor-pointer rounded-md px-2 text-[13px] font-semibold transition-colors ${
+                    className={`min-h-[40px] cursor-pointer rounded-md px-2 text-[13px] font-semibold transition-colors ${
                       target === opt.value
                         ? "bg-shell text-white shadow-sm"
                         : "text-muted hover:bg-surface hover:text-ink"
@@ -304,7 +301,7 @@ export default function PengumumanPage() {
                   key={f.id}
                   type="button"
                   onClick={() => setHistoryFilter(f.id)}
-                  className={`cursor-pointer rounded-md px-2.5 py-1 text-[12px] font-semibold transition-colors ${
+                  className={`cursor-pointer rounded-md px-2.5 py-1 text-[13px] font-semibold transition-colors ${
                     historyFilter === f.id
                       ? "bg-gold text-shell"
                       : "bg-white/10 text-white/90 hover:bg-white/20"
@@ -336,7 +333,7 @@ export default function PengumumanPage() {
                   <div className="flex flex-wrap items-start justify-between gap-2">
                     <h3 className="break-words text-[15px] font-bold text-shell">{b.title}</h3>
                     {b.priority === "URGENT" && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-danger px-2.5 py-0.5 text-[11.5px] font-semibold text-white">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-danger px-2.5 py-0.5 text-[13px] font-semibold text-white">
                         <Icon name="siren" size={12} />
                         Penting
                       </span>
@@ -344,7 +341,7 @@ export default function PengumumanPage() {
                   </div>
                   <p className="mt-1.5 whitespace-pre-wrap break-words text-[13.5px] leading-relaxed text-ink">{b.body}</p>
 
-                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-outline-variant/70 pt-2.5 text-[12px]">
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-outline-variant/70 pt-2.5 text-[13px]">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="inline-flex items-center gap-1 rounded-md bg-primary-container px-2 py-0.5 font-semibold text-primary-onContainer">
                         <Icon name="people" size={13} />
@@ -359,11 +356,11 @@ export default function PengumumanPage() {
                       </span>
                     </div>
 
-                    {role === "MANAGER" && !demo && (
+                    {isAdmin && !demo && (
                       <button
                         type="button"
                         onClick={() => setConfirmDeleteId(b.id)}
-                        className="inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-[12.5px] font-semibold text-danger hover:bg-danger-container"
+                        className="inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-1 text-[13px] font-semibold text-danger hover:bg-danger-container"
                       >
                         <Icon name="trash" size={14} />
                         Hapus

@@ -145,4 +145,35 @@ class WorkRulesTest {
         assertEquals("AKS-CLN-RUANG-RAPAT-2-01", first)
         assertEquals("AKS-CLN-RUANG-RAPAT-2-02", MonitorViewModel.autoQrCode(Division.CLEANING, "Ruang Rapat 2", listOf(first)))
     }
+
+    @Test
+    fun `peran buatan memakai haknya sendiri dan Supervisor bisa diubah`() {
+        val roles = mapOf(
+            "danru7" to com.example.data.firebase.RoleDoc("danru7", "Komandan Regu", listOf("monitor", "reports"), field = true),
+            "pimpinan" to com.example.data.firebase.RoleDoc("pimpinan", "Pimpinan", listOf("monitor", "recap"))
+        )
+        fun person(role: String, r: Map<String, com.example.data.firebase.RoleDoc> = roles) =
+            com.example.data.firebase.UserProfileDoc(id = "u", role = role, nama = "Budi", divisi = "SECURITY").toDomain(r)
+        val danru = person("danru7")
+        assertEquals("Komandan Regu", danru.roleName)
+        assertTrue(danru.isField && danru.isStaff && danru.can("reports"))
+        assertFalse(danru.can("people") || danru.isManager)
+        val lead = person("pimpinan")
+        assertTrue(lead.isStaff && !lead.isField && !lead.can("reports"))
+        assertTrue(person("SUPERVISOR").can("points"))
+        val changed = mapOf("SUPERVISOR" to com.example.data.firebase.RoleDoc("SUPERVISOR", "Supervisor", listOf("monitor")))
+        assertFalse(person("SUPERVISOR", changed).can("points"))
+        // Peran yang sudah dihapus tidak memberi hak apa pun.
+        assertTrue(person("hilang").let { it.isField && !it.isStaff })
+        assertTrue(person("MANAGER").can("private") && person("OFFICER").permissions.isEmpty())
+    }
+
+    @Test
+    fun `shift buatan sendiri dikenali dari jam mulainya`() {
+        fun kind(name: String, range: String) = com.example.data.ShiftScheduleItem(dayLabel = "", dateLabel = "", timeRange = range, shiftName = name).kind
+        assertEquals(com.example.data.ShiftKind.AFTERNOON, kind("Shift Tengah", "12.00 - 20.00 WIB"))
+        assertEquals(com.example.data.ShiftKind.NIGHT, kind("Jaga Subuh", "00.00 - 08.00 WIB"))
+        assertEquals(com.example.data.ShiftKind.MORNING, kind("Malam Minggu", "08.00 - 16.00 WIB"))
+        assertEquals(com.example.data.ShiftKind.OFF, kind("Libur", "Libur"))
+    }
 }

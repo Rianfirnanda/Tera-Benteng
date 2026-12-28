@@ -48,6 +48,13 @@ service firebase.storage {
       allow delete: if false;
     }
 
+    // Foto profil: profiles/{userId}/{fileName}. Berkas lama boleh dihapus pemiliknya.
+    match /profiles/{userId}/{fileName} {
+      allow get: if isSignedIn();
+      allow create: if isOwner(userId) && isValidImageUpload();
+      allow delete: if isOwner(userId);
+    }
+
     // Foto KTP tamu: guests/{userId}/{fileName}
     match /guests/{userId}/{fileName} {
       allow get: if isSignedIn();

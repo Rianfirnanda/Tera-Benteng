@@ -2,7 +2,6 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { addDoc, collection, limit, orderBy, query, serverTimestamp } from "firebase/firestore";
 import { db } from "../lib/firebase";
 import { useAuth } from "../lib/AuthContext";
-import { useTheme } from "../lib/theme";
 import { useDemoMode } from "../lib/demoMode";
 import { useCollection } from "../lib/hooks/useCollection";
 import { getDemoData } from "../data/dummyData";
@@ -32,13 +31,13 @@ function SummaryCard({
 }) {
   return (
     <div className={`flex items-center gap-3.5 rounded-xl border p-4 shadow-sm ${cardClass}`}>
-      <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-xl text-white shadow-sm ${iconBg}`}>
+      <span className={`hidden @xl:grid h-12 w-12 shrink-0 place-items-center rounded-xl text-white shadow-sm ${iconBg}`}>
         <Icon name={icon} size={24} />
       </span>
       <div className="min-w-0">
         <div className="text-[13px] font-semibold text-ink/80">{label}</div>
         <div className="mt-0.5 font-head text-[23px] font-bold leading-7 tabular-nums text-shell">{value}</div>
-        <div className="mt-0.5 truncate text-[12px] text-muted">{sub}</div>
+        <div className="mt-0.5 truncate text-[13px] text-muted">{sub}</div>
       </div>
     </div>
   );
@@ -46,7 +45,6 @@ function SummaryCard({
 
 export default function BukuTamuPage() {
   const { firebaseUser, profile } = useAuth();
-  const [theme] = useTheme();
   const [demoMode] = useDemoMode();
   const today = toDateKey();
   const demo = useMemo(() => (demoMode ? getDemoData(today) : null), [demoMode, today]);
@@ -167,9 +165,6 @@ export default function BukuTamuPage() {
           </span>
           <div className="min-w-0">
             <h1>Buku Tamu</h1>
-            <p className="mt-0.5 text-sm text-muted">
-              Pencatatan kunjungan, identitas, dan waktu keluar-masuk tamu kantor
-            </p>
           </div>
         </div>
 
@@ -213,7 +208,7 @@ export default function BukuTamuPage() {
       {notice && <Notice tone="success">{notice}</Notice>}
 
       {/* 4 Kartu Ringkasan Gradien */}
-      <div className="grid grid-cols-1 gap-3 @xl:grid-cols-2 @5xl:grid-cols-4 @5xl:gap-4">
+      <div className="grid grid-cols-2 gap-3 @5xl:grid-cols-4 @5xl:gap-4">
         <SummaryCard
           label="Total Tamu"
           value={`${totalCount} orang`}
@@ -265,7 +260,7 @@ export default function BukuTamuPage() {
         </div>
 
         <label className="min-w-[155px] flex-1 @4xl:flex-none">
-          <span className="mb-0.5 block text-[12px] font-medium text-muted">Tanggal</span>
+          <span className="mb-0.5 block text-[13px] font-medium text-muted">Tanggal</span>
           <input
             type="date"
             aria-label="Filter tanggal kunjungan"
@@ -277,7 +272,7 @@ export default function BukuTamuPage() {
         </label>
 
         <label className="min-w-[160px] flex-1 @4xl:flex-none">
-          <span className="mb-0.5 block text-[12px] font-medium text-muted">Status</span>
+          <span className="mb-0.5 block text-[13px] font-medium text-muted">Status</span>
           <select
             aria-label="Filter status tamu"
             value={statusFilter}
@@ -317,7 +312,7 @@ export default function BukuTamuPage() {
             <table className="table-flat !text-[13.5px]">
               <caption className="sr-only">Daftar buku tamu kantor</caption>
               <thead>
-                <tr className={theme === "tera" ? "bg-shell text-white [&>th]:!border-b-0 [&>th]:!py-3 [&>th]:!font-semibold [&>th]:!text-white" : ""}>
+                <tr className="bg-shell text-white [&>th]:!border-b-0 [&>th]:!py-3 [&>th]:!font-semibold [&>th]:!text-white">
                   <th scope="col" className="w-12 text-center">No</th>
                   <th scope="col">Tamu</th>
                   <th scope="col">Tanggal</th>
@@ -334,7 +329,7 @@ export default function BukuTamuPage() {
                     <td className="text-center font-semibold tabular-nums">{startIdx + idx + 1}</td>
                     <th scope="row" className="!font-semibold">
                       <div className="text-ink">{g.visitorName}</div>
-                      <div className="text-[12px] font-normal text-muted">{g.originAndPurpose}{g.visitorPhone ? `, ${g.visitorPhone}` : ""}</div>
+                      <div className="text-[13px] font-normal text-muted">{g.originAndPurpose}{g.visitorPhone ? `, ${g.visitorPhone}` : ""}</div>
                     </th>
                     <td className="whitespace-nowrap tabular-nums">{formatDateKey(dayOf(g), { year: "numeric" })}</td>
                     <td className="whitespace-nowrap font-medium tabular-nums">{clock(g.checkInTime)} WIB</td>
@@ -344,17 +339,17 @@ export default function BukuTamuPage() {
                     <td className="whitespace-nowrap font-semibold tabular-nums text-shell">{g.badgeNumber || "-"}</td>
                     <td className="whitespace-nowrap">
                       {g.status === "INSIDE" ? (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-warning-container px-2.5 py-0.5 text-[12px] font-semibold text-warning-text">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-warning-container px-2.5 py-0.5 text-[13px] font-semibold text-warning-text">
                           <Icon name="schedule" size={13} />
                           Masih di Dalam
                         </span>
                       ) : g.status === "REJECTED" ? (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-danger-container px-2.5 py-0.5 text-[12px] font-semibold text-danger-text">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-danger-container px-2.5 py-0.5 text-[13px] font-semibold text-danger-text">
                           <Icon name="error" size={13} />
                           Ditolak
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-success-container px-2.5 py-0.5 text-[12px] font-semibold text-success-text">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-success-container px-2.5 py-0.5 text-[13px] font-semibold text-success-text">
                           <Icon name="check" size={13} />
                           Sudah Keluar
                         </span>
@@ -365,7 +360,7 @@ export default function BukuTamuPage() {
                         <button
                           type="button"
                           onClick={() => setPhoto(g)}
-                          className="inline-flex min-h-[34px] cursor-pointer items-center gap-1 rounded-md border border-outline bg-surface px-2.5 text-[12.5px] font-semibold text-[#1D63B8] hover:border-primary hover:bg-[#E3EFFC]"
+                          className="inline-flex min-h-[40px] cursor-pointer items-center gap-1 rounded-md border border-outline bg-surface px-2.5 text-[13px] font-semibold text-[#1D63B8] hover:border-primary hover:bg-[#E3EFFC]"
                         >
                           <Icon name="eye" size={15} />
                           Lihat
@@ -394,7 +389,7 @@ export default function BukuTamuPage() {
               disabled={safePage <= 1}
               onClick={() => setPage(1)}
               aria-label="Halaman pertama"
-              className="grid h-8 w-8 cursor-pointer place-items-center rounded border border-outline bg-surface font-semibold disabled:opacity-45"
+              className="grid h-10 w-10 cursor-pointer place-items-center rounded border border-outline bg-surface font-semibold disabled:opacity-45"
             >
               «
             </button>
@@ -403,7 +398,7 @@ export default function BukuTamuPage() {
               disabled={safePage <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
               aria-label="Halaman sebelumnya"
-              className="grid h-8 w-8 cursor-pointer place-items-center rounded border border-outline bg-surface font-semibold disabled:opacity-45"
+              className="grid h-10 w-10 cursor-pointer place-items-center rounded border border-outline bg-surface font-semibold disabled:opacity-45"
             >
               ‹
             </button>
@@ -413,7 +408,7 @@ export default function BukuTamuPage() {
                 type="button"
                 aria-current={num === safePage ? "page" : undefined}
                 onClick={() => setPage(num)}
-                className={`grid h-8 min-w-[32px] cursor-pointer place-items-center rounded border px-2 font-semibold tabular-nums ${
+                className={`grid h-10 min-w-[40px] cursor-pointer place-items-center rounded border px-2 font-semibold tabular-nums ${
                   num === safePage ? "border-shell bg-shell text-white" : "border-outline bg-surface text-ink"
                 }`}
               >
@@ -425,7 +420,7 @@ export default function BukuTamuPage() {
               disabled={safePage >= totalPages}
               onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
               aria-label="Halaman berikutnya"
-              className="grid h-8 w-8 cursor-pointer place-items-center rounded border border-outline bg-surface font-semibold disabled:opacity-45"
+              className="grid h-10 w-10 cursor-pointer place-items-center rounded border border-outline bg-surface font-semibold disabled:opacity-45"
             >
               ›
             </button>
@@ -434,7 +429,7 @@ export default function BukuTamuPage() {
               disabled={safePage >= totalPages}
               onClick={() => setPage(totalPages)}
               aria-label="Halaman terakhir"
-              className="grid h-8 w-8 cursor-pointer place-items-center rounded border border-outline bg-surface font-semibold disabled:opacity-45"
+              className="grid h-10 w-10 cursor-pointer place-items-center rounded border border-outline bg-surface font-semibold disabled:opacity-45"
             >
               »
             </button>

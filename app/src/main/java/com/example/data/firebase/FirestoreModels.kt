@@ -43,17 +43,25 @@ data class UserProfileDoc(
     val supervisorName: String = "",
     val deviceId: String = "",
     val status: String = "ACTIVE",
+    val photoRef: String = "",
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 ) {
-    fun toDomain(): UserProfile {
+    fun isField(roles: Map<String, RoleDoc> = emptyMap()): Boolean = role == "OFFICER" || roles[role]?.field == true
+
+    fun toDomain(roles: Map<String, RoleDoc> = emptyMap()): UserProfile {
+        val custom = roles[role]
         val division = runCatching { Division.valueOf(divisi) }.getOrDefault(Division.CLEANING)
         return UserProfile(
             userId = userId.ifBlank { id },
             nip = nip,
             name = nama,
             division = division,
-            role = role.ifBlank { "OFFICER" }.uppercase(),
+            role = role.ifBlank { "OFFICER" },
+            customPermissions = custom?.permissions?.toSet(),
+            customRoleName = custom?.name?.ifBlank { null },
+            fieldRole = custom?.field == true,
+            photoRef = photoRef.ifBlank { null },
             roleLabel = jabatan.ifBlank {
                 if (division == Division.SECURITY) "Petugas Security" else "Petugas Cleaning Service"
             },
@@ -73,6 +81,16 @@ data class UserProfileDoc(
         )
     }
 }
+
+/** Peran buatan Admin, atau perubahan hak Supervisor. ID dokumennya dipakai di users.role. */
+@Keep
+@IgnoreExtraProperties
+data class RoleDoc(
+    @DocumentId val id: String = "",
+    val name: String = "",
+    val permissions: List<String> = emptyList(),
+    val field: Boolean = false
+)
 
 @Keep
 @IgnoreExtraProperties
@@ -169,7 +187,8 @@ data class ShiftScheduleDoc(
         dayLabel = dayLabel,
         dateLabel = dateLabel,
         timeRange = timeRange,
-        shiftName = shiftName.replace("Siang", "Sore"),
+        // Jadwal lama menamai shift 15.00 "Siang"; shift buatan sendiri dibiarkan apa adanya.
+        shiftName = if (timeRange.trimStart().startsWith("15")) shiftName.replace("Siang", "Sore") else shiftName,
         isToday = WorkTime.normalizeDateLabel(dateLabel) == todayDateKey,
         dateKey = WorkTime.normalizeDateLabel(dateLabel).orEmpty()
     )
@@ -377,7 +396,7 @@ data class BroadcastNotificationDoc(
             targetDivision = targetDivision.ifBlank { "ALL" }.uppercase(),
             priority = priority.ifBlank { "NORMAL" }.uppercase(),
             senderName = senderName.ifBlank { "Admin" },
-            senderRole = senderRole.ifBlank { "SUPERVISOR" }.uppercase(),
+            senderRole = senderRole.ifBlank { "SUPERVISOR" },
             createdAtMillis = date?.time ?: 0L,
             sentAtLabel = WorkTime.dateTime(date?.time ?: 0L)
         )

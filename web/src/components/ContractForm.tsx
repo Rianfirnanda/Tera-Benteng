@@ -4,7 +4,7 @@ import { db } from "../lib/firebase";
 import { errorText } from "../lib/errors";
 import { COLLECTIONS, type UserPrivateDoc } from "../lib/types";
 
-/** Vendor dan masa kontrak petugas. Disimpan terpisah karena hanya Manajer dan pemiliknya yang boleh melihat. */
+/** Vendor dan masa kontrak petugas. Disimpan terpisah karena hanya Admin dan pemiliknya yang boleh melihat. */
 export default function ContractForm({ userId }: { userId: string }) {
   const [f, setF] = useState<UserPrivateDoc | null>(null);
   const [message, setMessage] = useState<string | null>(null);

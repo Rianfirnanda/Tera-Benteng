@@ -1,5 +1,7 @@
 package com.example
 
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.onAllNodesWithText
 import com.example.ui.screens.LoginScreen
 import android.graphics.Bitmap
@@ -453,5 +455,19 @@ class ScreenFlowTest {
         rule.onNodeWithTag("submit").performClick()
         rule.onNodeWithTag("submit").performClick()
         rule.waitUntil(3_000) { back == 1 }
+    }
+
+    @Test
+    fun `menarik layar ke bawah mengambil ulang data`() {
+        var count = 0
+        show {
+            androidx.compose.runtime.CompositionLocalProvider(com.example.ui.components.LocalChrome provides com.example.ui.components.Chrome(onRefresh = { count++ })) {
+                com.example.ui.screens.Page { item { androidx.compose.material3.Text("Isi halaman") } }
+            }
+        }
+        rule.onNodeWithTag("refresh").performTouchInput { swipeDown(startY = top + 10f, endY = bottom - 10f, durationMillis = 400) }
+        rule.waitForIdle()
+        assertEquals(1, count)
+        rule.onNodeWithText("Isi halaman").assertExists()
     }
 }

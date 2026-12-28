@@ -1,6 +1,5 @@
 import { useMemo } from "react";
 import { Circle, MapContainer, useMapEvents } from "react-leaflet";
-import { useTheme } from "../lib/theme";
 import { isValidLatLng } from "../utils/office";
 import {
   BaseMapLayers,
@@ -48,8 +47,7 @@ export function MiniCoordPickerMap({
   office: OfficeTarget;
   onPick: (lat: number, lng: number) => void;
 }) {
-  const [theme] = useTheme();
-  const accent = theme === "tera" ? "#0D4F45" : "#0B5C9E";
+  const accent = "#193F70";
   const [layerMode, setLayerMode] = useMapLayerMode();
   const officeCenter = useMemo<[number, number]>(
     () => [office.latitude, office.longitude],

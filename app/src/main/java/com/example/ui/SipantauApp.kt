@@ -1,5 +1,12 @@
 package com.example.ui
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.animation.scaleOut
+import com.example.data.Access
 import androidx.compose.ui.unit.sp
 import com.example.utils.ScanShot
 import com.example.data.OfficeConfig
@@ -296,7 +303,7 @@ fun SipantauApp(openRequest: OpenRequest = OpenRequest()) {
                     )
                 }
             }
-            AnimatedVisibility(opening, enter = EnterTransition.None, exit = fadeOut(tween(220))) {
+            AnimatedVisibility(opening, enter = EnterTransition.None, exit = fadeOut(tween(260)) + scaleOut(tween(260), targetScale = 1.05f)) {
                 StatusBarOnBrand(true)
                 OpeningScreen(onDone = { opening = false })
             }
@@ -329,10 +336,7 @@ private fun Session(
     val formError by viewModel.profileFormError.collectAsStateWithLifecycle()
 
     when (val state = profileState) {
-        ProfileSessionState.Loading -> {
-            StatusBarOnBrand(true)
-            BrandLoading()
-        }
+        ProfileSessionState.Loading -> Unit
         is ProfileSessionState.Error -> BlockedScreen("Data akun gagal dimuat", state.message, onSignOut)
         ProfileSessionState.NeedsOnboarding -> RegisterScreen(
             email = firebaseUser.email.orEmpty(),
@@ -347,10 +351,10 @@ private fun Session(
             val binding = DeviceBindingGuard.evaluate(profile, deviceId)
             when {
                 profile.isPending ->
-                    BlockedScreen("Menunggu persetujuan", "Pendaftaran ${profile.name} sebagai ${profile.roleName} sudah terkirim. Halaman ini terbuka sendiri setelah disetujui Manajer.", onSignOut)
-                !profile.isActive -> BlockedScreen("Akun nonaktif", "Hubungi Manajer untuk mengaktifkan akun ini.", onSignOut)
+                    BlockedScreen("Menunggu persetujuan", "Pendaftaran ${profile.name} sebagai ${profile.roleName} sudah terkirim. Halaman ini terbuka sendiri setelah disetujui Admin.", onSignOut)
+                !profile.isActive -> BlockedScreen("Akun nonaktif", "Hubungi Admin untuk mengaktifkan akun ini.", onSignOut)
                 binding == DeviceBindingStatus.MISMATCH_BLOCKED ->
-                    BlockedScreen("Akun ini terdaftar di HP lain", "Kalau Anda ganti HP, minta Manajer menekan \"Izinkan ganti HP\".", onSignOut)
+                    BlockedScreen("Akun ini terdaftar di HP lain", "Kalau Anda ganti HP, minta Admin menekan \"Izinkan ganti HP\".", onSignOut)
                 else -> {
                     if (binding == DeviceBindingStatus.UNBOUND_NEEDS_PAIRING) {
                         LaunchedEffect(profile.userId) { viewModel.bindCurrentDevice() }
@@ -360,6 +364,11 @@ private fun Session(
                 }
             }
         }
+    }
+    // Memudar di atas halaman yang sudah siap, jadi tidak ada lompatan dari logo ke Beranda.
+    AnimatedVisibility(profileState == ProfileSessionState.Loading, enter = EnterTransition.None, exit = fadeOut(tween(260)) + scaleOut(tween(260), targetScale = 1.05f)) {
+        StatusBarOnBrand(true)
+        BrandLoading()
     }
 }
 
@@ -416,17 +425,19 @@ internal fun Shell(
     }
 
     val staff: MonitorViewModel? = if (!user.isStaff) null else viewModel(
-        key = "monitor_${user.userId}_${user.role}",
+        key = "monitor_${user.userId}_${user.role}_${user.permissions.hashCode()}",
         factory = viewModelFactory { initializer { MonitorViewModel(repository, user) } }
     )
-    val tabs = if (staff != null) {
+    // Peran yang ikut bertugas memakai tampilan petugas; menu pengawasannya ada di menu samping.
+    val officer = user.isField
+    val tabs = if (staff != null && !officer) {
         val reports by staff.reports.collectAsStateWithLifecycle()
         val incidents by staff.incidents.collectAsStateWithLifecycle()
-        listOf(
+        listOfNotNull(
             Tab(Routes.HOME, "Beranda", Icons.Rounded.Home),
-            Tab(Routes.REPORTS, "Laporan", Icons.AutoMirrored.Rounded.Assignment, reports.orEmpty().count { it.verificationStatus == VerificationStatus.PENDING }, "perlu dicek"),
+            if (!user.can(Access.REPORTS)) null else Tab(Routes.REPORTS, "Laporan", Icons.AutoMirrored.Rounded.Assignment, reports.orEmpty().count { it.verificationStatus == VerificationStatus.PENDING }, "perlu dicek"),
             Tab(Routes.PEOPLE, "Petugas", Icons.Rounded.People),
-            Tab(Routes.INCIDENTS, "Kejadian", Icons.Rounded.Warning, incidents.orEmpty().count { !it.isResolved }, "belum selesai"),
+            if (!user.can(Access.INCIDENTS)) null else Tab(Routes.INCIDENTS, "Kejadian", Icons.Rounded.Warning, incidents.orEmpty().count { !it.isResolved }, "belum selesai"),
             Tab(Routes.PROFILE, "Profil", Icons.Rounded.Person)
         )
     } else {
@@ -448,7 +459,8 @@ internal fun Shell(
         nav.currentBackStackEntryFlow.first()
         if (openRequest.route == null) openInbox()
         else if (tabs.any { it.route == openRequest.route }) openTab(openRequest.route)
-        else if (openRequest.route in listOf(Routes.TASKS, Routes.CHECK_IN, Routes.CHECK_OUT) && staff == null) nav.navigate(openRequest.route!!)
+        else if (openRequest.route in listOf(Routes.TASKS, Routes.CHECK_IN, Routes.CHECK_OUT) && officer) nav.navigate(openRequest.route!!)
+        else if (staff != null && ((openRequest.route == Routes.INCIDENTS && user.can(Access.INCIDENTS)) || openRequest.route == Routes.PEOPLE)) nav.navigate(openRequest.route!!)
         else openInbox()
     }
 
@@ -456,7 +468,6 @@ internal fun Shell(
     StatusBarOnBrand(true)
     // Halaman turunan yang di rancangan tetap memakai menu bawah: menu keempat berganti, atau menu induknya menyala.
     var reviewing by remember { mutableStateOf(false) }
-    val officer = staff == null
     val taskTab = if (user.division == Division.SECURITY) Routes.SCAN else Routes.TASKS
     val (barTabs, active) = when {
         officer && route == Routes.SCHEDULE -> tabs.map { if (it.route == Routes.HISTORY) Tab(Routes.SCHEDULE, "Jadwal", Icons.Rounded.CalendarMonth) else it } to Routes.SCHEDULE
@@ -477,7 +488,7 @@ internal fun Shell(
             else -> nav.navigate(target) { launchSingleTop = true }
         }
     }
-    val chrome = Chrome(unread, onMenu = { scope.launch { drawer.open() } }, onNotifications = openInbox, avatar = avatar)
+    val chrome = Chrome(unread, onMenu = { scope.launch { drawer.open() } }, onNotifications = openInbox, avatar = user.photoRef ?: avatar, onRefresh = viewModel::refresh)
     CompositionLocalProvider(LocalChrome provides chrome) {
     ModalNavigationDrawer(
         drawerState = drawer, gesturesEnabled = drawer.isOpen,
@@ -507,20 +518,20 @@ internal fun Shell(
                 popEnterTransition = { fadeIn(tween(180, easing = easeOut)) },
                 popExitTransition = { if (isTab(initialState)) fadeOut(tween(160, easing = easeOut)) else slideOutHorizontally(tween(180, easing = easeOut)) { it } }
             ) {
+                if (officer) officerRoutes(user, viewModel, nav, ::openTab) { reviewing = it }
                 if (staff != null) staffRoutes(
-                    user, viewModel, staff, nav, ::openTab,
+                    user, viewModel, staff, nav, { target -> if (officer) nav.navigate(target) { launchSingleTop = true } else openTab(target) },
                     pendingReportId = pendingReportId,
                     onRequestOpenReport = {
                         pendingReportId = it
-                        openTab(Routes.REPORTS)
+                        if (officer) nav.navigate(Routes.REPORTS) else openTab(Routes.REPORTS)
                     },
                     onConsumePendingReport = { pendingReportId = null }
                 )
-                else officerRoutes(user, viewModel, nav, ::openTab) { reviewing = it }
                 composable(Routes.PROFILE) {
-                    val links = if (staff != null) listOf(
-                        ProfileLink("Buku tamu") { nav.navigate(Routes.GUESTS) },
-                        ProfileLink("Titik QR") { nav.navigate(Routes.CHECKPOINTS) }
+                    val links = if (!officer) listOfNotNull(
+                        if (user.can(Access.GUESTS)) ProfileLink("Buku tamu") { nav.navigate(Routes.GUESTS) } else null,
+                        if (user.can(Access.POINTS)) ProfileLink("Titik QR") { nav.navigate(Routes.CHECKPOINTS) } else null
                     ) else listOfNotNull(
                         ProfileLink("Jadwal Shift") { nav.navigate(Routes.SCHEDULE) },
                         ProfileLink("Foto Bukti Kegiatan") { nav.navigate(Routes.PHOTOS) }
@@ -529,10 +540,12 @@ internal fun Shell(
                     val records by viewModel.workRecords.collectAsStateWithLifecycle()
                     ProfileScreen(
                         user, links, themeMode, onToggleTheme, onLogout, shifts.firstOrNull { it.isToday },
-                        performance = if (user.isStaff) null else Performance.of(records, WorkTime.dateKey().take(7)),
+                        performance = if (!officer) null else Performance.of(records, WorkTime.dateKey().take(7)),
                         onOpenPerformance = { openTab(Routes.HISTORY) },
-                        privateInfo = if (user.isStaff) null else viewModel.privateInfo.collectAsStateWithLifecycle().value,
+                        privateInfo = if (!officer) null else viewModel.privateInfo.collectAsStateWithLifecycle().value,
                         onSavePrivate = viewModel::savePrivate,
+                        onSavePhoto = viewModel::saveProfilePhoto,
+                        onRemovePhoto = viewModel::removeProfilePhoto,
                         tasksToday = viewModel.checkpointTasks.collectAsStateWithLifecycle().value.let { t -> t.count { it.status == TaskStatus.DONE } to t.size }
                     )
                 }
@@ -544,7 +557,7 @@ internal fun Shell(
                     val missed = staff?.missedPatrols?.collectAsStateWithLifecycle()?.value.orEmpty()
                     NotificationScreen(
                         remember(broadcasts, logs, shifts, tasks, late, missed) {
-                            if (user.isStaff) buildStaffNotices(broadcasts, late, missed) else buildNotices(broadcasts, logs, shifts.firstOrNull { it.isToday }, tasks = tasks)
+                            if (!officer) buildStaffNotices(broadcasts, late, missed) else buildNotices(broadcasts, logs, shifts.firstOrNull { it.isToday }, tasks = tasks)
                         },
                         enabled = canNotify,
                         onEnable = {
@@ -556,7 +569,7 @@ internal fun Shell(
                 runCatching { context.startActivity(intent) }
                         },
                         onBack = { nav.popBackStack() },
-                        onOpen = if (user.isStaff) null else { n -> nav.navigate(n.target?.let { "task/$it" } ?: Routes.SCHEDULE) }
+                        onOpen = if (!officer) null else { n -> nav.navigate(n.target?.let { "task/$it" } ?: Routes.SCHEDULE) }
                     )
                 }
             }
@@ -568,14 +581,16 @@ internal fun Shell(
 
 @Composable
 private fun BottomTabs(tabs: List<Tab>, current: String, onOpen: (String) -> Unit) {
+    val haptic = LocalHapticFeedback.current
     Column(Modifier.background(headerBrush()).navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().selectableGroup()) {
             tabs.forEach { tab ->
                 val on = current == tab.route
-                val color = if (on) Color.White else Color.White.copy(alpha = 0.8f)
+                val lit by animateFloatAsState(if (on) 1f else 0f, spring(dampingRatio = 0.7f, stiffness = 420f), label = "menu")
+                val color = Color.White.copy(alpha = 0.8f + 0.2f * lit.coerceIn(0f, 1f))
                 Column(
                     Modifier.weight(1f)
-                        .selectable(on, role = Role.Tab) { onOpen(tab.route) }
+                        .selectable(on, role = Role.Tab) { haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove); onOpen(tab.route) }
                         .semantics {
                             if (tab.badge > 0 && tab.badgeNote.isNotEmpty()) {
                                 contentDescription = "${tab.label}, ${tab.badge} ${tab.badgeNote}"
@@ -594,7 +609,7 @@ private fun BottomTabs(tabs: List<Tab>, current: String, onOpen: (String) -> Uni
                             if (tab.badge > 0) Badge(containerColor = SipantauThemeTokens.status.sosRed, contentColor = Color.White) {
                                 Text(if (tab.badge > 99) "99+" else "${tab.badge}")
                             }
-                        }) { Icon(tab.icon, contentDescription = null, tint = color, modifier = Modifier.size(28.dp)) }
+                        }) { Icon(tab.icon, contentDescription = null, tint = color, modifier = Modifier.size(28.dp).graphicsLayer { val s = 1f + 0.1f * lit; scaleX = s; scaleY = s }) }
                     }
                     Text(tab.label, style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp), color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
@@ -607,12 +622,16 @@ private fun BottomTabs(tabs: List<Tab>, current: String, onOpen: (String) -> Uni
 @Composable
 private fun DrawerMenu(user: UserProfile, vm: SipantauSessionViewModel, current: String, onOpen: (String) -> Unit) {
     val attendance by vm.attendanceState.collectAsStateWithLifecycle()
-    val links = if (user.isStaff) listOf(
-        Triple(Routes.HOME, "Beranda", Icons.Rounded.Home), Triple(Routes.REPORTS, "Laporan", Icons.AutoMirrored.Rounded.Assignment),
-        Triple(Routes.PEOPLE, "Data Petugas", Icons.Rounded.People), Triple(Routes.INCIDENTS, "Insiden / SOS", Icons.Rounded.Warning),
-        Triple(Routes.GUESTS, "Logbook Pengunjung", Icons.Rounded.Groups), Triple(Routes.CHECKPOINTS, "Titik QR", Icons.Rounded.QrCode2),
-        Triple(Routes.ANNOUNCE, "Kirim Pengumuman", Icons.Rounded.Campaign), Triple(Routes.NOTIFICATIONS, "Notifikasi", Icons.Rounded.Notifications),
-        Triple(Routes.PROFILE, "Profil", Icons.Rounded.Person)
+    val watch = if (!user.isStaff) emptyList() else listOfNotNull(
+        if (user.can(Access.REPORTS)) Triple(Routes.REPORTS, "Cek Laporan", Icons.AutoMirrored.Rounded.Assignment) else null,
+        Triple(Routes.PEOPLE, "Data Petugas", Icons.Rounded.People),
+        if (user.can(Access.INCIDENTS)) Triple(Routes.INCIDENTS, "Tangani Insiden", Icons.Rounded.Warning) else null,
+        if (user.can(Access.GUESTS) && !(user.isField && user.division == Division.SECURITY)) Triple(Routes.GUESTS, "Logbook Pengunjung", Icons.Rounded.Groups) else null,
+        if (user.can(Access.POINTS)) Triple(Routes.CHECKPOINTS, "Titik QR", Icons.Rounded.QrCode2) else null,
+        if (user.can(Access.BROADCAST)) Triple(Routes.ANNOUNCE, "Kirim Pengumuman", Icons.Rounded.Campaign) else null
+    )
+    val links = if (!user.isField) listOf(Triple(Routes.HOME, "Beranda", Icons.Rounded.Home)) + watch + listOf(
+        Triple(Routes.NOTIFICATIONS, "Notifikasi", Icons.Rounded.Notifications), Triple(Routes.PROFILE, "Profil", Icons.Rounded.Person)
     ) else listOfNotNull(
         Triple(Routes.HOME, "Beranda", Icons.Rounded.Home),
         if (attendance.checkInTime == null) Triple(Routes.CHECK_IN, "Check-in", Icons.Rounded.LocationOn)
@@ -634,11 +653,16 @@ private fun DrawerMenu(user: UserProfile, vm: SipantauSessionViewModel, current:
                 }
             }
             Column(Modifier.padding(12.dp)) {
-                links.forEach { (route, label, icon) ->
+                val rows: @Composable (Triple<String, String, ImageVector>) -> Unit = { (route, label, icon) ->
                     NavigationDrawerItem(
                         label = { Text(label, style = MaterialTheme.typography.titleSmall) }, icon = { Icon(icon, contentDescription = null) },
                         selected = route == current, onClick = { onOpen(route) }, shape = MaterialTheme.shapes.medium
                     )
+                }
+                links.forEach { rows(it) }
+                if (user.isField && watch.isNotEmpty()) {
+                    Text("Pengawasan", Modifier.padding(start = 16.dp, top = 16.dp, bottom = 6.dp), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    watch.forEach { rows(it) }
                 }
             }
         }
@@ -814,7 +838,7 @@ private fun NavGraphBuilder.staffRoutes(
     onConsumePendingReport: () -> Unit
 ) {
     val back: () -> Unit = { nav.popBackStack() }
-    composable(Routes.HOME) {
+    if (!user.isField) composable(Routes.HOME) {
         val people by staff.people.collectAsStateWithLifecycle()
         val progress by staff.progress.collectAsStateWithLifecycle()
         val reports by staff.reports.collectAsStateWithLifecycle()
@@ -835,7 +859,7 @@ private fun NavGraphBuilder.staffRoutes(
     composable(Routes.REPORTS) {
         val reports by staff.reports.collectAsStateWithLifecycle()
         StaffReportsScreen(
-            reports,
+            if (user.can(Access.REPORTS)) reports else emptyList(),
             staff::accept,
             staff::askAgain,
             vm::showMessage,
@@ -847,7 +871,7 @@ private fun NavGraphBuilder.staffRoutes(
         val people by staff.people.collectAsStateWithLifecycle()
         val others by staff.otherAccounts.collectAsStateWithLifecycle()
         val reports by staff.reports.collectAsStateWithLifecycle()
-        StaffPeopleScreen(user.isManager, people, others, reports.orEmpty(), staff::setStatus, staff::resetDevice, vm::showMessage)
+        StaffPeopleScreen(user.can(Access.PEOPLE), people, others, reports.orEmpty(), staff::setStatus, staff::resetDevice, vm::showMessage)
     }
     composable(Routes.INCIDENTS) {
         val incidents by staff.incidents.collectAsStateWithLifecycle()
@@ -856,7 +880,7 @@ private fun NavGraphBuilder.staffRoutes(
     composable(Routes.ANNOUNCE) {
         AnnounceScreen(staff::announce, onSent = { vm.showMessage("Pengumuman terkirim"); back() }, onBack = back)
     }
-    composable(Routes.GUESTS) {
+    if (!(user.isField && user.division == Division.SECURITY)) composable(Routes.GUESTS) {
         val guests by staff.guests.collectAsStateWithLifecycle()
         GuestListScreen(guests.orEmpty(), onAdd = null, onCheckOut = null, onBack = back)
     }
