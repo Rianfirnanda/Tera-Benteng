@@ -33,7 +33,9 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.foundation.layout.width
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
@@ -67,6 +69,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "w400dp-h2400dp")
@@ -309,6 +312,25 @@ class ScreenFlowTest {
         rule.onNodeWithText("Tampilan gelap").performClick()
         assertEquals(ThemeMode.DARK, mode)
     }
+
+    /** Jadwal SOP yang panjang pernah menjepit nama titik sampai tinggal satu huruf. */
+    private fun titleKeepsRoom(division: Division, home: Boolean) {
+        val long = task(division).copy(title = "Pos Jaga Gerbang Utama", scheduleWindow = "Per 1 jam • Malam (19.00 - 07.00 WIB)")
+        show {
+            androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.width(360.dp)) {
+                if (home) OfficerHomeScreen(user(division), AttendanceState(), listOf(long), {}, {}, {}, {}, {})
+                else com.example.ui.screens.TaskListScreen(listOf(long), false, user(division)) {}
+            }
+        }
+        val title = rule.onNodeWithText("Pos Jaga Gerbang Utama", substring = true, useUnmergedTree = true).fetchSemanticsNode().size.width
+        assertTrue("lebar nama $title", title >= with(rule.density) { 90.dp.roundToPx() })
+        rule.onNodeWithText("19.00 - 07.00", substring = true, useUnmergedTree = true).assertExists()
+    }
+
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) fun `nama titik patroli tidak terjepit jadwal di beranda`() = titleKeepsRoom(Division.SECURITY, home = true)
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) fun `nama titik patroli tidak terjepit jadwal di daftar`() = titleKeepsRoom(Division.SECURITY, home = false)
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) fun `nama tugas tidak terjepit jadwal di beranda`() = titleKeepsRoom(Division.CLEANING, home = true)
+    @Test @GraphicsMode(GraphicsMode.Mode.NATIVE) fun `nama tugas tidak terjepit jadwal di daftar`() = titleKeepsRoom(Division.CLEANING, home = false)
 
     @Test
     fun `beranda petugas tanpa sapaan`() {

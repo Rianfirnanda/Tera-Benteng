@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.rounded.KeyboardDoubleArrowDown
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
@@ -224,8 +225,11 @@ fun OfficerHomeScreen(
                                 contentDescription = null, modifier = Modifier.size(26.dp),
                                 tint = when (t.status) { TaskStatus.DONE -> status.success; TaskStatus.IN_PROGRESS -> Color(0xFFE08A1E); TaskStatus.REJECTED -> status.sosRed; TaskStatus.PENDING -> MaterialTheme.colorScheme.outline }
                             )
-                            Text(t.title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            Text(t.timeText, style = MaterialTheme.typography.bodySmall)
+                            Column(Modifier.weight(1f)) {
+                                Text(t.title, style = MaterialTheme.typography.titleSmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                                if (!t.timeFitsBeside) Text(t.timeText, style = MaterialTheme.typography.bodySmall)
+                            }
+                            if (t.timeFitsBeside) Text(t.timeText, Modifier.widthIn(max = 100.dp), style = MaterialTheme.typography.bodySmall)
                             TaskPill(t.status)
                         }
                     }
@@ -246,6 +250,9 @@ fun OfficerHomeScreen(
 private val CheckpointTask.timeText: String
     get() = if (status == TaskStatus.DONE) timeSpan(startedAt, completedAt.orEmpty())
     else scheduleWindow.takeIf { Regex("""\d""").containsMatchIn(it) }?.removeSuffix(" WIB") ?: frequency.label
+
+/** Hanya jam pendek yang muat di samping nama. Jadwal panjang ditulis di bawah nama supaya namanya tidak terjepit. */
+private val CheckpointTask.timeFitsBeside: Boolean get() = timeText.length <= 18
 
 /** Kartu hijau: absen sudah tercatat, dengan jarak dari kantor di kanan. */
 @Composable
@@ -321,7 +328,7 @@ private fun PatrolRow(task: CheckpointTask, photo: String?, last: Boolean, numbe
         if (number != null) Box(Modifier.size(30.dp).background(SipantauThemeTokens.status.brand, CircleShape), contentAlignment = Alignment.Center) {
             Text("$number", style = MaterialTheme.typography.labelMedium, color = Color.White)
         }
-        PhotoThumb(photo, Icons.Rounded.Place, Modifier.size(width = 84.dp, height = 52.dp))
+        PhotoThumb(photo, Icons.Rounded.Place, Modifier.size(width = if (number == null) 84.dp else 60.dp, height = 52.dp))
         Column(Modifier.weight(1f)) {
             if (number == null) Text(
                 buildAnnotatedString {
@@ -329,12 +336,13 @@ private fun PatrolRow(task: CheckpointTask, photo: String?, last: Boolean, numbe
                     append(" (${task.qrCode})")
                 },
                 style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis
-            ) else Text(task.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            ) else Text(task.title, style = MaterialTheme.typography.titleSmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
             if (number != null) Text("QR : ${task.qrCode}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (!task.timeFitsBeside) Text(task.timeText, style = MaterialTheme.typography.labelSmall)
         }
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Column(Modifier.widthIn(max = 116.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
             TaskPill(task.status)
-            Text(task.timeText, style = MaterialTheme.typography.labelSmall)
+            if (task.timeFitsBeside) Text(task.timeText, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
         }
     }
 }
@@ -387,8 +395,10 @@ fun TaskListScreen(
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(t.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         IconText(Icons.Rounded.LocationOn, t.qrCode)
+                        val ownLine = t.timeText.length > 12
+                        if (ownLine) IconText(Icons.Rounded.Schedule, t.timeText, lines = 2)
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(Modifier.weight(1f)) { IconText(Icons.Rounded.Schedule, t.timeText) }
+                            Box(Modifier.weight(1f)) { if (!ownLine) IconText(Icons.Rounded.Schedule, t.timeText) }
                             TaskPill(t.status)
                         }
                     }
@@ -400,10 +410,10 @@ fun TaskListScreen(
 }
 
 @Composable
-private fun IconText(icon: ImageVector, text: String) {
+private fun IconText(icon: ImageVector, text: String, lines: Int = 1) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
         Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(16.dp))
-        Text(text, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(text, style = MaterialTheme.typography.bodySmall, maxLines = lines, overflow = TextOverflow.Ellipsis)
     }
 }
 

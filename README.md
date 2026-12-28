@@ -6,7 +6,7 @@ Petugas bekerja lewat aplikasi Android. Supervisor dan Admin memantau lewat apli
 
 **Dashboard web:** https://tera-benteng.web.app (masuk dengan akun Google)
 
-**Versi 18.1**
+**Versi 18.2**
 
 ## Tampilan
 
@@ -85,7 +85,7 @@ Buka http://localhost:5173. Penjelasan variabel dan emulator ada di [web/README.
 
 ## Membangun aplikasi Android
 
-APK di halaman Releases belum diperbarui ke versi 18.1, jadi bangun sendiri.
+APK di halaman Releases belum diperbarui ke versi 18.2, jadi bangun sendiri.
 
 Perlu JDK 21, Android SDK 37, dan berkas `app/google-services.json` dari Firebase Console (tidak disimpan di repositori).
 
