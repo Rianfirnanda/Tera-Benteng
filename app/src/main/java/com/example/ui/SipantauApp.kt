@@ -1,5 +1,7 @@
 package com.example.ui
 
+import com.example.ui.screens.DaySummary
+import com.example.ui.screens.PerformanceScreen
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.foundation.clickable
@@ -39,7 +41,6 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.ui.graphics.Color
 import androidx.navigation.NavBackStackEntry
 import androidx.compose.foundation.layout.WindowInsets
@@ -160,6 +161,8 @@ private object Routes {
     const val HISTORY = "history"
     const val PROFILE = "profile"
     const val CHECK_IN = "check_in"
+    const val CHECK_OUT = "check_out"
+    const val PERFORMANCE = "performance"
     const val REPORT_INCIDENT = "report_incident"
     const val SCHEDULE = "schedule"
     const val REPORTS = "reports"
@@ -390,11 +393,11 @@ internal fun Shell(
         else if (tabs.any { it.route == openRequest.route }) openTab(openRequest.route)
     }
 
-    val onHome = route == Routes.HOME
-    StatusBarOnBrand(onHome)
+    // Setiap halaman berkepala navy, jadi bidang jam dan baterai ikut navy.
+    StatusBarOnBrand(true)
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
-        containerColor = if (onHome) SipantauThemeTokens.status.brand else MaterialTheme.colorScheme.background,
+        containerColor = SipantauThemeTokens.status.brand,
         // Tanpa ini Scaffold memilih teks putih karena latarnya biru, padahal isinya di atas putih.
         contentColor = MaterialTheme.colorScheme.onBackground,
         snackbarHost = { SnackbarHost(snackbar) },
@@ -429,10 +432,12 @@ internal fun Shell(
                         ProfileLink("Buku tamu") { nav.navigate(Routes.GUESTS) },
                         ProfileLink("Titik QR") { nav.navigate(Routes.CHECKPOINTS) }
                     ) else listOfNotNull(
-                        ProfileLink("Jadwal") { nav.navigate(Routes.SCHEDULE) },
+                        ProfileLink("Jadwal shift") { nav.navigate(Routes.SCHEDULE) },
+                        ProfileLink("Kinerja saya") { nav.navigate(Routes.PERFORMANCE) },
                         if (user.division == Division.SECURITY) ProfileLink("Riwayat") { nav.navigate(Routes.HISTORY) } else null
                     )
-                    ProfileScreen(user, links, themeMode, onToggleTheme, onLogout)
+                    val shifts by viewModel.shiftSchedules.collectAsStateWithLifecycle()
+                    ProfileScreen(user, links, themeMode, onToggleTheme, onLogout, shifts.firstOrNull { it.isToday })
                 }
             }
         }
@@ -457,13 +462,12 @@ internal fun Shell(
 
 @Composable
 private fun BottomTabs(tabs: List<Tab>, current: String, onOpen: (String) -> Unit) {
-    val scheme = MaterialTheme.colorScheme
-    Column(Modifier.background(scheme.surface).navigationBarsPadding()) {
-        HorizontalDivider(color = scheme.outlineVariant)
+    val brand = SipantauThemeTokens.status.brand
+    Column(Modifier.background(brand).navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().selectableGroup()) {
             tabs.forEach { tab ->
                 val on = current == tab.route
-                val color = if (on) scheme.primary else scheme.onSurfaceVariant
+                val color = if (on) Color.White else Color.White.copy(alpha = 0.8f)
                 Column(
                     Modifier.weight(1f)
                         .selectable(on, role = Role.Tab) { onOpen(tab.route) }
@@ -483,7 +487,7 @@ private fun BottomTabs(tabs: List<Tab>, current: String, onOpen: (String) -> Uni
                     } else {
                         Box(
                             Modifier.size(width = 56.dp, height = 30.dp)
-                                .background(if (on) scheme.primaryContainer else Color.Transparent, CircleShape),
+                                .background(if (on) Color(0xFF217B91) else Color.Transparent, CircleShape),
                             contentAlignment = Alignment.Center
                         ) {
                             BadgedBox(badge = {
@@ -506,14 +510,14 @@ private fun BottomTabs(tabs: List<Tab>, current: String, onOpen: (String) -> Uni
  */
 @Composable
 private fun ScanButton(icon: ImageVector, onClick: () -> Unit) {
-    val scheme = MaterialTheme.colorScheme
+    val status = SipantauThemeTokens.status
     Box(Modifier.size(width = 72.dp, height = 30.dp), contentAlignment = Alignment.BottomCenter) {
         Box(
             Modifier.wrapContentHeight(Alignment.Bottom, unbounded = true).size(72.dp)
-                .clip(CircleShape).background(scheme.surface).clickable(onClick = onClick)
-                .clearAndSetSemantics {}.padding(5.dp).background(scheme.primary, CircleShape),
+                .clip(CircleShape).background(status.brand).clickable(onClick = onClick)
+                .clearAndSetSemantics {}.padding(5.dp).background(status.gold, CircleShape),
             contentAlignment = Alignment.Center
-        ) { Icon(icon, contentDescription = null, tint = scheme.onPrimary, modifier = Modifier.size(32.dp)) }
+        ) { Icon(icon, contentDescription = null, tint = status.onGold, modifier = Modifier.size(32.dp)) }
     }
 }
 
@@ -530,11 +534,15 @@ private fun NavGraphBuilder.officerRoutes(
         val tasks by vm.checkpointTasks.collectAsStateWithLifecycle()
         val unread by vm.unreadBroadcastCount.collectAsStateWithLifecycle()
         val loading by vm.isLoading.collectAsStateWithLifecycle()
+        val shifts by vm.shiftSchedules.collectAsStateWithLifecycle()
         OfficerHomeScreen(
-            user, attendance, tasks, unread, loading = loading,
+            user, attendance, tasks, unread, loading = loading, shift = shifts.firstOrNull { it.isToday },
+            onOpenGuests = { openTab(Routes.GUESTS) },
+            onOpenSchedule = { nav.navigate(Routes.SCHEDULE) },
+            onOpenPerformance = { nav.navigate(Routes.PERFORMANCE) },
             onOpenNotifications = openInbox,
             onOpenCheckIn = { nav.navigate(Routes.CHECK_IN) },
-            onCheckOut = vm::checkOut,
+            onOpenCheckOut = { nav.navigate(Routes.CHECK_OUT) },
             onOpenTask = { nav.navigate("task/${it.id}") },
             onOpenTasks = { openTab(Routes.TASKS) },
             onReportIncident = { nav.navigate(Routes.REPORT_INCIDENT) }
@@ -588,6 +596,26 @@ private fun NavGraphBuilder.officerRoutes(
             onError = vm::showMessage,
             onBack = back
         )
+    }
+    composable(Routes.CHECK_OUT) {
+        val gps by vm.liveGpsReading.collectAsStateWithLifecycle()
+        val progress by vm.uploadProgress.collectAsStateWithLifecycle()
+        val attendance by vm.attendanceState.collectAsStateWithLifecycle()
+        val tasks by vm.checkpointTasks.collectAsStateWithLifecycle()
+        val (done, remaining) = tasks.partition { it.status == TaskStatus.DONE }
+        CheckInScreen(
+            gps, progress,
+            onRefreshGps = { vm.refreshLiveGps() },
+            onSelfie = { vm.watermark("ABSEN PULANG", user.name, user.nip, it) },
+            onSubmit = vm::checkOut,
+            onError = vm::showMessage,
+            onBack = back,
+            leaving = DaySummary(attendance.checkInTime.orEmpty(), done.size, tasks.size, remaining.map { it.title })
+        )
+    }
+    composable(Routes.PERFORMANCE) {
+        val records by vm.workRecords.collectAsStateWithLifecycle()
+        PerformanceScreen(records, back)
     }
     composable(Routes.GUESTS) {
         val guests by vm.guestLogs.collectAsStateWithLifecycle()

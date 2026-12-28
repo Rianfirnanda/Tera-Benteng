@@ -5,7 +5,7 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.HorizontalDivider
@@ -322,24 +322,21 @@ fun VerificationStatusChip(status: VerificationStatus, modifier: Modifier = Modi
     StatusChip(status.label, icon, tone, modifier)
 }
 
-/** Judul besar. Dengan [onBack] menjadi layar turunan. */
+/** Kepala halaman navy. Dengan [onBack] menjadi layar turunan. Dipakai di dalam isi yang berjarak 16 dp dari tepi. */
 @Composable
-fun ScreenTitle(title: String, onBack: (() -> Unit)? = null) {
-    Column(Modifier.fillMaxWidth()) {
+fun ScreenTitle(title: String, onBack: (() -> Unit)? = null, color: Color = SipantauThemeTokens.status.brand) {
+    Row(
+        Modifier.fullBleed().fillMaxWidth().background(color).fortBackdrop().heightIn(min = 64.dp)
+            .padding(start = if (onBack == null) 16.dp else 4.dp, end = 16.dp, top = 8.dp, bottom = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         if (onBack != null) {
-            Row(
-                Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onBack).heightIn(min = 48.dp).padding(end = 12.dp).testTag("back"),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
-                Text("Kembali", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary)
+            IconButton(onClick = onBack, modifier = Modifier.testTag("back")) {
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Kembali", tint = Color.White)
             }
         }
-        Text(
-            title,
-            modifier = Modifier.padding(top = if (onBack == null) 16.dp else 0.dp, bottom = 4.dp).semantics { heading() },
-            style = MaterialTheme.typography.headlineMedium
-        )
+        Text(title, Modifier.weight(1f).padding(end = 12.dp).semantics { heading() }, style = MaterialTheme.typography.headlineMedium, color = Color.White)
+        TeraLogo(36.dp)
     }
 }
 
@@ -457,7 +454,8 @@ fun SubmitButton(
     onSubmit: suspend () -> Result<Unit>,
     onSuccess: () -> Unit,
     modifier: Modifier = Modifier,
-    containerColor: Color = MaterialTheme.colorScheme.primary
+    containerColor: Color = MaterialTheme.colorScheme.primary,
+    contentColor: Color = if (containerColor == MaterialTheme.colorScheme.primary) MaterialTheme.colorScheme.onPrimary else Color.White
 ) {
     val scope = rememberCoroutineScope()
     var sending by remember { mutableStateOf(false) }
@@ -469,7 +467,7 @@ fun SubmitButton(
             text = if (sending) "Mengirim..." else text,
             enabled = enabled && !sending,
             containerColor = containerColor,
-            contentColor = if (containerColor == MaterialTheme.colorScheme.primary) MaterialTheme.colorScheme.onPrimary else Color.White,
+            contentColor = contentColor,
             modifier = Modifier.testTag("submit"),
             onClick = {
                 scope.launch {

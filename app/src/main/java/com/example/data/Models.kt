@@ -200,8 +200,23 @@ data class ShiftScheduleItem(
     val dateLabel: String,
     val timeRange: String,
     val shiftName: String,
-    val isToday: Boolean = false
-)
+    val isToday: Boolean = false,
+    /** yyyy-MM-dd */
+    val dateKey: String = ""
+) {
+    val kind: ShiftKind
+        get() {
+            val text = "$shiftName $timeRange".lowercase()
+            return when {
+                "libur" in text -> ShiftKind.OFF
+                "malam" in text -> ShiftKind.NIGHT
+                "siang" in text || "sore" in text -> ShiftKind.AFTERNOON
+                else -> ShiftKind.MORNING
+            }
+        }
+}
+
+enum class ShiftKind(val label: String) { MORNING("Pagi"), AFTERNOON("Siang"), NIGHT("Malam"), OFF("Libur") }
 
 /** Kehadiran satu petugas hari ini, untuk layar pemantauan. */
 data class PersonToday(

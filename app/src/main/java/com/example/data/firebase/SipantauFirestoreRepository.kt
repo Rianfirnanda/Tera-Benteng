@@ -329,7 +329,11 @@ class SipantauFirestoreRepository(
 
     suspend fun checkOutAttendance(
         userId: String,
-        attendanceDocId: String
+        attendanceDocId: String,
+        distanceMeters: Int,
+        latitude: Double,
+        longitude: Double,
+        selfiePhotoPath: String?
     ): Result<Unit> = runFirestoreWrite(OperationType.UPDATE, "attendance_logs/$attendanceDocId") {
         requireUid(userId)
         require(attendanceDocId.isNotBlank()) { "ID absensi tidak ditemukan." }
@@ -337,9 +341,13 @@ class SipantauFirestoreRepository(
             .update(
                 mapOf(
                     "checkOutTimeLabel" to currentTimeWib(),
+                    "checkOutSelfieRef" to selfiePhotoPath?.take(500),
+                    "checkOutDistanceMeters" to distanceMeters.coerceIn(0, 50_000).toLong(),
+                    "checkOutLatitude" to latitude,
+                    "checkOutLongitude" to longitude,
                     "status" to "CHECKED_OUT",
                     "updatedAt" to FieldValue.serverTimestamp()
-                )
+                ).filterValues { it != null }
             ).await()
     }
 

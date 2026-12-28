@@ -1,12 +1,30 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.material.icons.automirrored.rounded.Assignment
+import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Checklist
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.TaskAlt
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.Surface
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import com.example.ui.components.FlatProgressBar
+import com.example.ui.components.GroupRow
+import com.example.ui.components.SectionPanel
 import com.example.ui.components.FortLoader
 import com.example.ui.components.LoadingBlock
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -17,7 +35,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
@@ -26,7 +43,6 @@ import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import androidx.compose.material.icons.rounded.Warning
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -34,7 +50,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -48,7 +63,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import com.example.data.AttendanceState
 import com.example.data.CheckpointTask
@@ -56,7 +70,6 @@ import com.example.data.Division
 import com.example.data.ExecutionLogItem
 import com.example.data.ProofMode
 import com.example.data.ShiftScheduleItem
-import com.example.data.SopStandards
 import com.example.data.TaskStatus
 import com.example.data.UserProfile
 import com.example.data.WorkTime
@@ -91,75 +104,123 @@ fun OfficerHomeScreen(
     unread: Int,
     onOpenNotifications: () -> Unit,
     onOpenCheckIn: () -> Unit,
-    onCheckOut: () -> Unit,
+    onOpenCheckOut: () -> Unit,
     onOpenTask: (CheckpointTask) -> Unit,
     onOpenTasks: () -> Unit,
     onReportIncident: () -> Unit,
-    loading: Boolean = false
+    loading: Boolean = false,
+    shift: ShiftScheduleItem? = null,
+    onOpenGuests: () -> Unit = {},
+    onOpenSchedule: () -> Unit = {},
+    onOpenPerformance: () -> Unit = {}
 ) {
-    var confirmOut by remember { mutableStateOf(false) }
+    val status = SipantauThemeTokens.status
+    val patrol = user.division == Division.SECURITY
     val remaining = tasks.remaining
-    val done = tasks.size - remaining.size
 
     // Scan QR tidak diulang di sini: tombolnya selalu ada di tengah menu bawah.
-    Page(top = 0.dp) {
+    Page {
         item {
-            HomeHeader(user, unread, onOpenNotifications) {
+            HomeHeader(user, unread, onOpenNotifications, shift) {
                 if (loading) {
-                    FortLoader(Modifier.align(Alignment.CenterHorizontally).padding(vertical = 12.dp))
+                    FortLoader(Modifier.align(Alignment.CenterHorizontally).padding(bottom = 16.dp))
                 } else if (attendance.checkInTime == null) {
-                    Text("Anda belum absen", style = MaterialTheme.typography.titleLarge)
-                    PrimaryFlatButton("Absen masuk", onClick = onOpenCheckIn, modifier = Modifier.testTag("check_in"))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text("Anda belum absen", style = MaterialTheme.typography.titleLarge)
+                        PrimaryFlatButton(
+                            "Absen masuk", onClick = onOpenCheckIn, containerColor = status.gold, contentColor = status.onGold,
+                            modifier = Modifier.testTag("check_in")
+                        )
+                    }
                 } else {
-                    Row {
-                        HeaderFigure("Masuk", attendance.checkInTime.removeSuffix(" WIB"), Modifier.weight(1f))
-                        HeaderFigure("Pulang", attendance.checkOutTime?.removeSuffix(" WIB") ?: "–", Modifier.weight(1f))
-                    }
-                    if (attendance.isCheckedIn) {
-                        SecondaryFlatButton("Absen pulang", onClick = { confirmOut = true }, modifier = Modifier.testTag("check_out"))
+                    AttendanceBand(attendance)
+                    if (attendance.isCheckedIn) Column(Modifier.padding(16.dp)) {
+                        SecondaryFlatButton("Absen pulang", onClick = onOpenCheckOut, modifier = Modifier.testTag("check_out"))
                     }
                 }
             }
         }
-        // Di atas daftar tugas, supaya semua petugas melihatnya tanpa menggulir.
         item {
-            SecondaryFlatButton(
-                "Laporkan kejadian", onClick = onReportIncident, leadingIcon = Icons.Rounded.Warning,
-                contentColor = SipantauThemeTokens.status.dangerText, modifier = Modifier.testTag("report_incident")
-            )
+            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (patrol) QuickAction("Buku tamu", Icons.Rounded.Groups, onOpenGuests)
+                else QuickAction("Daftar tugas", Icons.AutoMirrored.Rounded.Assignment, onOpenTasks)
+                QuickAction("Jadwal shift", Icons.Rounded.CalendarMonth, onOpenSchedule)
+                QuickAction("Kinerja saya", Icons.Rounded.BarChart, onOpenPerformance)
+                QuickAction("Lapor kejadian", Icons.Rounded.Warning, onReportIncident, status.dangerText, Modifier.testTag("report_incident"))
+            }
         }
-        if (!loading) item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SectionHeader(
-                    when {
-                        tasks.isEmpty() -> "Belum ada tugas"
-                        remaining.isEmpty() -> "Semua tugas selesai"
-                        else -> "$done dari ${tasks.size} tugas selesai"
-                    },
-                    actionLabel = if (tasks.isEmpty()) null else "Lihat semua", onActionClick = onOpenTasks
-                )
-                if (tasks.isNotEmpty()) {
-                    FlowRow(
-                        modifier = Modifier.clearAndSetSemantics {},
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        tasks.sortedBy { it.routeOrder }.forEach { TaskMark(it.status, 28.dp, contentDescription = null) }
-                    }
+        if (!loading) item { ProgressPanel(if (patrol) "Patroli hari ini" else "Tugas hari ini", tasks) }
+        if (!loading && remaining.isNotEmpty()) {
+            item { SectionHeader("Berikutnya", actionLabel = "Lihat semua", onActionClick = onOpenTasks) }
+            groupedItems(remaining.take(4), key = { it.id }, onClick = onOpenTask) { TaskRow(it) }
+        }
+    }
+}
+
+/** Pita hijau di kartu pengguna: absen sudah tercatat. */
+@Composable
+private fun AttendanceBand(attendance: AttendanceState) {
+    CompositionLocalProvider(LocalContentColor provides Color.White) {
+        Row(
+            Modifier.fillMaxWidth().background(SipantauThemeTokens.status.success).padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Icon(Icons.Rounded.CheckCircle, contentDescription = null, modifier = Modifier.size(32.dp))
+            Column(Modifier.weight(1f)) {
+                Text(if (attendance.isCheckedIn) "Sudah absen masuk" else "Sudah absen pulang", style = MaterialTheme.typography.titleMedium)
+                if (attendance.isCheckedIn && attendance.isInsideGeofence) {
+                    Text("${attendance.gpsDistanceMeters} m dari titik kantor", style = MaterialTheme.typography.bodySmall)
+                }
+            }
+            val times = listOfNotNull(attendance.checkInTime, attendance.checkOutTime).joinToString("–") { it.removeSuffix(" WIB") }
+            Text(times, style = if (attendance.isCheckedIn) MaterialTheme.typography.headlineMedium else MaterialTheme.typography.titleLarge)
+        }
+    }
+}
+
+@Composable
+private fun RowScope.QuickAction(
+    label: String, icon: ImageVector, onClick: () -> Unit, tint: Color = MaterialTheme.colorScheme.primary, modifier: Modifier = Modifier
+) {
+    Surface(
+        onClick, modifier.weight(1f).fillMaxHeight(), shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Column(
+            Modifier.padding(horizontal = 4.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(28.dp))
+            Text(label, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
+        }
+    }
+}
+
+/** Kemajuan hari ini: bilah persen dan jumlah tiap status. */
+@Composable
+private fun ProgressPanel(title: String, tasks: List<CheckpointTask>) {
+    val status = SipantauThemeTokens.status
+    val scheme = MaterialTheme.colorScheme
+    val done = tasks.count { it.status == TaskStatus.DONE }
+    SectionPanel(title, Icons.Rounded.TaskAlt, trailing = if (tasks.isEmpty()) null else "$done dari ${tasks.size} selesai") {
+        if (tasks.isEmpty()) {
+            Text("Belum ada tugas. Titik QR dibuat oleh pengawas.", color = scheme.onSurfaceVariant)
+            return@SectionPanel
+        }
+        FlatProgressBar(done.toFloat() / tasks.size)
+        Row(Modifier.padding(top = 14.dp)) {
+            listOf(
+                TaskStatus.DONE to status.successText, TaskStatus.IN_PROGRESS to scheme.primary,
+                TaskStatus.PENDING to scheme.onSurface, TaskStatus.REJECTED to status.dangerText
+            ).forEach { (kind, color) ->
+                val n = tasks.count { it.status == kind }
+                Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}, horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("$n", style = MaterialTheme.typography.headlineMedium, color = if (n > 0) color else scheme.onSurfaceVariant)
+                    Text(if (kind == TaskStatus.REJECTED) "Diulang" else kind.label, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
                 }
             }
         }
-        if (!loading && remaining.isNotEmpty()) groupedItems(remaining.take(4), key = { it.id }, onClick = onOpenTask) { TaskRow(it) }
-    }
-
-    if (confirmOut) {
-        AlertDialog(
-            onDismissRequest = { confirmOut = false },
-            title = { Text("Absen pulang sekarang?") },
-            text = if (remaining.isEmpty()) null else { { Text("Masih ada ${remaining.size} tugas yang belum selesai.") } },
-            confirmButton = { TextButton(onClick = { confirmOut = false; onCheckOut() }) { Text("Absen pulang") } },
-            dismissButton = { TextButton(onClick = { confirmOut = false }) { Text("Batal") } }
-        )
     }
 }
 
@@ -187,8 +248,7 @@ fun TaskListScreen(tasks: List<CheckpointTask>, loading: Boolean = false, onOpen
     val done = tasks.filter { it.status == TaskStatus.DONE }
     Page {
         item { ScreenTitle("Tugas") }
-        if (loading) item { LoadingBlock() }
-        else if (tasks.isEmpty()) item { EmptyText("Belum ada tugas. Titik QR dibuat oleh Supervisor.") }
+        if (loading) item { LoadingBlock() } else item { ProgressPanel("Hari ini", tasks) }
         groupedItems(remaining, key = { it.id }, onClick = onOpenTask) { TaskRow(it) }
         if (done.isNotEmpty()) item { SectionHeader("Selesai") }
         groupedItems(done, key = { it.id }, onClick = onOpenTask) { TaskRow(it) }
@@ -235,11 +295,14 @@ fun TaskDetailScreen(
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("Pindai stiker QR di lokasi untuk mulai", style = MaterialTheme.typography.bodyLarge)
-                    PrimaryFlatButton("Scan QR", onClick = onScan, leadingIcon = Icons.Rounded.QrCodeScanner, modifier = Modifier.testTag("task_scan"))
+                    PrimaryFlatButton("Scan QR", onClick = onScan, containerColor = SipantauThemeTokens.status.gold, contentColor = SipantauThemeTokens.status.onGold, leadingIcon = Icons.Rounded.QrCodeScanner, modifier = Modifier.testTag("task_scan"))
                 }
             }
-            item { SectionHeader("Yang dikerjakan") }
-            groupedItems(task.checklist, key = { it.id }) { Text(it.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge) }
+            item {
+                SectionPanel("Yang dikerjakan", Icons.Rounded.Checklist, contentPadding = PaddingValues(0.dp)) {
+                    task.checklist.forEachIndexed { i, it -> GroupRow(showDivider = i < task.checklist.lastIndex, inset = 16.dp) { Text(it.label, Modifier.weight(1f)) } }
+                }
+            }
             return@Page
         }
 
@@ -247,7 +310,10 @@ fun TaskDetailScreen(
             item { PhotoField("Foto sebelum", task.beforePhotoPath, "sebelum_${task.qrCode}") { onPhoto(true, it) } }
         }
         item {
-            FlatCard(contentPadding = PaddingValues(vertical = 4.dp)) {
+            SectionPanel(
+                "Yang dikerjakan", Icons.Rounded.Checklist, contentPadding = PaddingValues(vertical = 4.dp),
+                trailing = "${task.checklist.count { it.isChecked }} dari ${task.checklist.size}"
+            ) {
                 task.checklist.forEachIndexed { idx, item ->
                     Row(
                         Modifier.fillMaxWidth()
@@ -289,6 +355,7 @@ fun TaskDetailScreen(
                     text = "Kirim laporan",
                     enabled = missing == null,
                     uploadProgress = uploadProgress,
+                    containerColor = SipantauThemeTokens.status.success,
                     onSubmit = {
                         val text = note.trim()
                         onSubmit(if (isPatrol) listOf(condition, text).filter { it.isNotEmpty() }.joinToString(". ") else text)
@@ -391,38 +458,5 @@ fun ReportDetail(log: ExecutionLogItem) {
         )
         Text("Checklist: ${log.checklistDone} dari ${log.checklistTotal}", style = MaterialTheme.typography.bodyLarge)
         if (log.summary.isNotBlank()) Text(log.summary, style = MaterialTheme.typography.bodyLarge)
-    }
-}
-
-@Composable
-fun ScheduleScreen(user: UserProfile, shifts: List<ShiftScheduleItem>, onBack: () -> Unit) {
-    val steps = if (user.division == Division.SECURITY) SopStandards.securitySteps else SopStandards.cleaningSteps
-    var showSteps by rememberSaveable { mutableStateOf(false) }
-    Page {
-        item { ScreenTitle("Jadwal", onBack = onBack) }
-        if (shifts.isEmpty()) item { EmptyText("Jadwal belum diisi Manajer") }
-        groupedItems(shifts, key = { it.id }) { s ->
-            Column(Modifier.weight(1f)) {
-                Text(s.dayLabel, style = MaterialTheme.typography.titleMedium)
-                if (s.isToday) Text("Hari ini", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                Text(s.shiftName, style = MaterialTheme.typography.bodyLarge)
-                if (s.timeRange != s.shiftName) Text(s.timeRange, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-        item {
-            Box(Modifier.padding(top = 8.dp)) {
-                SecondaryFlatButton(if (showSteps) "Tutup panduan kerja" else "Panduan kerja", onClick = { showSteps = !showSteps })
-            }
-        }
-        if (showSteps) items(steps, key = { it.no }) { step ->
-            FlatCard {
-                Text("${step.no}. ${step.tahapan}", style = MaterialTheme.typography.titleMedium)
-                Text(step.waktu, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Spacer(Modifier.height(8.dp))
-                Text(step.prosedur)
-            }
-        }
     }
 }

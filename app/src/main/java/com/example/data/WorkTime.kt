@@ -26,6 +26,25 @@ object WorkTime {
     fun dateTime(millis: Long): String = if (millis <= 0L) "Baru saja" else format("d MMM, HH.mm", millis)
     fun daysAgoKey(days: Int): String = dateKey(System.currentTimeMillis() - days * 24 * HOUR)
 
+    private val monthStart: (String) -> Calendar = { month ->
+        Calendar.getInstance(zone).apply {
+            clear()
+            set(month.substring(0, 4).toInt(), month.substring(5, 7).toInt() - 1, 1, 12, 0)
+        }
+    }
+
+    /** Bulan "yyyy-MM" digeser [by] bulan. */
+    fun shiftMonth(month: String, by: Int): String = dateKey(monthStart(month).apply { add(Calendar.MONTH, by) }.timeInMillis).take(7)
+    fun monthLabel(month: String): String = format("MMMM yyyy", monthStart(month).timeInMillis)
+
+    /** Semua tanggal dalam satu bulan, "yyyy-MM-dd". */
+    fun monthDays(month: String): List<String> =
+        (1..monthStart(month).getActualMaximum(Calendar.DAY_OF_MONTH)).map { "%s-%02d".format(Locale.US, month, it) }
+
+    /** Senin = 0 sampai Minggu = 6. */
+    fun weekday(key: String): Int =
+        (monthStart(key).apply { set(Calendar.DAY_OF_MONTH, key.substring(8, 10).toInt()) }.get(Calendar.DAY_OF_WEEK) + 5) % 7
+
     fun greeting(millis: Long = System.currentTimeMillis()): String =
         when (Calendar.getInstance(zone).apply { timeInMillis = millis }.get(Calendar.HOUR_OF_DAY)) {
             in 4..10 -> "Selamat pagi"

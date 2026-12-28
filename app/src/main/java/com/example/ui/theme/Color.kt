@@ -6,22 +6,23 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
-// Tiga warna logo BPS dengan arti tetap: biru = tindakan, oranye = menunggu, hijau = selesai. Merah hanya untuk masalah.
+// Warna merek TERA Benteng: navy 193F70, teal 217B91, hijau 39AD82, emas F5BD4D.
+// Teal = tindakan, emas = absen dan scan, hijau = selesai, oranye = menunggu, merah = masalah.
 val LightColors = lightColorScheme(
-    primary = Color(0xFF005A9C),
+    primary = Color(0xFF1F7489),
     onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFE4F0F9),
-    onPrimaryContainer = Color(0xFF003A66),
-    secondary = Color(0xFF005A9C),
+    primaryContainer = Color(0xFFDFF0F3),
+    onPrimaryContainer = Color(0xFF0F4453),
+    secondary = Color(0xFF1F7489),
     onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFE4F0F9),
-    onSecondaryContainer = Color(0xFF003A66),
-    background = Color(0xFFF5F7FA),
-    onBackground = Color(0xFF0D1B2E),
+    secondaryContainer = Color(0xFFDFF0F3),
+    onSecondaryContainer = Color(0xFF0F4453),
+    background = Color(0xFFF3F6FA),
+    onBackground = Color(0xFF14263D),
     surface = Color(0xFFFFFFFF),
-    onSurface = Color(0xFF0D1B2E),
+    onSurface = Color(0xFF14263D),
     surfaceVariant = Color(0xFFEAEFF5),
-    onSurfaceVariant = Color(0xFF47586B),
+    onSurfaceVariant = Color(0xFF4C5E73),
     outline = Color(0xFFC2CEDB),
     outlineVariant = Color(0xFFDCE4ED),
     error = Color(0xFFC4161C),
@@ -36,14 +37,14 @@ val LightColors = lightColorScheme(
 )
 
 val DarkColors = darkColorScheme(
-    primary = Color(0xFF7CBCEC),
-    onPrimary = Color(0xFF00263F),
-    primaryContainer = Color(0xFF12395A),
-    onPrimaryContainer = Color(0xFFD3E9FA),
-    secondary = Color(0xFF7CBCEC),
-    onSecondary = Color(0xFF00263F),
-    secondaryContainer = Color(0xFF12395A),
-    onSecondaryContainer = Color(0xFFD3E9FA),
+    primary = Color(0xFF7CCADB),
+    onPrimary = Color(0xFF06303A),
+    primaryContainer = Color(0xFF154652),
+    onPrimaryContainer = Color(0xFFD2EEF4),
+    secondary = Color(0xFF7CCADB),
+    onSecondary = Color(0xFF06303A),
+    secondaryContainer = Color(0xFF154652),
+    onSecondaryContainer = Color(0xFFD2EEF4),
     background = Color(0xFF0E141B),
     onBackground = Color(0xFFEDF2F7),
     surface = Color(0xFF151E27),
@@ -72,31 +73,34 @@ data class StatusColors(
     val warningText: Color,
     val dangerText: Color,
     val surface2: Color,
-    /** Bidang biru di bagian atas Beranda dan halaman masuk. */
+    /** Navy merek: kepala halaman, kepala panel, dan menu bawah. */
     val brand: Color,
+    /** Emas merek untuk tombol absen dan scan; tulisannya selalu [onGold]. */
+    val gold: Color = Color(0xFFF5BD4D),
+    val onGold: Color = Color(0xFF14315A),
     val sosRed: Color = Color(0xFFC4161C)
 )
 
 val LightStatusColors = StatusColors(
-    success = Color(0xFF2F7D1E),
-    successContainer = Color(0xFFE8F4E2),
-    successText = Color(0xFF256418),
+    success = Color(0xFF1E7F5B),
+    successContainer = Color(0xFFE0F4EC),
+    successText = Color(0xFF17664A),
     warningContainer = Color(0xFFFDEFDC),
     warningText = Color(0xFF8A4A00),
     dangerText = Color(0xFFA31116),
     surface2 = Color(0xFFF0F4F8),
-    brand = Color(0xFF0B2E59)
+    brand = Color(0xFF193F70)
 )
 
 val DarkStatusColors = StatusColors(
-    success = Color(0xFF2B7A22),
-    successContainer = Color(0xFF1B3A15),
-    successText = Color(0xFF9AD48A),
+    success = Color(0xFF1E7F5B),
+    successContainer = Color(0xFF123D2E),
+    successText = Color(0xFF7FD9B6),
     warningContainer = Color(0xFF3B290D),
     warningText = Color(0xFFFFC98A),
     dangerText = Color(0xFFFFA4A0),
     surface2 = Color(0xFF1D2834),
-    brand = Color(0xFF0A2442)
+    brand = Color(0xFF132F54)
 )
 
 val LocalStatusColors = staticCompositionLocalOf { LightStatusColors }

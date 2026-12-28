@@ -3,6 +3,6 @@
     <item
         android:width="108dp"
         android:height="108dp"
-        android:drawable="@drawable/tera_benteng_icon_1797789204343"
+        android:drawable="@drawable/ic_launcher_shield"
         android:gravity="center" />
 </layer-list>

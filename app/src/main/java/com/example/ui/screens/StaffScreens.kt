@@ -102,10 +102,11 @@ fun StaffHomeScreen(
     val sosRed = SipantauThemeTokens.status.sosRed
     val (sos, others) = open.orEmpty().partition { it.priority == IncidentPriority.SOS }
     val newAccounts = if (user.isManager) waitingAccounts else 0
-    Page(top = 0.dp) {
+    Page {
         item {
             HomeHeader(user, unread, onOpenNotifications) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     HeaderFigure(
                         "Petugas hadir", people?.let { p -> "${p.count { it.checkIn != null }} / ${p.size}" } ?: "–",
                         Modifier

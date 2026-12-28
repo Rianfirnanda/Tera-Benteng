@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.LinearEasing
@@ -59,9 +60,7 @@ private fun fort(vararg corner: Pair<Float, Float>): Path = Path().apply {
 }
 
 private val FortPath = fort(30f to -56f, 40f to -78f, 100f to -100f, 78f to -40f, 56f to -30f)
-private val SealPath = fort(22f to -70f, 34f to -82f, 88f to -88f, 82f to -34f, 70f to -22f)
-private val TickPath = Path().apply { moveTo(-34f, 2f); lineTo(-10f, 26f); lineTo(36f, -24f) }
-private val Gold = Color(0xFFF5B52E)
+private val Gold = Color(0xFFF5BD4D)
 
 /** Menggambar dalam satuan denah: pusat di [center], pojok terjauh berjarak 100 x [scale]. */
 private inline fun DrawScope.plan(center: Offset, scale: Float, draw: DrawScope.() -> Unit) =
@@ -113,7 +112,7 @@ fun LoadingBlock() {
 }
 
 /**
- * Layar biru bercap benteng. [draw] 0..1 menggambar tembok, [stamp] 0..1 memunculkan cap dan centang.
+ * Layar navy berlogo perisai. [draw] 0..1 menggambar tembok, [stamp] 0..1 memunculkan perisai.
  * Selama [busy], garis emas terus berjalan mengelilingi tembok.
  */
 @Composable
@@ -123,30 +122,23 @@ private fun BrandScreen(draw: Float, stamp: Float, busy: Boolean, modifier: Modi
     )
     Box(
         modifier.fillMaxSize().background(SipantauThemeTokens.status.brand)
-            .semantics { contentDescription = "Memuat Tera Benteng" },
+            .semantics { contentDescription = "Memuat TERA Benteng" },
         contentAlignment = Alignment.Center
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(24.dp)) {
-            Canvas(Modifier.size(168.dp)) {
+            Box(Modifier.size(208.dp), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.matchParentSize()) {
                 val unit = size.minDimension / 212f
                 plan(center, unit) {
                     part(FortPath, 0f, draw, Color.White.copy(alpha = 0.38f), 2.4f)
                     if (busy) part(FortPath, turn, turn + 0.24f, Gold, 4f)
                 }
-                if (stamp > 0f) {
-                    // Cap ditekan: mulai sedikit lebih besar, lalu pas di tempatnya.
-                    plan(center, unit * 0.54f * (1.25f - 0.25f * stamp)) {
-                        drawPath(SealPath, Color.White.copy(alpha = stamp))
-                    }
-                    plan(center, unit * 0.54f) {
-                        part(TickPath, 0f, ((stamp - 0.35f) / 0.65f).coerceIn(0f, 1f), Gold, 19f)
-                    }
-                }
             }
-            Text(
-                "Tera Benteng", color = Color.White, style = MaterialTheme.typography.headlineMedium,
-                modifier = Modifier.alpha(stamp)
-            )
+                // Perisai ditekan: mulai sedikit lebih besar, lalu pas di tempatnya.
+                val press = 1.25f - 0.25f * stamp
+                TeraLogo(92.dp, Modifier.graphicsLayer { alpha = stamp; scaleX = press; scaleY = press })
+            }
+            BrandName(MaterialTheme.typography.displaySmall, Modifier.alpha(stamp))
         }
     }
 }

@@ -194,7 +194,7 @@ fun ReportIncidentScreen(
     var photoError by remember { mutableStateOf<String?>(null) }
     val urgent = priority == IncidentPriority.SOS
     Page {
-        item { ScreenTitle("Laporkan kejadian", onBack = onBack) }
+        item { ScreenTitle("Laporkan kejadian", onBack = onBack, color = SipantauThemeTokens.status.sosRed) }
         item { ChoiceList(incidentTypes.map { it to it }, type, { type = it }) }
         item { FormField("Lokasi", location, { location = it }) }
         item { FormField("Apa yang terjadi?", description, { description = it }, maxLength = 1000, minLines = 2) }

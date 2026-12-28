@@ -1,5 +1,11 @@
 package com.example
 
+import androidx.compose.ui.test.onNodeWithContentDescription
+import com.example.data.LiveGpsReading
+import com.example.data.ShiftScheduleItem
+import com.example.ui.screens.CheckInScreen
+import com.example.ui.screens.DaySummary
+import com.example.ui.screens.ScheduleScreen
 import com.example.ui.components.OpeningScreen
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -82,10 +88,27 @@ class ScreenFlowTest {
         assertEquals(1, checkIn)
         attendance = AttendanceState(docId = "a", isCheckedIn = true, checkInTime = "06.50 WIB")
         rule.onNodeWithTag("check_out").performClick()
-        rule.onNodeWithText("Masih ada 1 tugas yang belum selesai.").assertExists()
-        assertEquals(0, checkOut)
-        rule.onNodeWithText("Batal").performClick()
-        assertEquals(0, checkOut)
+        assertEquals(1, checkOut)
+    }
+
+    @Test
+    fun `absen pulang mengingatkan tugas yang belum selesai dan butuh swafoto`() {
+        val gps = LiveGpsReading(-3.7, 102.3, 12, true, false, true, "", true, 5f)
+        show {
+            CheckInScreen(gps, null, {}, { null }, { Result.success(Unit) }, {}, {}, DaySummary("06.50 WIB", 1, 2, listOf("Lobby")))
+        }
+        rule.onNodeWithText("1 dari 2").assertExists()
+        rule.onNodeWithText("Belum selesai: Lobby").assertExists()
+        rule.onNodeWithTag("submit").assertIsNotEnabled()
+    }
+
+    @Test
+    fun `kalender menampilkan shift pada tanggal yang dipilih`() {
+        val today = WorkTime.dateKey()
+        show { ScheduleScreen(user(), listOf(ShiftScheduleItem("a", "", today, "23.00 - 07.00 WIB", "Shift Malam", true, today)), {}) }
+        rule.onNodeWithText("Shift Malam").assertExists()
+        rule.onNodeWithContentDescription("Bulan berikutnya").performClick()
+        rule.onNodeWithText("Belum ada jadwal").assertExists()
     }
 
     @Test

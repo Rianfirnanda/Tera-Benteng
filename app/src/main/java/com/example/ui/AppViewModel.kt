@@ -1,5 +1,6 @@
 package com.example.ui
 
+import com.example.data.WorkRecords
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.runningReduce
@@ -206,14 +207,16 @@ class SipantauSessionViewModel(
     val incidentTickets: StateFlow<List<IncidentTicket>> =
         rawIncidents.map { l -> l.map { it.toDomain() } }.state(emptyList())
 
-    /** Mulai kemarin, supaya shift malam yang sedang berjalan tetap terlihat. */
     val shiftSchedules: StateFlow<List<ShiftScheduleItem>> = rawShifts.map { list ->
-        val from = WorkTime.daysAgoKey(1)
-        list.mapNotNull { doc -> WorkTime.normalizeDateLabel(doc.dateLabel)?.let { it to doc } }
-            .filter { it.first >= from }
-            .sortedBy { it.first }
-            .map { (key, doc) -> doc.toDomain(repository.todayDateKey()).copy(dayLabel = WorkTime.labelForKey(key)) }
+        list.map { it.toDomain(repository.todayDateKey()) }
+            .filter { it.dateKey.isNotEmpty() }
+            .sortedBy { it.dateKey }
+            .map { it.copy(dayLabel = WorkTime.labelForKey(it.dateKey)) }
     }.state(emptyList())
+
+    val workRecords: StateFlow<WorkRecords> = combine(rawAttendance, shiftSchedules, executionLogs) { days, shifts, reports ->
+        WorkRecords(days.mapTo(mutableSetOf()) { it.dateKey }, shifts, reports)
+    }.state(WorkRecords())
 
     val broadcastNotifications: StateFlow<List<BroadcastNotification>> = access.flatMapLatest { a ->
         if (a == null) flowOf(emptyList())
@@ -378,11 +381,13 @@ class SipantauSessionViewModel(
         }
     }
 
-    fun checkOut() {
-        val docId = attendanceState.value.docId ?: return
-        viewModelScope.launch {
-            submit("Absen pulang tersimpan") { repository.checkOutAttendance(currentUserId, docId) }
-                .onFailure { _feedbackMessage.value = it.message }
+    suspend fun checkOut(selfiePath: String): Result<Unit> {
+        val docId = attendanceState.value.docId ?: return Result.failure(IllegalStateException("Anda belum absen masuk."))
+        val gps = refreshLiveGps()
+        gpsProblem(gps)?.let { return Result.failure(IllegalStateException(it)) }
+        return submit("Absen pulang tersimpan") {
+            val selfie = upload(StorageUploadHelper.Folder.ATTENDANCE, selfiePath)
+            repository.checkOutAttendance(currentUserId, docId, gps.distanceMeters, gps.latitude, gps.longitude, selfie)
         }
     }
 

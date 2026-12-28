@@ -1,5 +1,12 @@
 package com.example.ui.screens
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Badge
+import androidx.compose.material3.ButtonDefaults
+import com.example.data.ShiftScheduleItem
+import com.example.ui.components.BrandName
+import com.example.ui.components.SectionPanel
+import com.example.ui.components.TeraLogo
 import com.example.ui.components.fortBackdrop
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.Image
@@ -58,7 +65,6 @@ import com.example.data.Division
 import com.example.data.UserProfile
 import com.example.data.firebase.AuthHelper
 import com.example.ui.components.BpsLogo
-import com.example.ui.components.BpsTricolorBar
 import com.example.ui.components.Choices
 import com.example.ui.components.FlatCard
 import com.example.ui.components.FormField
@@ -100,21 +106,34 @@ fun LoginScreen(
 
     LaunchedEffect(Unit) { AuthHelper.attemptAutoSignIn(context, onGoogleIdToken) }
 
+    val status = SipantauThemeTokens.status
     StatusBarOnBrand(true)
-    Column(Modifier.fillMaxSize()) {
-        Column(
-            Modifier.weight(1f).fillMaxWidth().background(SipantauThemeTokens.status.brand).fortBackdrop().statusBarsPadding().padding(24.dp),
-            verticalArrangement = Arrangement.SpaceBetween
+    Column(Modifier.fillMaxSize().background(status.brand).fortBackdrop()) {
+        Row(
+            Modifier.statusBarsPadding().padding(24.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Box(Modifier.size(72.dp).clip(MaterialTheme.shapes.medium).background(Color.White), contentAlignment = Alignment.Center) { BpsLogo(heightDp = 44) }
+            BpsLogo(heightDp = 40)
             Column {
-                Text("Tera Benteng", style = MaterialTheme.typography.displaySmall, color = Color.White)
-                Text("BPS Kabupaten Bengkulu Tengah", style = MaterialTheme.typography.bodyLarge, color = Color.White.copy(alpha = 0.88f))
+                Text("Badan Pusat Statistik", style = MaterialTheme.typography.titleSmall, color = Color.White)
+                Text("Kabupaten Bengkulu Tengah", style = MaterialTheme.typography.bodySmall, color = Color.White)
             }
         }
-        BpsTricolorBar()
         Column(
-            Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).navigationBarsPadding().padding(24.dp),
+            Modifier.weight(1f).fillMaxWidth().padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
+        ) {
+            TeraLogo(152.dp)
+            Spacer(Modifier.height(20.dp))
+            BrandName(MaterialTheme.typography.displaySmall)
+            Text("Aplikasi Monitoring Alih Daya", style = MaterialTheme.typography.titleMedium, color = Color.White)
+            Text(
+                "Terpadu • Evaluatif • Responsif • Akuntabel", Modifier.padding(top = 8.dp),
+                style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.88f), textAlign = TextAlign.Center
+            )
+        }
+        Column(
+            Modifier.fillMaxWidth().navigationBarsPadding().padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             if (!errorMessage.isNullOrBlank()) MessageBox(errorMessage)
@@ -135,6 +154,10 @@ fun LoginScreen(
                 },
                 enabled = !busy,
                 shape = MaterialTheme.shapes.medium,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = status.gold, contentColor = status.onGold,
+                    disabledContainerColor = status.gold.copy(alpha = 0.55f), disabledContentColor = status.onGold
+                ),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("google_sign_in_button")
             ) {
                 if (!busy) {
@@ -183,7 +206,7 @@ fun RegisterScreen(
 @Composable
 fun BlockedScreen(title: String, message: String, onSignOut: () -> Unit) {
     CenteredPage {
-        BpsLogo(heightDp = 56)
+        TeraLogo(96.dp)
         Text(title, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
         Text(
             message,
@@ -204,26 +227,23 @@ fun ProfileScreen(
     links: List<ProfileLink>,
     themeMode: ThemeMode,
     onToggleTheme: (ThemeMode) -> Unit,
-    onLogout: () -> Unit
+    onLogout: () -> Unit,
+    shift: ShiftScheduleItem? = null
 ) {
     var confirm by remember { mutableStateOf(false) }
     val isDark = themeMode == ThemeMode.DARK
     Page {
         item { ScreenTitle("Profil") }
         item {
-            Column(Modifier.padding(bottom = 8.dp)) {
-                Text(user.name, style = MaterialTheme.typography.titleLarge)
-                Text(user.email, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+            FlatCard { PersonRow(user, shift) }
         }
         item {
             val facts = listOf(
-                "Peran" to if (user.isStaff) user.roleName else "Petugas",
+                "Email" to user.email,
                 "Unit" to user.division.label,
-                "NIP" to user.nip,
                 "Status akun" to if (user.isActive) "Aktif" else user.statusLabel
             )
-            FlatCard(contentPadding = PaddingValues(0.dp)) {
+            SectionPanel("Data petugas", Icons.Rounded.Badge, contentPadding = PaddingValues(0.dp)) {
                 facts.forEachIndexed { i, (label, value) ->
                     GroupRow(showDivider = i < facts.lastIndex, inset = 16.dp) {
                         Text(label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)

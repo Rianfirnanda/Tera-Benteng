@@ -1,4 +1,4 @@
-# Tera Benteng
+# TERA Benteng
 
 **Terpadu, Evaluatif, Responsif, Akuntabel.** Sistem monitoring kerja Cleaning Service dan Security BPS Kabupaten Bengkulu Tengah.
 
@@ -6,7 +6,7 @@ Petugas bekerja lewat aplikasi Android. Supervisor dan Manajer memantau lewat ap
 
 **Dashboard web:** https://tera-benteng.web.app (masuk dengan akun Google)
 
-**Versi 11.2**
+**Versi 12.0**
 
 ## Tampilan
 
@@ -32,7 +32,7 @@ Rancangan web awal oleh Imelda Cyntia: kartu angka, grafik, peta absen, dan akti
 
 ### Aplikasi Android
 
-Masuk, beranda petugas, daftar tugas, isi laporan, dan beranda pengawas.
+Masuk, beranda Cleaning Service, beranda Security, isi laporan, jadwal shift, dan kinerja pribadi.
 
 ![Layar aplikasi Android](docs/aplikasi.png)
 
@@ -40,11 +40,11 @@ Masuk, beranda petugas, daftar tugas, isi laporan, dan beranda pengawas.
 
 **Petugas (Android)**
 
-- Absen dengan lokasi GPS (radius bawaan 50 m) dan swafoto, dengan penolakan lokasi palsu.
+- Absen masuk dan pulang dengan lokasi GPS (radius bawaan 50 m) dan swafoto, dengan penolakan lokasi palsu.
 - Akun terikat ke satu HP untuk mencegah titip absen.
 - Pindai QR di titik tugas, isi daftar cek, dan lampirkan foto bukti.
 - Laporan kejadian (biasa, penting, darurat) dan buku tamu.
-- Jadwal kerja dan riwayat tugas.
+- Kalender shift, riwayat tugas, dan kinerja bulanan.
 
 **Supervisor dan Manajer (web dan Android)**
 
@@ -77,7 +77,7 @@ Buka http://localhost:5173. Penjelasan variabel dan emulator ada di [web/README.
 
 ## Membangun aplikasi Android
 
-APK di halaman Releases belum diperbarui ke versi 11.2, jadi bangun sendiri.
+APK di halaman Releases belum diperbarui ke versi 12.0, jadi bangun sendiri.
 
 Perlu JDK 21, Android SDK 37, dan berkas `app/google-services.json` dari Firebase Console (tidak disimpan di repositori).
 
