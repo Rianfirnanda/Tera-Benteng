@@ -618,6 +618,31 @@ class SipantauFirestoreRepository(
             ).await()
         }
 
+    /** Mengirim SOS. [Pair.second] false berarti belum sampai ke server; Firestore mengirimnya sendiri saat ada sinyal. */
+    suspend fun sendSos(userId: String, name: String, location: String, gpsLabel: String?): Pair<String, Boolean> {
+        requireUid(userId)
+        val ref = db.collection("incident_tickets").document()
+        val task = ref.set(
+            mapOf<String, Any?>(
+                "pelaporUid" to userId, "pelaporNama" to name, "title" to "Tombol SOS ditekan", "location" to location.take(120),
+                "priority" to IncidentPriority.SOS.name, "description" to "Petugas membutuhkan bantuan segera.",
+                "reportedAt" to "${todayDateLabel()} • ${currentTimeWib()}", "resolved" to false, "gpsLabel" to gpsLabel?.take(120),
+                "createdAt" to FieldValue.serverTimestamp(), "updatedAt" to FieldValue.serverTimestamp()
+            ).filterValues { it != null }
+        )
+        return ref.id to (withTimeoutOrNull(8_000L) { task.await(); true } ?: false)
+    }
+
+    suspend fun handleIncident(ticketId: String, name: String): Result<Unit> = try {
+        val task = db.collection("incident_tickets").document(ticketId)
+            .update(mapOf("picName" to name.take(140), "assignedAt" to FieldValue.serverTimestamp(), "updatedAt" to FieldValue.serverTimestamp()))
+        if (withTimeoutOrNull(10_000L) { task.await(); true } == true) Result.success(Unit) else Result.failure(IllegalStateException("Belum tersambung. Periksa internet."))
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
+
     suspend fun resolveIncident(ticketId: String): Result<Unit> =
         runFirestoreWrite(OperationType.UPDATE, "incident_tickets/$ticketId") {
             db.collection("incident_tickets").document(ticketId)

@@ -13,12 +13,17 @@ Di Windows cukup klik dua kali `deploy-web.bat` (langkah 1 dan 2 sekaligus). Car
    firebase deploy --project tera-benteng --only firestore:rules,firestore:indexes,storage,functions
    ```
 2. Deploy web (bagian 3).
-3. Pasang APK 17.0 di semua HP. Buka aplikasi sekali dan izinkan notifikasi supaya HP terdaftar menerima push.
+3. Pasang APK 18.0 di semua HP. Buka aplikasi sekali dan izinkan notifikasi supaya HP terdaftar menerima push.
 
 ### Notifikasi push
 Dikirim oleh Cloud Functions di folder `functions/` untuk pengumuman, kejadian, laporan yang diminta ulang, dan pendaftar baru.
 Fungsi `watchDuty` berjalan tiap 10 menit untuk petugas yang terlambat check-in dan patroli yang terlewat (memakai Cloud Scheduler).
 Pengingat shift di HP petugas tidak memerlukan server.
+
+### Alarm SOS
+Diterima semua akun yang punya hak "Menangani insiden" (bawaan: Admin dan Supervisor). Di HP pengawas: izinkan notifikasi, lalu buka
+**Notifikasi > Tes alarm SOS** dengan HP terkunci. Bila hanya muncul kecil di atas, tekan **Izinkan alarm SOS di layar terkunci**.
+Alarm berhenti saat ada yang menekan "Saya tangani" (`onIncidentHandled`), atau sendiri setelah tiga menit; pesannya tetap tertinggal.
 
 ### Login dengan kata sandi
 Nyalakan **Authentication > Sign-in method > Email/Password** (bukan Email link). Akun tetap dibuat lewat Google; petugas membuat kata sandinya di Profil.

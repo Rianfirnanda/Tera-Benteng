@@ -1,5 +1,10 @@
 package com.example.ui.screens
 
+import com.example.push.SosAlarm
+import com.example.push.Sos
+import androidx.compose.ui.platform.LocalContext
+import android.net.Uri
+import android.content.Intent
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.automirrored.rounded.Assignment
@@ -58,8 +63,10 @@ fun NotificationScreen(
     enabled: Boolean,
     onEnable: () -> Unit,
     onBack: () -> Unit,
-    onOpen: ((Notice) -> Unit)? = null
+    onOpen: ((Notice) -> Unit)? = null,
+    canTestSos: Boolean = false
 ) {
+    val context = LocalContext.current
     var tab by rememberSaveable { mutableStateOf<String?>(null) }
     val tabs = listOf<String?>(null) + if (onOpen == null) listOf("Peringatan", "Sistem") else listOf("Penugasan", "Verifikasi", "Sistem")
     val shown = notices.filter { tab == null || it.kind.tab == tab }
@@ -69,6 +76,16 @@ fun NotificationScreen(
         Page {
             item { ScreenTitle("Notifikasi", onBack, icon = Icons.Rounded.NotificationsActive, subtitle = "Informasi, penugasan, dan status pekerjaan") }
             if (!enabled) item { SecondaryFlatButton("Nyalakan notifikasi", onClick = onEnable, modifier = Modifier.testTag("enable_notifications_button")) }
+            if (canTestSos && enabled) item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (!SosAlarm.canFillScreen(context)) SecondaryFlatButton("Izinkan alarm SOS di layar terkunci", onClick = {
+                        runCatching { context.startActivity(Intent("android.settings.MANAGE_APP_USE_FULL_SCREEN_INTENT", Uri.fromParts("package", context.packageName, null))) }
+                    })
+                    SecondaryFlatButton("Tes alarm SOS", onClick = {
+                        SosAlarm.ring(context.applicationContext, Sos(Sos.TEST, "Ini hanya percobaan", "HP ini", "", System.currentTimeMillis()))
+                    }, modifier = Modifier.testTag("test_sos"))
+                }
+            }
             item {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     tabs.forEach { t ->

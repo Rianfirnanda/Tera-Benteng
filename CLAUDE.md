@@ -38,6 +38,8 @@ Bila skill bertentangan, aturan ini yang menang:
   Tabel lima kolom ke atas otomatis bersusun di HP (`useStackedTables`); beri kelas `no-stack` bila tidak cocok.
 - Peran: `OFFICER`, `SUPERVISOR`, `MANAGER` (tampil "Admin"), atau ID di `/roles`. Jangan membandingkan nama peran; pakai `can(hak)` dan `isField`.
   Daftar hak ada di empat tempat dan harus sama: `firestore.rules`, `web/src/lib/access.ts`, `Access` di `Models.kt`, `functions/push.js`.
+- SOS: tombol merah mengambang di Beranda petugas (`SosSheet`, ditahan satu detik), alarm pengawas di `push/SosAlarm.kt` dan `SosActivity`.
+  Jangan menambah langkah sebelum SOS terkirim, dan jangan menulis "terkirim" bila belum sampai ke server.
 - Jenis shift ada di `/shift_types`; golongan pagi, sore, malam dihitung dari jam mulainya, bukan namanya.
 - Warna punya arti tetap: teal = tindakan, oranye/kuning = menunggu, hijau = selesai, merah = masalah. Status selalu ikon + teks.
 - Daftar memakai garis pemisah, bukan satu kartu per baris. Kotak bergaris hanya untuk isi yang berdiri sendiri. Android: sudut panel 16, tombol 12. Web: 8 untuk tombol, 16 untuk wadah.

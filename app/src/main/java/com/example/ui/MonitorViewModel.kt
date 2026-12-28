@@ -143,6 +143,7 @@ class MonitorViewModel(
     suspend fun askAgain(report: ExecutionLogItem, reason: String) =
         repository.verifyReport(staff.userId, staff.name, report.id, reason).readable()
 
+    suspend fun handle(ticket: IncidentTicket) = repository.handleIncident(ticket.id, staff.name).readable()
     suspend fun resolve(ticket: IncidentTicket) = repository.resolveIncident(ticket.id).readable()
 
     suspend fun announce(title: String, body: String, division: Division?, urgent: Boolean) =

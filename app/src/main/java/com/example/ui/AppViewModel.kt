@@ -1,5 +1,6 @@
 package com.example.ui
 
+import com.example.ui.screens.SosResult
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withTimeoutOrNull
 import com.example.data.firebase.RoleDoc
@@ -509,6 +510,27 @@ class SipantauSessionViewModel(
         viewModelScope.launch {
             submit("${guest.visitorName} ${if (rejected) "dicatat ditolak" else "dicatat keluar"}") { repository.checkOutGuest(currentUserId, guest.id, rejected) }
                 .onFailure { _feedbackMessage.value = it.message }
+        }
+    }
+
+    /** SOS tidak menunggu lokasi terlalu lama: yang terpenting sampai dulu. */
+    suspend fun sendSos(): SosResult {
+        val user = profile() ?: return SosResult.Failed("Data akun belum dimuat. Coba lagi.")
+        withTimeoutOrNull(3_000L) { refreshLiveGps() }
+        val gps = _liveGpsReading.value
+        val place = when {
+            !gps.hasFix -> "Lokasi belum terbaca. Area tugas: ${user.zoneName}"
+            gps.isInsideGeofence -> "Di area ${OfficeConfig.activeOfficeName}, ${user.zoneName}"
+            else -> "${gps.distanceMeters} m dari ${OfficeConfig.activeOfficeName}"
+        }
+        return try {
+            val (id, arrived) = repository.sendSos(currentUserId, user.name, place, gpsLabel())
+            if (arrived) SosResult.Sent(id) else SosResult.Waiting(id)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.e(TAG, "SOS gagal", e)
+            SosResult.Failed("SOS gagal terkirim. Coba lagi, atau hubungi pengawas langsung.")
         }
     }
 

@@ -379,6 +379,7 @@ fun IncidentCard(ticket: IncidentTicket, action: (@Composable () -> Unit)? = nul
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             if (ticket.description.isNotBlank()) Text(ticket.description)
+            ticket.handler?.let { Text("Ditangani $it", style = MaterialTheme.typography.titleSmall) }
             ticket.photos.forEach { LocalPhotoPreview(photoPath = it, contentDescription = "Foto kejadian ${ticket.title}", height = 200.dp) }
             action?.invoke()
         }

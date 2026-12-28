@@ -1,5 +1,8 @@
 package com.example.ui
 
+import androidx.compose.material3.FloatingActionButton
+import com.example.ui.screens.SosSheet
+import com.example.push.SosAlarm
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -210,7 +213,7 @@ private object Routes {
     const val PHOTOS = "photos"
     const val NOTIFICATIONS = "notifications"
     const val ADD_GUEST_PHOTO = "add_guest_photo"
-    const val REPORT_INCIDENT = "report_incident"
+    const val REPORT_INCIDENT = PushMessage.ROUTE_REPORT_INCIDENT
     const val SCHEDULE = "schedule"
     const val REPORTS = "reports"
     const val PEOPLE = PushMessage.ROUTE_PEOPLE
@@ -397,6 +400,7 @@ internal fun Shell(
     }
     LaunchedEffect(Unit) {
         BroadcastNotificationHelper.ensureChannels(context)
+        SosAlarm.ensureChannel(context)
         if (!canNotify && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             runCatching { askNotification.launch(Manifest.permission.POST_NOTIFICATIONS) }
         }
@@ -459,7 +463,7 @@ internal fun Shell(
         nav.currentBackStackEntryFlow.first()
         if (openRequest.route == null) openInbox()
         else if (tabs.any { it.route == openRequest.route }) openTab(openRequest.route)
-        else if (openRequest.route in listOf(Routes.TASKS, Routes.CHECK_IN, Routes.CHECK_OUT) && officer) nav.navigate(openRequest.route!!)
+        else if (openRequest.route in listOf(Routes.TASKS, Routes.CHECK_IN, Routes.CHECK_OUT, Routes.REPORT_INCIDENT) && officer) nav.navigate(openRequest.route!!)
         else if (staff != null && ((openRequest.route == Routes.INCIDENTS && user.can(Access.INCIDENTS)) || openRequest.route == Routes.PEOPLE)) nav.navigate(openRequest.route!!)
         else openInbox()
     }
@@ -474,6 +478,11 @@ internal fun Shell(
         officer && route == Routes.REPORT_INCIDENT -> tabs.map { if (it.route == Routes.HISTORY) Tab(Routes.REPORT_INCIDENT, "Insiden", Icons.Rounded.Warning) else it } to Routes.HOME
         officer && (route == Routes.TASKS || (route == Routes.TASK && reviewing)) -> tabs to taskTab
         else -> tabs to route
+    }
+    var sosOpen by rememberSaveable { mutableStateOf(false) }
+    if (sosOpen) {
+        val mine by viewModel.incidentTickets.collectAsStateWithLifecycle()
+        SosSheet(mine, viewModel::sendSos) { sosOpen = false }
     }
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
@@ -502,6 +511,12 @@ internal fun Shell(
         // Tanpa ini Scaffold memilih teks putih karena latarnya biru, padahal isinya di atas putih.
         contentColor = MaterialTheme.colorScheme.onBackground,
         snackbarHost = { SnackbarHost(snackbar) },
+        floatingActionButton = {
+            if (officer && route == Routes.HOME) FloatingActionButton(
+                onClick = { sosOpen = true }, modifier = Modifier.size(68.dp).testTag("sos"), shape = CircleShape,
+                containerColor = SipantauThemeTokens.status.sosRed, contentColor = Color.White
+            ) { Text("SOS", style = MaterialTheme.typography.titleLarge) }
+        },
         bottomBar = { if (barTabs.any { it.route == active }) BottomTabs(barTabs, active) { if (it != route) openTab(it) } }
     ) { inner ->
         Box(
@@ -569,6 +584,7 @@ internal fun Shell(
                 runCatching { context.startActivity(intent) }
                         },
                         onBack = { nav.popBackStack() },
+                        canTestSos = user.can(Access.INCIDENTS),
                         onOpen = if (!officer) null else { n -> nav.navigate(n.target?.let { "task/$it" } ?: Routes.SCHEDULE) }
                     )
                 }
@@ -875,7 +891,7 @@ private fun NavGraphBuilder.staffRoutes(
     }
     composable(Routes.INCIDENTS) {
         val incidents by staff.incidents.collectAsStateWithLifecycle()
-        StaffIncidentsScreen(incidents, staff::resolve, vm::showMessage)
+        StaffIncidentsScreen(incidents, staff::resolve, vm::showMessage, staff::handle)
     }
     composable(Routes.ANNOUNCE) {
         AnnounceScreen(staff::announce, onSent = { vm.showMessage("Pengumuman terkirim"); back() }, onBack = back)

@@ -241,7 +241,9 @@ data class IncidentTicket(
     val reporterName: String = "",
     val gpsLabel: String? = null,
     val secondPhotoPath: String? = null,
-    val createdAtMillis: Long = 0L
+    val createdAtMillis: Long = 0L,
+    /** Pengawas yang menangani. */
+    val handler: String? = null
 ) {
     val photos: List<String> get() = listOfNotNull(photoPath, secondPhotoPath).filter { it.isNotBlank() }
 }

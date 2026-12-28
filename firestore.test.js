@@ -338,3 +338,13 @@ test('foto profil hanya diganti pemiliknya; Admin hanya bisa menghapus', async (
   await assertFails(as('sec1').doc('users/alice').update({ photoRef: '', updatedAt: now() }));
   await assertSucceeds(as('mgr').doc('users/alice').update({ photoRef: '', updatedAt: now() }));
 });
+
+test('SOS dari petugas diterima, dan hanya pengawas yang bisa mencatat penanganannya', async () => {
+  await seedPeople();
+  const sos = { pelaporUid: 'alice', pelaporNama: 'Rina', title: 'Tombol SOS ditekan', location: 'Lobi', priority: 'SOS', description: 'Petugas membutuhkan bantuan segera.', reportedAt: '28 Des 2026 • 07.00 WIB', resolved: false, gpsLabel: '-3.7, 102.3', createdAt: now(), updatedAt: now() };
+  await assertSucceeds(as('alice').doc('incident_tickets/s').set(sos));
+  await assertFails(as('baru').doc('incident_tickets/s2').set({ ...sos, pelaporUid: 'baru' }));
+  const taken = { picName: 'Dewi', assignedAt: now(), updatedAt: now() };
+  await assertFails(as('alice').doc('incident_tickets/s').update(taken));
+  await assertSucceeds(as('spv').doc('incident_tickets/s').update(taken));
+});

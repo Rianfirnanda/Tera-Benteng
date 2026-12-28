@@ -359,7 +359,8 @@ object BroadcastNotificationHelper {
         context: Context,
         notif: BroadcastNotification,
         badgeCount: Int = 1,
-        route: String? = null
+        route: String? = null,
+        silent: Boolean = false
     ): Boolean {
         if (!canPostNotifications(context)) return false
         return try {
@@ -396,6 +397,7 @@ object BroadcastNotificationHelper {
                 .setNumber(badgeCount.coerceAtLeast(1))
                 .setBadgeIconType(NotificationCompat.BADGE_ICON_SMALL)
                 .setAutoCancel(true)
+                .setSilent(silent)
 
             if (safeDefaults != 0) {
                 builder.setDefaults(safeDefaults)

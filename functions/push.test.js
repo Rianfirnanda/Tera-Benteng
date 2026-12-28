@@ -92,3 +92,17 @@ test("peran buatan menerima sesuai hak aksesnya", async () => {
     delete people.danru; delete roles.danru; delete roles.SUPERVISOR;
   }
 });
+
+test("SOS membawa data alarm, dan alarmnya dihentikan sekali saat mulai ditangani", async () => {
+  const d = { title: "Tombol SOS ditekan", priority: "SOS", pelaporUid: "cs", pelaporNama: "Budi", location: "Lobi", createdAt: { toMillis: () => 123 } };
+  const p = push.incidentPush("i", d);
+  assert.deepEqual(await recipients(p), ["t_mgr", "t_spv"]);
+  assert.deepEqual([p.data.sos, p.data.at, p.data.reporter, p.data.place], ["1", "123", "Budi", "Lobi"]);
+  assert.equal(push.incidentPush("i", { ...d, priority: "HIGH" }).data.sos, undefined);
+  const stop = push.sosHandledPush("i", d, { ...d, picName: "Dewi" });
+  assert.deepEqual(await recipients(stop), ["t_cs", "t_mgr", "t_spv"]);
+  assert.match(stop.data.body, /Ditangani Dewi/);
+  assert.equal(push.sosHandledPush("i", { ...d, picName: "Dewi" }, { ...d, picName: "Dewi", updatedAt: 1 }), null);
+  assert.ok(push.sosHandledPush("i", { ...d, picName: "Dewi" }, { ...d, picName: "Dewi", resolved: true }));
+  assert.equal(push.sosHandledPush("i", { priority: "HIGH" }, { priority: "HIGH", picName: "Dewi" }), null);
+});

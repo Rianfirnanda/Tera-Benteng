@@ -38,6 +38,28 @@ function incidentPush(id, d) {
       title: `${sos ? "DARURAT: " : ""}${clip(d.title, 80)}`,
       body: `${clip(d.location, 120)} · ${clip(d.pelaporNama, 60)}\n${clip(d.description, 300)}`,
       priority: d.priority === "LOW" ? "NORMAL" : "URGENT",
+      // Aplikasi 18 ke atas membunyikan alarm; versi lama menampilkannya sebagai pesan penting.
+      ...(sos ? { sos: "1", place: clip(d.location, 120), reporter: clip(d.pelaporNama, 60), at: String(d.createdAt?.toMillis?.() ?? Date.now()) } : {}),
+    },
+  };
+}
+
+/** SOS mulai ditangani atau selesai: alarm di HP pengawas lain berhenti, dan pelapornya diberi tahu. */
+function sosHandledPush(id, before, after) {
+  if (after?.priority !== "SOS") return null;
+  const taken = !before?.picName && after.picName;
+  const closed = !before?.resolved && after.resolved;
+  if (!taken && !closed) return null;
+  const who = clip(after.picName, 80);
+  return {
+    to: (u) => u.can("incidents") || u.uid === after.pelaporUid,
+    data: {
+      type: "sos_stop",
+      id,
+      title: closed ? "SOS selesai ditangani" : "SOS sedang ditangani",
+      body: `${clip(after.pelaporNama, 60)}, ${clip(after.location, 120)}${who ? `\nDitangani ${who}` : ""}`,
+      reporterUid: String(after.pelaporUid),
+      priority: "NORMAL",
     },
   };
 }
@@ -112,4 +134,4 @@ async function send(db, messaging, push) {
   return sent;
 }
 
-module.exports = { broadcastPush, incidentPush, rejectionPush, newUserPush, send, can };
+module.exports = { broadcastPush, incidentPush, sosHandledPush, rejectionPush, newUserPush, send, can };

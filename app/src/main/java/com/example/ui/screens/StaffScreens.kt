@@ -413,7 +413,8 @@ private fun PersonToday.attendanceText(): String = when {
 fun StaffIncidentsScreen(
     incidents: List<IncidentTicket>?,
     onResolve: suspend (IncidentTicket) -> Result<Unit>,
-    onMessage: (String) -> Unit
+    onMessage: (String) -> Unit,
+    onHandle: suspend (IncidentTicket) -> Result<Unit> = { Result.success(Unit) }
 ) {
     val scope = rememberCoroutineScope()
     var confirm by remember { mutableStateOf<IncidentTicket?>(null) }
@@ -423,7 +424,12 @@ fun StaffIncidentsScreen(
         if (incidents == null) item { Loading() }
         else if (open.isEmpty()) item { EmptyText("Tidak ada kejadian yang perlu ditangani") }
         items(open, key = { it.id }) { t ->
-            IncidentCard(t) { PrimaryFlatButton("Tandai selesai", { confirm = t }, Modifier.testTag("resolve_${t.id}")) }
+            IncidentCard(t) {
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (t.handler == null) SecondaryFlatButton("Saya tangani", { scope.launch { onHandle(t).onSuccess { onMessage("Anda tercatat menangani") }.onFailure { onMessage(it.message.orEmpty()) } } }, Modifier.weight(1f).testTag("handle_${t.id}"))
+                    PrimaryFlatButton("Tandai selesai", { confirm = t }, Modifier.weight(1f).testTag("resolve_${t.id}"))
+                }
+            }
         }
         if (closed.isNotEmpty()) item { SectionHeader("Selesai") }
         items(closed.take(30), key = { it.id }) { IncidentCard(it) }

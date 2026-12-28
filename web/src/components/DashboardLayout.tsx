@@ -35,6 +35,43 @@ function showBrowserNotification(title: string, body: string, tag: string) {
   }
 }
 
+/** Bunyi dua nada berulang dan getaran (di HP). Mengembalikan fungsi untuk menghentikannya. */
+function soundAlarm(): () => void {
+  let audio: AudioContext | null = null;
+  try {
+    audio = new AudioContext();
+  } catch {
+    // Browser tanpa suara: tandanya tetap terlihat.
+  }
+  const beat = () => {
+    navigator.vibrate?.([600, 200, 600]);
+    const out = audio;
+    if (!out || out.state !== "running") return void out?.resume().catch(() => {});
+    [880, 660].forEach((pitch, i) => {
+      const at = out.currentTime + i * 0.35;
+      const tone = out.createOscillator();
+      const gain = out.createGain();
+      tone.frequency.value = pitch;
+      gain.gain.setValueAtTime(0.25, at);
+      gain.gain.exponentialRampToValueAtTime(0.001, at + 0.32);
+      tone.connect(gain).connect(out.destination);
+      tone.start(at);
+      tone.stop(at + 0.33);
+    });
+  };
+  beat();
+  const loop = window.setInterval(beat, 1600);
+  const stop = () => {
+    window.clearInterval(loop);
+    window.clearTimeout(limit);
+    navigator.vibrate?.(0);
+    void audio?.close().catch(() => {});
+    audio = null;
+  };
+  const limit = window.setTimeout(stop, 180_000);
+  return stop;
+}
+
 /** Di HP, tabel berkolom banyak ditampilkan bersusun; judul kolomnya ditempel ke tiap sel. */
 function useStackedTables(root: RefObject<HTMLElement>) {
   useEffect(() => {
@@ -117,9 +154,12 @@ export default function DashboardLayout() {
     prevIncidentIds.current = currentIds;
   }, [openIncidents.loading, openIncidents.data]);
 
-  // Auto-hide toast setelah 15 detik
+  // SOS berbunyi dan bergetar sampai ditanggapi, paling lama tiga menit.
+  useEffect(() => (toast?.urgent ? soundAlarm() : undefined), [toast]);
+
+  // Pemberitahuan biasa hilang sendiri setelah 15 detik; SOS menunggu ditanggapi.
   useEffect(() => {
-    if (!toast) return;
+    if (!toast || toast.urgent) return;
     const t = window.setTimeout(() => setToast(null), 15000);
     return () => window.clearTimeout(t);
   }, [toast]);

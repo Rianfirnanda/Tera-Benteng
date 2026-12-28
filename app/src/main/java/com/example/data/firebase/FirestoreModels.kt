@@ -339,6 +339,7 @@ data class IncidentTicketDoc(
     val photoRef: String? = null,
     val photoRef2: String? = null,
     val gpsLabel: String? = null,
+    val picName: String? = null,
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 ) {
@@ -356,7 +357,8 @@ data class IncidentTicketDoc(
             reporterName = pelaporNama,
             gpsLabel = gpsLabel,
             secondPhotoPath = photoRef2,
-            createdAtMillis = createdAt?.toDate()?.time ?: 0L
+            createdAtMillis = createdAt?.toDate()?.time ?: 0L,
+            handler = picName?.ifBlank { null }
         )
     }
 }

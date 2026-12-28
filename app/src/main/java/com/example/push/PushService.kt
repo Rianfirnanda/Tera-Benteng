@@ -25,6 +25,8 @@ class PushService : FirebaseMessagingService() {
     }
 
     override fun onMessageReceived(message: RemoteMessage) {
+        SosAlarm.parse(message.data)?.let { return SosAlarm.ring(applicationContext, it) }
+        if (message.data["type"] == "sos_stop") return SosAlarm.handled(applicationContext, message.data, Firebase.auth.currentUser?.uid)
         val push = PushMessage.parse(message.data) ?: return
         BroadcastNotificationHelper.showPush(applicationContext, push.notification, push.route)
     }
@@ -33,6 +35,7 @@ class PushService : FirebaseMessagingService() {
 class PushMessage private constructor(val notification: BroadcastNotification, val route: String?) {
     companion object {
         const val ROUTE_INCIDENTS = "incidents"
+        const val ROUTE_REPORT_INCIDENT = "report_incident"
         const val ROUTE_TASKS = "tasks"
         const val ROUTE_PEOPLE = "people"
 

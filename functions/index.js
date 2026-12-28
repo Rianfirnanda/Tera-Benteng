@@ -27,6 +27,11 @@ exports.onIncident = onDocumentCreated(
   (e) => deliver(push.incidentPush(e.params.id, e.data.data())),
 );
 
+exports.onIncidentHandled = onDocumentUpdated(
+  { document: "incident_tickets/{id}", database },
+  (e) => deliver(push.sosHandledPush(e.params.id, e.data.before.data(), e.data.after.data())),
+);
+
 exports.onReportVerified = onDocumentUpdated(
   { document: "execution_logs/{id}", database },
   (e) => deliver(push.rejectionPush(e.params.id, e.data.before.data(), e.data.after.data())),
