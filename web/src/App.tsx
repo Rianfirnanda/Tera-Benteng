@@ -1,7 +1,8 @@
-import { lazy, Suspense, useEffect, type ComponentType } from "react";
+import { Suspense, useEffect, type ComponentType } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import RoleGuard from "./components/RoleGuard";
 import DashboardLayout from "./components/DashboardLayout";
+import { lazyPage } from "./components/PageGuard";
 import { PageLoader } from "./components/ui";
 import LoginPage from "./pages/LoginPage";
 import { NAV_ITEMS } from "./nav";
@@ -20,7 +21,7 @@ const LOAD: Record<string, () => Promise<{ default: ComponentType }>> = {
   "/lokasi": () => import("./pages/LokasiPage"),
 };
 
-const PAGES = Object.fromEntries(Object.entries(LOAD).map(([path, load]) => [path, lazy(load)]));
+const PAGES = Object.fromEntries(Object.entries(LOAD).map(([path, load]) => [path, lazyPage(load)]));
 
 /** Alamat lama yang mungkin sudah disimpan pengguna. */
 const OLD_PATHS: Record<string, string> = {

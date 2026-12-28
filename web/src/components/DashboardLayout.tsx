@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { Link, Outlet, useLocation } from "react-router-dom";
 import { collection, query, where } from "firebase/firestore";
+import PageGuard from "./PageGuard";
 import { db } from "../lib/firebase";
 import { useAuth } from "../lib/AuthContext";
 import { useDemoMode } from "../lib/demoMode";
@@ -199,12 +200,12 @@ export default function DashboardLayout() {
     : { "/kejadian": incidentCount, "/laporan-tugas": pendingCount };
 
   return (
-    <div className={`print-unclip flex h-[100dvh] flex-col overflow-hidden bg-canvas md:grid md:grid-cols-[auto_minmax(0,1fr)] md:grid-rows-[auto_minmax(0,1fr)]`}>
+    <div className={`print-unclip relative flex h-[100dvh] flex-col overflow-hidden bg-canvas md:grid md:grid-cols-[auto_minmax(0,1fr)] md:grid-rows-[auto_minmax(0,1fr)]`}>
       <a href="#main-content" className="skip-link no-print">Lewati ke isi utama</a>
       <TeraBars items={items} badges={badges} name={profile?.nama ?? ""} role={role ? nameOfRole(role) : ""} photo={profile?.photoRef} onSearch={() => setSearching(true)} onLogout={logout} />
 
       {/* Tata letak halaman mengikuti lebar ruang isi (@container), bukan lebar layar. */}
-      <main ref={mainRef} id="main-content" tabIndex={-1} className="print-unclip min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden p-4 focus:outline-none md:p-6 xl:px-8">
+      <main ref={mainRef} id="main-content" tabIndex={-1} className="print-unclip relative min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden p-4 focus:outline-none md:p-6 xl:px-8">
         <div className="mx-auto w-full max-w-[1680px] @container print:max-w-none">
           {demoMode && (
             <div
@@ -235,7 +236,9 @@ export default function DashboardLayout() {
               </span>
             </div>
           )}
-          <Outlet />
+          <PageGuard key={pathname}>
+            <Outlet />
+          </PageGuard>
         </div>
       </main>
 

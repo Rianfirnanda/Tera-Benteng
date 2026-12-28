@@ -1,3 +1,4 @@
+import { complete } from "../lib/complete";
 import { useState } from "react";
 import { collection, getDocs, query, where, type QueryConstraint } from "firebase/firestore";
 import { db } from "../lib/firebase";
@@ -39,7 +40,7 @@ export default function KpiTrend({ month, division, officers }: { month: string;
       const months = [5, 4, 3, 2, 1, 0].map((n) => back(month, n));
       const first = `${months[0]}-01`;
       const last = `${month}-31`;
-      const get = async <T,>(name: string, ...c: QueryConstraint[]) => (await getDocs(query(collection(db, name), ...c))).docs.map((d) => d.data() as T);
+      const get = async <T,>(name: string, ...c: QueryConstraint[]) => (await getDocs(query(collection(db, name), ...c))).docs.map((d) => complete<T>(name, d.data()));
       const [att, exe, shi, inc] = await Promise.all([
         get<AttendanceLogDoc>(COLLECTIONS.attendanceLogs, where("dateKey", ">=", first), where("dateKey", "<=", last)),
         get<ExecutionLogDoc>(COLLECTIONS.executionLogs, where("dateKey", ">=", first), where("dateKey", "<=", last)),

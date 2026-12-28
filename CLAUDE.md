@@ -36,6 +36,8 @@ Bila skill bertentangan, aturan ini yang menang:
   Kartu dan grafik (`Donut`, `KpiTrend`) harus bisa ditekan untuk menyaring atau membuka rinciannya. Pesan singkat memakai `notify`.
   Angka selalu dari data sebenarnya; bila belum ada data tampilkan "–", jangan angka contoh. Data contoh hanya lewat Mode Demo.
   Tabel lima kolom ke atas otomatis bersusun di HP (`useStackedTables`); beri kelas `no-stack` bila tidak cocok.
+- Web: `main` harus tetap `relative` (kalau tidak, teks `sr-only` membuat halaman tergulir ke luar layar). Dokumen Firestore dibaca lewat
+  `useCollection` atau `complete`, karena isian akun lama bisa kosong. Halaman baru dibungkus `PageGuard` lewat `DashboardLayout`.
 - Peran: `OFFICER`, `SUPERVISOR`, `MANAGER` (tampil "Admin"), atau ID di `/roles`. Jangan membandingkan nama peran; pakai `can(hak)` dan `isField`.
   Daftar hak ada di empat tempat dan harus sama: `firestore.rules`, `web/src/lib/access.ts`, `Access` di `Models.kt`, `functions/push.js`.
 - SOS: tombol merah mengambang di Beranda petugas (`SosSheet`, ditahan satu detik), alarm pengawas di `push/SosAlarm.kt` dan `SosActivity`.

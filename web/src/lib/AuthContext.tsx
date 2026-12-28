@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut, type User } from "firebase/auth";
+import { complete } from "./complete";
 import { collection, doc, getDoc, getDocs, onSnapshot, serverTimestamp, setDoc } from "firebase/firestore";
 import { auth, db } from "./firebase";
 import { isField, permissionsOf, roleName, type Permission, type Roles } from "./access";
@@ -74,7 +75,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setLoading(true);
       try {
         const snap = await getDoc(doc(db, COLLECTIONS.users, user.uid));
-        const data = snap.exists() ? (snap.data() as UserProfileDoc) : null;
+        const data = snap.exists() ? complete<UserProfileDoc>(COLLECTIONS.users, snap.data()) : null;
         if (!data) {
           await registerPending(user);
           throw new AccessError(`Akun ${user.email} sudah didaftarkan. Minta Admin menyetujuinya, lalu masuk lagi.`);
@@ -105,7 +106,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!uid) return;
     const quiet = () => {};
     const offs = [
-      onSnapshot(doc(db, COLLECTIONS.users, uid), (s) => s.exists() && setProfile(s.data() as UserProfileDoc), quiet),
+      onSnapshot(doc(db, COLLECTIONS.users, uid), (s) => s.exists() && setProfile(complete<UserProfileDoc>(COLLECTIONS.users, s.data())), quiet),
       onSnapshot(collection(db, COLLECTIONS.roles), (s) => setRoles(Object.fromEntries(s.docs.map((d) => [d.id, d.data() as RoleDoc]))), quiet),
     ];
     return () => offs.forEach((off) => off());
