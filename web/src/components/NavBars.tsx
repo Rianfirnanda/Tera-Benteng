@@ -313,69 +313,19 @@ export function KlasikBars(props: NavProps) {
   );
 }
 
-/** Dekorasi bawah sidebar tema Tera: foto gedung BPS Kab. Bengkulu Tengah (/bps-building.jpg) dengan fallback ilustrasi SVG menyatu ke latar navy. */
+/** Dekorasi bawah sidebar: foto gedung BPS Kab. Bengkulu Tengah (/bps-building.png) dengan transisi gradasi lembut dari navy sidebar. */
 function SidebarBuildingCard() {
-  const [imgFailed, setImgFailed] = useState(false);
   return (
-    <div className="relative mt-auto hidden shrink-0 overflow-hidden pt-2 lg:block">
-      <div className="relative h-[144px] w-full overflow-hidden bg-gradient-to-b from-[#0E3361] via-[#3A7DC0] to-[#9ED0F5]">
-        {!imgFailed ? (
-          <img
-            src="/bps-building.jpg"
-            alt="Gedung Kantor BPS Kabupaten Bengkulu Tengah"
-            onError={() => setImgFailed(true)}
-            className="h-full w-full object-cover"
-          />
-        ) : (
-          <svg
-            viewBox="0 0 240 144"
-            role="img"
-            aria-label="Ilustrasi Gedung Kantor BPS Kabupaten Bengkulu Tengah"
-            className="h-full w-full"
-          >
-            <defs>
-              <linearGradient id="bpsSky" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#0E3361" />
-                <stop offset="32%" stopColor="#2A6FB5" />
-                <stop offset="78%" stopColor="#B8DDF8" />
-                <stop offset="100%" stopColor="#E6F3FC" />
-              </linearGradient>
-              <linearGradient id="bpsFacade" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stopColor="#FFFFFF" />
-                <stop offset="100%" stopColor="#D7E4F2" />
-              </linearGradient>
-            </defs>
-            <rect width="240" height="144" fill="url(#bpsSky)" />
-            <ellipse cx="48" cy="40" rx="28" ry="8" fill="#FFFFFF" fillOpacity="0.45" />
-            <ellipse cx="185" cy="36" rx="34" ry="9" fill="#FFFFFF" fillOpacity="0.4" />
-            <rect x="0" y="118" width="240" height="26" fill="#B8C7D6" />
-            <path d="M0,118 Q60,110 120,120 L120,144 L0,144 Z" fill="#5CA35C" />
-            <rect x="44" y="42" width="2.5" height="80" fill="#E2E8F0" />
-            <path d="M46.5,44 Q57,41 67,46 L67,53 Q57,49 46.5,52 Z" fill="#D63B3B" />
-            <path d="M46.5,52 Q57,49 67,53 L67,60 Q57,56 46.5,59 Z" fill="#FFFFFF" />
-            <polygon points="88,56 196,36 196,124 88,124" fill="url(#bpsFacade)" stroke="#9BB5D1" strokeWidth="1" />
-            <polygon points="196,36 232,48 232,124 196,124" fill="#BDD0E4" stroke="#9BB5D1" strokeWidth="1" />
-            <polygon points="84,56 196,32 236,46 232,52 196,40 88,61" fill="#193F70" />
-            <rect x="102" y="66" width="22" height="14" rx="1" fill="#217B91" fillOpacity="0.8" />
-            <rect x="130" y="61" width="24" height="15" rx="1" fill="#217B91" fillOpacity="0.8" />
-            <rect x="160" y="55" width="24" height="16" rx="1" fill="#217B91" fillOpacity="0.8" />
-            <rect x="102" y="86" width="22" height="14" rx="1" fill="#193F70" fillOpacity="0.8" />
-            <rect x="130" y="83" width="24" height="15" rx="1" fill="#193F70" fillOpacity="0.8" />
-            <rect x="160" y="79" width="24" height="16" rx="1" fill="#193F70" fillOpacity="0.8" />
-            <rect x="128" y="106" width="32" height="18" fill="#193F70" />
-            <rect x="122" y="103" width="44" height="4" fill="#F5BD4D" />
-            <circle cx="214" cy="70" r="8" fill="#FFFFFF" fillOpacity="0.92" />
-            <path d="M209,68 Q214,64 219,68" stroke="#0093DD" strokeWidth="2.2" fill="none" />
-            <path d="M209,71 Q214,67 219,71" stroke="#68B92E" strokeWidth="2.2" fill="none" />
-            <path d="M209,74 Q214,70 219,74" stroke="#EB891B" strokeWidth="2.2" fill="none" />
-            <circle cx="22" cy="108" r="14" fill="#39AD82" />
-            <circle cx="36" cy="114" r="10" fill="#2E8E68" />
-            <circle cx="78" cy="115" r="9" fill="#39AD82" />
-          </svg>
-        )}
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-8 bg-gradient-to-b from-[#0E3361] to-transparent" />
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#092347]/85 via-[#092347]/35 to-transparent px-3 pb-2 pt-5">
-          <p className="text-[11px] font-semibold leading-tight text-white">BPS Kabupaten Bengkulu Tengah</p>
+    <div className="relative mt-auto hidden shrink-0 overflow-hidden lg:block">
+      <div className="relative h-[156px] w-full overflow-hidden bg-[#0B2A52]">
+        <img
+          src="/bps-building.png"
+          alt="Gedung Kantor BPS Kabupaten Bengkulu Tengah"
+          className="h-full w-full object-cover object-center"
+        />
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-12 bg-gradient-to-b from-[#0B2A52] via-[#0B2A52]/45 to-transparent" />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#092347]/80 via-[#092347]/25 to-transparent px-3 pb-2 pt-5">
+          <p className="text-[11px] font-semibold leading-tight text-white drop-shadow-sm">BPS Kabupaten Bengkulu Tengah</p>
         </div>
       </div>
     </div>
