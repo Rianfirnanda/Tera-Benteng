@@ -133,6 +133,8 @@ data class CheckpointDoc(
             slaMinutes = slaMinutes.toInt(),
             status = status,
             completedAt = currentLog?.timeLabel,
+            startedAt = currentLog?.startTimeLabel,
+            createdAtMillis = createdAt?.toDate()?.time ?: 0L,
             checklist = items,
             note = currentLog?.summary,
             rejectionReason = currentLog?.rejectionReason?.takeIf { it.isNotBlank() },
@@ -234,6 +236,8 @@ data class ExecutionLogDoc(
     val gpsLabel: String? = null,
     val verifiedBy: String? = null,
     val verifiedAt: String? = null,
+    val verifiedByName: String? = null,
+    val startTimeLabel: String? = null,
     val rejectionReason: String? = null,
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
@@ -263,7 +267,9 @@ data class ExecutionLogDoc(
             userName = userName,
             dateKey = dateKey,
             checkpointId = checkpointId,
-            createdAtMillis = createdAt?.toDate()?.time ?: 0L
+            createdAtMillis = createdAt?.toDate()?.time ?: 0L,
+            startTimeLabel = startTimeLabel,
+            verifiedByName = verifiedByName
         )
     }
 }
@@ -281,6 +287,7 @@ data class GuestLogDoc(
     val checkOutTime: String? = null,
     val status: String = "INSIDE",
     val idCardPhotoRef: String? = null,
+    val visitorPhone: String = "",
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 ) {
@@ -291,7 +298,8 @@ data class GuestLogDoc(
         badgeNumber = badgeNumber,
         checkInTime = checkInTime,
         checkOutTime = checkOutTime,
-        status = if (status == "OUT") GuestStatus.OUT else GuestStatus.INSIDE,
+        status = when (status) { "OUT" -> GuestStatus.OUT; "REJECTED" -> GuestStatus.REJECTED; else -> GuestStatus.INSIDE },
+        phone = visitorPhone,
         idCardPhotoPath = idCardPhotoRef,
         createdAtMillis = createdAt?.toDate()?.time ?: 0L
     )
@@ -374,4 +382,13 @@ data class BroadcastNotificationDoc(
             sentAtLabel = WorkTime.dateTime(date?.time ?: 0L)
         )
     }
+}
+
+@Keep
+@IgnoreExtraProperties
+data class UserPrivateDoc(
+    val nik: String = "", val birth: String = "", val phone: String = "", val address: String = "",
+    val vendor: String = "", val contractStart: String = "", val contractEnd: String = ""
+) {
+    fun toDomain() = com.example.data.PrivateInfo(nik, birth, phone, address, vendor, contractStart, contractEnd)
 }

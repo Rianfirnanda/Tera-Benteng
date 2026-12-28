@@ -34,6 +34,23 @@ object WorkTime {
         }.getOrNull()
     }
 
+    fun isoUtc(millis: Long = System.currentTimeMillis()): String =
+        SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'.000Z'", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date(millis))
+
+    /** Jam mulai dan selesai shift dari "23.00 - 07.00 WIB"; selesai lewat tengah malam jatuh di hari berikutnya. */
+    fun shiftBounds(key: String, range: String): Pair<Long, Long>? {
+        val times = Regex("""(\d{1,2})[.:](\d{2})""").findAll(range).take(2).map { it.groupValues[1].toInt() * 60 + it.groupValues[2].toInt() }.toList()
+        if (times.isEmpty() || key.length != 10) return null
+        val midnight = monthStart(key).apply { set(Calendar.DAY_OF_MONTH, key.substring(8, 10).toInt()); set(Calendar.HOUR_OF_DAY, 0) }.timeInMillis
+        val start = midnight + times[0] * 60_000L
+        val end = midnight + (times.getOrNull(1) ?: (times[0] + 480)) * 60_000L
+        return start to if (end <= start) end + 24 * HOUR else end
+    }
+
+    fun dayLabel(key: String): String = runCatching {
+        format("d MMM yyyy", SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = zone }.parse(key)!!.time)
+    }.getOrDefault(key)
+
     fun fullDate(millis: Long = System.currentTimeMillis()): String = format("EEEE, d MMM yyyy", millis)
 
     private val monthStart: (String) -> Calendar = { month ->

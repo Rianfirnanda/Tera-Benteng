@@ -43,7 +43,8 @@ class PushMessage private constructor(val notification: BroadcastNotification, v
                 "broadcast" -> null
                 "incident" -> ROUTE_INCIDENTS
                 "rejected" -> ROUTE_TASKS
-                "new_user" -> ROUTE_PEOPLE
+                "new_user", "late" -> ROUTE_PEOPLE
+                "patrol" -> ROUTE_TASKS
                 else -> return null
             }
             return PushMessage(

@@ -365,7 +365,8 @@ class SipantauFirestoreRepository(
         proofMode: ProofMode,
         beforePhotoPath: String?,
         afterPhotoPath: String?,
-        gpsLabel: String?
+        gpsLabel: String?,
+        startTimeLabel: String? = null
     ): Result<Unit> = runFirestoreWrite(OperationType.CREATE, "execution_logs") {
         requireUid(userId)
         val docRef = db.collection("execution_logs").document()
@@ -379,6 +380,7 @@ class SipantauFirestoreRepository(
             "dateKey" to todayDateKey(),
             "dateLabel" to todayDateLabel(),
             "timeLabel" to currentTimeWib(),
+            "startTimeLabel" to startTimeLabel,
             "qrCode" to qrCode,
             "locationName" to locationName,
             "division" to division.name,
@@ -403,6 +405,7 @@ class SipantauFirestoreRepository(
         visitorName: String,
         originAndPurpose: String,
         badgeNumber: String,
+        phone: String,
         idCardPhotoPath: String?
     ): Result<Unit> = runFirestoreWrite(OperationType.CREATE, "guest_logs") {
         requireUid(userId)
@@ -415,6 +418,7 @@ class SipantauFirestoreRepository(
             "badgeNumber" to badgeNumber.trim().uppercase(),
             "checkInTime" to currentTimeWib(),
             "status" to "INSIDE",
+            "visitorPhone" to phone.trim().take(30).ifBlank { null },
             "idCardPhotoRef" to idCardPhotoPath?.take(500),
             "createdAt" to FieldValue.serverTimestamp(),
             "updatedAt" to FieldValue.serverTimestamp()
@@ -425,7 +429,8 @@ class SipantauFirestoreRepository(
 
     suspend fun checkOutGuest(
         userId: String,
-        guestDocId: String
+        guestDocId: String,
+        rejected: Boolean = false
     ): Result<Unit> = runFirestoreWrite(OperationType.UPDATE, "guest_logs/$guestDocId") {
         requireUid(userId)
         require(guestDocId.isNotBlank()) { "ID tamu tidak valid." }
@@ -433,7 +438,7 @@ class SipantauFirestoreRepository(
             .update(
                 mapOf(
                     "checkOutTime" to currentTimeWib(),
-                    "status" to "OUT",
+                    "status" to if (rejected) "REJECTED" else "OUT",
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
             ).await()
@@ -543,6 +548,24 @@ class SipantauFirestoreRepository(
         }
     }
 
+    fun observeShiftsOn(dateKey: String): Flow<List<ShiftScheduleDoc>> =
+        db.collection("shift_schedules").whereEqualTo("dateLabel", dateKey).docs()
+
+    fun observePrivate(userId: String): Flow<UserPrivateDoc?> =
+        db.collection("user_private").document(userId).snapshots().map { it.toObject(UserPrivateDoc::class.java) }
+
+    suspend fun savePrivate(userId: String, nik: String, birth: String, phone: String, address: String): Result<Unit> =
+        runFirestoreWrite(OperationType.UPDATE, "user_private/$userId") {
+            requireUid(userId)
+            db.collection("user_private").document(userId).set(
+                mapOf(
+                    "nik" to nik.trim(), "birth" to birth.trim().take(80), "phone" to phone.trim().take(30),
+                    "address" to address.trim().take(300), "updatedAt" to FieldValue.serverTimestamp()
+                ),
+                com.google.firebase.firestore.SetOptions.merge()
+            ).await()
+        }
+
     fun observeUsers(): Flow<List<UserProfileDoc>> = db.collection("users").docs()
 
     fun observeAllCheckpoints(): Flow<List<CheckpointDoc>> = db.collection("checkpoints").docs()
@@ -559,14 +582,15 @@ class SipantauFirestoreRepository(
     fun observeAllIncidents(): Flow<List<IncidentTicketDoc>> =
         db.collection("incident_tickets").orderBy("createdAt", Query.Direction.DESCENDING).limit(100).docs()
 
-    suspend fun verifyReport(staffId: String, reportId: String, rejectionReason: String?): Result<Unit> =
+    suspend fun verifyReport(staffId: String, staffName: String, reportId: String, rejectionReason: String?): Result<Unit> =
         runFirestoreWrite(OperationType.UPDATE, "execution_logs/$reportId") {
             requireUid(staffId)
             db.collection("execution_logs").document(reportId).update(
                 mapOf(
                     "verificationStatus" to if (rejectionReason == null) "APPROVED" else "REJECTED",
                     "verifiedBy" to staffId,
-                    "verifiedAt" to currentTimeWib(),
+                    "verifiedByName" to staffName.trim().take(100),
+                    "verifiedAt" to WorkTime.isoUtc(),
                     "rejectionReason" to (rejectionReason?.trim()?.take(300) ?: FieldValue.delete()),
                     "updatedAt" to FieldValue.serverTimestamp()
                 )
@@ -576,7 +600,7 @@ class SipantauFirestoreRepository(
     suspend fun resolveIncident(ticketId: String): Result<Unit> =
         runFirestoreWrite(OperationType.UPDATE, "incident_tickets/$ticketId") {
             db.collection("incident_tickets").document(ticketId)
-                .update(mapOf("resolved" to true, "updatedAt" to FieldValue.serverTimestamp())).await()
+                .update(mapOf("resolved" to true, "resolvedAt" to FieldValue.serverTimestamp(), "updatedAt" to FieldValue.serverTimestamp())).await()
         }
 
     suspend fun sendAnnouncement(

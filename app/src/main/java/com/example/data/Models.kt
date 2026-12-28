@@ -33,7 +33,7 @@ enum class IncidentPriority(val label: String) {
 
 enum class GuestStatus(val label: String) {
     INSIDE("Di dalam"),
-    OUT("Keluar")
+    OUT("Keluar"), REJECTED("Ditolak")
 }
 
 enum class ProofMode(val label: String) {
@@ -128,6 +128,8 @@ data class CheckpointTask(
     val slaMinutes: Int,
     val status: TaskStatus,
     val completedAt: String? = null,
+    val startedAt: String? = null,
+    val createdAtMillis: Long = 0L,
     val checklist: List<ChecklistItem> = emptyList(),
     val note: String? = null,
     val rejectionReason: String? = null,
@@ -167,8 +169,19 @@ data class ExecutionLogItem(
     val userName: String = "",
     val dateKey: String = "",
     val checkpointId: String = "",
-    val createdAtMillis: Long = 0L
-)
+    val createdAtMillis: Long = 0L,
+    val startTimeLabel: String? = null,
+    val verifiedByName: String? = null
+) {
+    /** 07.05 – 07.25, atau jam selesai saja untuk laporan lama. */
+    val timeSpan: String get() = timeSpan(startTimeLabel, timeLabel)
+}
+
+fun timeSpan(start: String?, end: String): String {
+    val to = end.removeSuffix(" WIB")
+    val from = start?.removeSuffix(" WIB")
+    return if (from.isNullOrBlank() || from == to) to else "$from – $to"
+}
 
 data class GuestLogEntry(
     val id: String,
@@ -179,6 +192,7 @@ data class GuestLogEntry(
     val checkOutTime: String? = null,
     val status: GuestStatus,
     val idCardPhotoPath: String? = null,
+    val phone: String = "",
     val createdAtMillis: Long = 0L
 )
 
@@ -262,3 +276,9 @@ data class BroadcastNotification(
         targetDivision.equals("ALL", ignoreCase = true) ||
             targetDivision.equals(division.name, ignoreCase = true)
 }
+
+/** Data pribadi dan kontrak petugas. Hanya pemilik dan Manajer yang bisa membacanya. */
+data class PrivateInfo(
+    val nik: String = "", val birth: String = "", val phone: String = "", val address: String = "",
+    val vendor: String = "", val contractStart: String = "", val contractEnd: String = ""
+)

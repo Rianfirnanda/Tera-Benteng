@@ -1,5 +1,8 @@
 package com.example.ui
 
+import com.example.data.DutyWatch
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.flow
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -76,6 +79,29 @@ class MonitorViewModel(
         if (u == null || a == null) null else buildPeopleToday(u, a, r.orEmpty())
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), null)
 
+    private val shiftsToday = repository.observeShiftsOn(WorkTime.dateKey()).live("jadwal")
+    private val ticker = flow { while (true) { emit(System.currentTimeMillis()); delay(60_000L) } }
+
+    val late: StateFlow<List<DutyWatch.Late>> = combine(users, attendance, shiftsToday, ticker) { u, a, s, now ->
+        if (u == null || a == null || s == null) return@combine emptyList()
+        val today = WorkTime.dateKey(now)
+        DutyWatch.late(
+            s.map { it.userId to it.toDomain(today) }, u.filter { it.role == "OFFICER" && it.status == "ACTIVE" }.associate { it.id to it.nama },
+            a.filter { it.dateKey == today }.map { it.userId }.toSet(), now
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
+
+    val missedPatrols: StateFlow<List<DutyWatch.Missed>> = combine(checkpointDocs, attendance, recent, ticker) { c, a, r, now ->
+        if (c == null || a == null || r == null) return@combine emptyList()
+        val duty = a.filter { it.status == "CHECKED_IN" }.mapNotNull { log ->
+            val since = log.createdAt?.toDate()?.time ?: return@mapNotNull null
+            if (now - since > WorkTime.OPEN_SHIFT_MILLIS) null
+            else DutyWatch.Duty(log.userId, runCatching { Division.valueOf(log.division) }.getOrDefault(Division.CLEANING), since)
+        }
+        val latest = r.groupBy { it.checkpointId }.mapValues { (_, l) -> l.maxOf { it.createdAt?.toDate()?.time ?: now } }
+        DutyWatch.missed(c.map { it.toDomain() }, duty, latest, now)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
+
     /** Semua akun yang bukan petugas aktif, untuk disetujui atau diaktifkan lagi. */
     val otherAccounts: StateFlow<List<UserProfile>> = users.map { list ->
         list.orEmpty().filter { it.status != "ACTIVE" }.sortedBy { it.status != "PENDING" }.map { it.toDomain() }
@@ -109,9 +135,9 @@ class MonitorViewModel(
     private fun Result<Unit>.readable(): Result<Unit> =
         recoverCatching { throw IllegalStateException(FirestoreErrorHandler.friendlyMessage(it)) }
 
-    suspend fun accept(report: ExecutionLogItem) = repository.verifyReport(staff.userId, report.id, null).readable()
+    suspend fun accept(report: ExecutionLogItem) = repository.verifyReport(staff.userId, staff.name, report.id, null).readable()
     suspend fun askAgain(report: ExecutionLogItem, reason: String) =
-        repository.verifyReport(staff.userId, report.id, reason).readable()
+        repository.verifyReport(staff.userId, staff.name, report.id, reason).readable()
 
     suspend fun resolve(ticket: IncidentTicket) = repository.resolveIncident(ticket.id).readable()
 

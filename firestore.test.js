@@ -38,7 +38,7 @@ const now = () => firebase.firestore.FieldValue.serverTimestamp();
 const wibKey = (offsetDays = 0) =>
   new Date(Date.now() + 7 * 3600e3 + offsetDays * 86400e3).toISOString().slice(0, 10);
 
-const as = (uid) => testEnv.authenticatedContext(uid, { email: `${uid}@bps.go.id` }).firestore();
+const as = (uid, verified = true) => testEnv.authenticatedContext(uid, { email: `${uid}@bps.go.id`, email_verified: verified }).firestore();
 const seed = (path, data) =>
   testEnv.withSecurityRulesDisabled((c) => c.firestore().doc(path).set(data));
 
@@ -97,6 +97,7 @@ test('pendaftar baru harus menunggu persetujuan Manajer', async () => {
   await assertFails(x.doc('users/x').set(user('x')));
   await assertFails(x.doc('users/x').set(user('x', { status: 'PENDING', role: 'MANAGER' })));
   await assertFails(x.doc('users/x').set(user('x', { status: 'PENDING', email: 'lain@bps.go.id' })));
+  await assertFails(as('x', false).doc('users/x').set(user('x', { status: 'PENDING' })));
   await assertSucceeds(x.doc('users/x').set(user('x', { status: 'PENDING' })));
   await assertFails(x.doc('users/x').update({ status: 'ACTIVE', updatedAt: now() }));
   await assertFails(as('spv').doc('users/x').update({ status: 'ACTIVE', updatedAt: now() }));
@@ -177,7 +178,7 @@ test('laporan tugas: harus cocok dengan titik QR dan tidak bisa menyetujui sendi
   await assertFails(db.doc('execution_logs/e').update({ verificationStatus: 'APPROVED', updatedAt: now() }));
   await assertFails(db.doc('execution_logs/e').update({ afterPhotoRef: 'executions/alice/lain.jpg', updatedAt: now() }));
   const verify = (uid) => as(uid).doc('execution_logs/e').update({
-    verificationStatus: 'REJECTED', verifiedBy: uid, verifiedAt: '10.00', rejectionReason: 'Lantai basah', updatedAt: now(),
+    verificationStatus: 'REJECTED', verifiedBy: uid, verifiedByName: 'Dewi', verifiedAt: '10.00', rejectionReason: 'Lantai basah', updatedAt: now(),
   });
   await assertFails(verify('sec1'));
   await assertSucceeds(verify('spv'));
@@ -216,6 +217,31 @@ test('jadwal hanya diatur Manajer', async () => {
   await assertSucceeds(as('mgr').doc('shift_schedules/s').set(shift));
   await assertSucceeds(as('alice').collection('shift_schedules').where('userId', '==', 'alice').get());
   await assertFails(as('sec1').doc('shift_schedules/s').get());
+});
+
+test('data pribadi hanya untuk pemilik dan Manajer', async () => {
+  await seedPeople();
+  const mine = as('alice').doc('user_private/alice');
+  const data = { nik: '1703065305980002', birth: 'Bengkulu, 13 Mei 1998', phone: '0812', address: 'Taba Pasemah', updatedAt: now() };
+  await assertFails(mine.set({ ...data, nik: '123' }));
+  await assertFails(mine.set({ ...data, vendor: 'PT DOA' }));
+  await assertSucceeds(mine.set(data));
+  await assertSucceeds(mine.get());
+  await assertFails(as('spv').doc('user_private/alice').get());
+  await assertFails(as('sec1').doc('user_private/alice').get());
+  await assertFails(as('mgr').collection('user_private').get());
+  await assertSucceeds(as('mgr').doc('user_private/alice').set({ vendor: 'PT DOA', contractStart: '2026-01-01', contractEnd: '2026-12-31', updatedAt: now() }, { merge: true }));
+  await assertFails(mine.update({ contractEnd: '2030-01-01', updatedAt: now() }));
+  await assertSucceeds(mine.update({ phone: '0813', updatedAt: now() }));
+});
+
+test('tamu bisa ditolak, dan yang sudah selesai tidak bisa diubah lagi', async () => {
+  await seedPeople();
+  const db = as('sec1');
+  await assertSucceeds(db.doc('guest_logs/a').set({ ...guest('sec1'), visitorPhone: '0812-3456' }));
+  await assertSucceeds(db.doc('guest_logs/a').update({ status: 'REJECTED', checkOutTime: '10.30 WIB', updatedAt: now() }));
+  await assertFails(db.doc('guest_logs/a').update({ status: 'OUT', updatedAt: now() }));
+  await assertFails(db.doc('system_alerts/x').set({ a: 1 }));
 });
 
 test('token push hanya bisa ditulis pemiliknya dan tidak bisa dibaca', async () => {

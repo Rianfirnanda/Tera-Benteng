@@ -179,15 +179,16 @@ export default function BukuTamuPage() {
             disabled={list.length === 0}
             onClick={() =>
               downloadCsv(`buku-tamu-${date || toDateKey()}.csv`, [
-                ["Tanggal", "Nama", "Instansi / keperluan", "No. kartu", "Masuk", "Keluar", "Status", "Dicatat oleh"],
+                ["Tanggal", "Nama", "No. HP", "Instansi / keperluan", "No. kartu", "Masuk", "Keluar", "Status", "Dicatat oleh"],
                 ...list.map((g) => [
                   dayOf(g),
                   g.visitorName,
+                  g.visitorPhone ?? "",
                   g.originAndPurpose,
                   g.badgeNumber,
                   g.checkInTime,
                   g.checkOutTime ?? "",
-                  g.status === "INSIDE" ? "Masih di Dalam" : "Sudah Keluar",
+                  g.status === "INSIDE" ? "Masih di Dalam" : g.status === "REJECTED" ? "Ditolak" : "Sudah Keluar",
                   g.officerName,
                 ]),
               ])
@@ -286,6 +287,7 @@ export default function BukuTamuPage() {
             <option value="ALL">Semua Status</option>
             <option value="INSIDE">Masih di Dalam</option>
             <option value="OUT">Sudah Keluar</option>
+            <option value="REJECTED">Ditolak</option>
           </select>
         </label>
 
@@ -332,7 +334,7 @@ export default function BukuTamuPage() {
                     <td className="text-center font-semibold tabular-nums">{startIdx + idx + 1}</td>
                     <th scope="row" className="!font-semibold">
                       <div className="text-ink">{g.visitorName}</div>
-                      <div className="text-[12px] font-normal text-muted">{g.originAndPurpose}</div>
+                      <div className="text-[12px] font-normal text-muted">{g.originAndPurpose}{g.visitorPhone ? `, ${g.visitorPhone}` : ""}</div>
                     </th>
                     <td className="whitespace-nowrap tabular-nums">{formatDateKey(dayOf(g), { year: "numeric" })}</td>
                     <td className="whitespace-nowrap font-medium tabular-nums">{clock(g.checkInTime)} WIB</td>
@@ -345,6 +347,11 @@ export default function BukuTamuPage() {
                         <span className="inline-flex items-center gap-1 rounded-full bg-warning-container px-2.5 py-0.5 text-[12px] font-semibold text-warning-text">
                           <Icon name="schedule" size={13} />
                           Masih di Dalam
+                        </span>
+                      ) : g.status === "REJECTED" ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-danger-container px-2.5 py-0.5 text-[12px] font-semibold text-danger-text">
+                          <Icon name="error" size={13} />
+                          Ditolak
                         </span>
                       ) : (
                         <span className="inline-flex items-center gap-1 rounded-full bg-success-container px-2.5 py-0.5 text-[12px] font-semibold text-success-text">

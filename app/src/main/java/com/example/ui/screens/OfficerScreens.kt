@@ -1,5 +1,12 @@
 package com.example.ui.screens
 
+import androidx.compose.ui.text.font.FontWeight
+import androidx.activity.compose.BackHandler
+import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.rounded.CheckBoxOutlineBlank
+import androidx.compose.material.icons.rounded.CleaningServices
+import androidx.compose.material.icons.rounded.MyLocation
+import com.example.data.timeSpan
 import androidx.compose.material.icons.rounded.CheckBox
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.width
@@ -166,8 +173,10 @@ fun OfficerHomeScreen(
                     )
                 }
                 else -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    AttendanceBand(attendance)
-                    if (attendance.isCheckedIn) SecondaryFlatButton(
+                    AttendanceBand(attendance, onOpenCheckIn)
+                    // Tombol check-out muncul saat sudah waktunya; sebelum itu tetap bisa dibuka lewat kartu hijau.
+                    val ending = shift?.let { WorkTime.shiftBounds(it.dateKey, it.timeRange)?.second }?.let { System.currentTimeMillis() >= it - 30 * 60_000L } ?: true
+                    if (attendance.isCheckedIn && (ending || tasks.all { it.status == TaskStatus.DONE })) SecondaryFlatButton(
                         "Check-out (Selesai Shift)", onClick = onOpenCheckOut, leadingIcon = Icons.AutoMirrored.Rounded.Logout, modifier = Modifier.testTag("check_out")
                     )
                 }
@@ -221,14 +230,14 @@ fun OfficerHomeScreen(
 
 /** Jam selesai, atau rentang jam yang direncanakan. */
 private val CheckpointTask.timeText: String
-    get() = if (status == TaskStatus.DONE) completedAt.orEmpty().removeSuffix(" WIB")
+    get() = if (status == TaskStatus.DONE) timeSpan(startedAt, completedAt.orEmpty())
     else scheduleWindow.takeIf { Regex("""\d""").containsMatchIn(it) }?.removeSuffix(" WIB") ?: frequency.label
 
 /** Kartu hijau: absen sudah tercatat, dengan jarak dari kantor di kanan. */
 @Composable
-private fun AttendanceBand(attendance: AttendanceState) {
+private fun AttendanceBand(attendance: AttendanceState, onClick: () -> Unit) {
     val out = !attendance.isCheckedIn
-    Surface(shape = MaterialTheme.shapes.large, color = SipantauThemeTokens.status.success, contentColor = Color.White, shadowElevation = 2.dp) {
+    Surface(onClick = onClick, shape = MaterialTheme.shapes.large, color = SipantauThemeTokens.status.success, contentColor = Color.White, shadowElevation = 2.dp) {
         Row(
             Modifier.fillMaxWidth().background(sheen(SipantauThemeTokens.status.success)).height(IntrinsicSize.Min).padding(14.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -238,7 +247,7 @@ private fun AttendanceBand(attendance: AttendanceState) {
             }
             Column(Modifier.weight(1f)) {
                 Text("Absensi Hari Ini", style = MaterialTheme.typography.labelSmall)
-                Text(if (out) "Check-out Berhasil" else "Check-in Berhasil", style = MaterialTheme.typography.titleLarge)
+                Text(if (out) "Check-out Berhasil" else "Check-in Berhasil", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
                 Text(
                     if (out) "Masuk ${attendance.checkInTime?.removeSuffix(" WIB")}, pulang ${attendance.checkOutTime.orEmpty()}" else "${attendance.dateLabel} • ${attendance.checkInTime}",
                     style = MaterialTheme.typography.labelSmall
@@ -246,9 +255,9 @@ private fun AttendanceBand(attendance: AttendanceState) {
             }
             if (attendance.isInsideGeofence) {
                 VerticalDivider(color = Color.White.copy(alpha = 0.5f))
-                Column(Modifier.width(92.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(Modifier.width(86.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(Icons.Rounded.LocationOn, contentDescription = null, modifier = Modifier.size(24.dp))
-                    Text("Dalam Area Kantor\n(± ${attendance.gpsDistanceMeters} meter)", style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
+                    Text("Dalam Area Kantor\n(± ${attendance.gpsDistanceMeters} meter) ›", style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
                 }
             }
         }
@@ -259,13 +268,13 @@ private fun AttendanceBand(attendance: AttendanceState) {
 @Composable
 private fun ProgressPanel(title: String, tasks: List<CheckpointTask>, unit: String = "Selesai", counts: Boolean = true, more: @Composable ColumnScope.() -> Unit = {}) {
     val done = tasks.count { it.status == TaskStatus.DONE }
-    SectionPanel(title, Icons.Rounded.TaskAlt, trailing = if (tasks.isEmpty()) null else "$done / ${tasks.size} $unit", contentPadding = PaddingValues(12.dp)) {
+    SectionPanel(title, Icons.Rounded.TaskAlt, trailing = if (tasks.isEmpty()) null else "$done / ${tasks.size} $unit" + if (unit == "Titik") " (${done * 100 / tasks.size}%)" else "", contentPadding = PaddingValues(12.dp)) {
         if (tasks.isEmpty()) {
             Text("Belum ada tugas. Titik QR dibuat oleh pengawas.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             return@SectionPanel
         }
         PercentBar(done.toFloat() / tasks.size)
-        if (counts) Row(Modifier.padding(top = 4.dp)) { TaskCounts(tasks, boxed = false) }
+        if (counts) Row(Modifier.padding(top = 4.dp)) { TaskCounts(tasks, boxed = false, patrol = unit == "Titik") }
         more()
     }
 }
@@ -279,13 +288,13 @@ private fun PercentBar(ratio: Float) {
 }
 
 @Composable
-private fun RowScope.TaskCounts(tasks: List<CheckpointTask>, boxed: Boolean) {
+private fun RowScope.TaskCounts(tasks: List<CheckpointTask>, boxed: Boolean, patrol: Boolean) {
     val done = tasks.count { it.status == TaskStatus.DONE }
     val process = tasks.count { it.status == TaskStatus.IN_PROGRESS }
     StatTile(Icons.Rounded.CheckCircle, SipantauThemeTokens.status.success, "$done", "Selesai", boxed)
     StatTile(Icons.Rounded.WatchLater, Color(0xFFE08A1E), "$process", "Proses", boxed)
-    StatTile(Icons.Rounded.Cancel, SipantauThemeTokens.status.sosRed, "${tasks.size - done - process}", "Belum", boxed)
-    StatTile(Icons.AutoMirrored.Rounded.ListAlt, Color(0xFF1D63B8), "${tasks.size}", "Total", boxed)
+    StatTile(Icons.Rounded.Cancel, SipantauThemeTokens.status.sosRed, "${tasks.size - done - process}", if (patrol) "Belum" else "Tertunda", boxed)
+    StatTile(Icons.AutoMirrored.Rounded.ListAlt, Color(0xFF1D63B8), "${tasks.size}", if (patrol) "Total Titik" else "Total", boxed)
 }
 
 /** Baris titik patroli dengan foto lokasi. */
@@ -298,7 +307,7 @@ private fun PatrolRow(task: CheckpointTask, photo: String?, last: Boolean, numbe
         PhotoThumb(photo, Icons.Rounded.Place, Modifier.size(width = 84.dp, height = 52.dp))
         Column(Modifier.weight(1f)) {
             Text(task.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(task.qrCode, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(if (number != null) "QR : ${task.qrCode}" else "(${task.qrCode})", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
             TaskPill(task.status)
@@ -344,7 +353,7 @@ fun TaskListScreen(
         }
         item {
             SectionPanel("Daftar Tugas Hari Ini", Icons.AutoMirrored.Rounded.Assignment, trailing = WorkTime.dateLabel(), contentPadding = PaddingValues(8.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { TaskCounts(tasks, boxed = true) }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { TaskCounts(tasks, boxed = true, patrol = false) }
             }
         }
         if (tasks.isEmpty()) item { EmptyText("Belum ada tugas. Titik QR dibuat oleh pengawas.") }
@@ -354,7 +363,7 @@ fun TaskListScreen(
                     PhotoThumb(photos[t.id], Icons.Rounded.Place, Modifier.size(width = 104.dp, height = 76.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(t.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                        IconText(Icons.Rounded.LocationOn, t.area)
+                        IconText(Icons.Rounded.LocationOn, t.qrCode)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.weight(1f)) { IconText(Icons.Rounded.Schedule, t.timeText) }
                             TaskPill(t.status)
@@ -387,7 +396,8 @@ fun TaskDetailScreen(
     onBack: () -> Unit,
     officer: String = "",
     scannedAt: Long? = null,
-    log: ExecutionLogItem? = null
+    log: ExecutionLogItem? = null,
+    distanceMeters: Int? = null
 ) {
     val isPatrol = task.division == Division.SECURITY
     var condition by rememberSaveable { mutableStateOf("Aman") }
@@ -395,6 +405,55 @@ fun TaskDetailScreen(
     val done = task.status == TaskStatus.DONE
     val status = SipantauThemeTokens.status
     val checked = task.checklist.count { it.isChecked }
+    var reviewing by rememberSaveable { mutableStateOf(false) }
+    // Tugas berubah menjadi selesai sebelum pengiriman tuntas. Isi halaman dibekukan supaya tetap bisa kembali sendiri.
+    var sending by remember { mutableStateOf<CheckpointTask?>(null) }
+    if (reviewing && (sending != null || (unlocked && !done))) {
+        val task = sending ?: task
+        val checked = task.checklist.count { it.isChecked }
+        BackHandler { reviewing = false }
+        Page {
+            item { ScreenTitle("Kirim Laporan Kegiatan", { reviewing = false }, icon = Icons.AutoMirrored.Rounded.Send) }
+            item {
+                SectionPanel("Informasi Kegiatan", Icons.AutoMirrored.Rounded.Assignment, contentPadding = PaddingValues(horizontal = 14.dp)) {
+                    InfoRow(if (isPatrol) Icons.Rounded.Security else Icons.Rounded.CleaningServices, "Jenis Kegiatan", task.division.label)
+                    InfoRow(Icons.Rounded.LocationOn, "Lokasi", "${task.title}, ${task.area}")
+                    InfoRow(Icons.Rounded.QrCode2, "Kode QR", task.qrCode)
+                    InfoRow(Icons.Rounded.CalendarMonth, "Tanggal", WorkTime.fullDate())
+                    InfoRow(Icons.Rounded.Timer, "Waktu", "${timeSpan(scannedAt?.let { WorkTime.timeLabel(it) }, WorkTime.timeLabel())} WIB", last = true)
+                }
+            }
+            item {
+                SectionPanel("Ringkasan Pekerjaan", Icons.Rounded.Checklist, trailing = "$checked / ${task.checklist.size}", contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp)) {
+                    task.checklist.forEachIndexed { i, item ->
+                        Row(Modifier.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Icon(
+                                if (item.isChecked) Icons.Rounded.CheckBox else Icons.Rounded.CheckBoxOutlineBlank, contentDescription = if (item.isChecked) "Dikerjakan" else "Belum dikerjakan",
+                                tint = if (item.isChecked) status.success else MaterialTheme.colorScheme.outline
+                            )
+                            Text(item.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                        }
+                        if (i < task.checklist.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    }
+                    if (isPatrol) Text("Kondisi: $condition", Modifier.padding(vertical = 10.dp), style = MaterialTheme.typography.titleSmall)
+                }
+            }
+            item { EvidencePanel(task.title, task.beforePhotoPath, task.afterPhotoPath) }
+            item { SectionPanel("Catatan", Icons.Rounded.EditNote, contentPadding = PaddingValues(14.dp)) { Text(note.trim().ifEmpty { "Tanpa catatan" }, style = MaterialTheme.typography.bodyMedium) } }
+            item {
+                SubmitButton(
+                    text = "Kirim Laporan", enabled = true, uploadProgress = uploadProgress, containerColor = status.success, icon = Icons.AutoMirrored.Rounded.Send,
+                    onSubmit = {
+                        val text = note.trim()
+                        sending = task
+                        onSubmit(if (isPatrol) listOf(condition, text).filter { it.isNotEmpty() }.joinToString(". ") else text).onFailure { sending = null }
+                    },
+                    onSuccess = onBack
+                )
+            }
+        }
+        return
+    }
 
     Page {
         item {
@@ -416,6 +475,8 @@ fun TaskDetailScreen(
                 InfoRow(Icons.Rounded.CalendarMonth, "Tanggal", WorkTime.fullDate())
                 InfoRow(Icons.Rounded.LocationOn, "Lokasi", "${task.title}, ${task.area}")
                 if (scannedAt != null) InfoRow(Icons.Rounded.Timer, "Waktu Mulai", WorkTime.timeLabel(scannedAt))
+                if (scannedAt == null && done && task.startedAt != null) InfoRow(Icons.Rounded.Timer, "Waktu Mulai", task.startedAt)
+                if (distanceMeters != null && unlocked) InfoRow(Icons.Rounded.MyLocation, "Posisi", "Dalam Geofence (± $distanceMeters meter)", valueColor = status.successText)
                 if (done) InfoRow(Icons.Rounded.Timer, "Waktu Selesai", task.completedAt.orEmpty())
                 else InfoRow(Icons.Rounded.Repeat, "Dikerjakan", task.frequency.label)
                 if (officer.isNotBlank()) InfoRow(Icons.Rounded.Person, "Petugas", officer)
@@ -476,17 +537,9 @@ fun TaskDetailScreen(
             }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (missing != null) Text(missing, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                SubmitButton(
-                    text = "Selesai & Kirim Laporan",
-                    enabled = missing == null,
-                    uploadProgress = uploadProgress,
-                    containerColor = status.success,
-                    icon = Icons.Rounded.Check,
-                    onSubmit = {
-                        val text = note.trim()
-                        onSubmit(if (isPatrol) listOf(condition, text).filter { it.isNotEmpty() }.joinToString(". ") else text)
-                    },
-                    onSuccess = onBack
+                PrimaryFlatButton(
+                    "Selesai & Kirim Laporan", enabled = missing == null, onClick = { reviewing = true }, containerColor = status.success, contentColor = Color.White,
+                    leadingIcon = Icons.Rounded.Check, modifier = Modifier.testTag("submit")
                 )
             }
         }
@@ -537,6 +590,7 @@ fun ValidationPanel(log: ExecutionLogItem) {
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleMedium)
                 val time = WorkTime.millisOfIso(log.verifiedAt)?.let(WorkTime::dateTime) ?: log.verifiedAt
+                if (!log.verifiedByName.isNullOrBlank()) Text("Oleh : ${log.verifiedByName}", style = MaterialTheme.typography.bodySmall)
                 if (log.verificationStatus != VerificationStatus.PENDING && !time.isNullOrBlank()) Text(time, style = MaterialTheme.typography.bodySmall)
                 if (!log.rejectionReason.isNullOrBlank()) Text(log.rejectionReason, style = MaterialTheme.typography.bodySmall)
             }
@@ -585,7 +639,7 @@ fun ReportDetail(log: ExecutionLogItem) {
         Column {
             Text(log.locationName, style = MaterialTheme.typography.headlineMedium)
             Text(
-                listOf(log.userName, WorkTime.labelForKey(log.dateKey), log.timeLabel).filter { it.isNotBlank() }.joinToString(", "),
+                listOf(log.userName, WorkTime.labelForKey(log.dateKey), "${log.timeSpan} WIB").filter { it.isNotBlank() }.joinToString(", "),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }

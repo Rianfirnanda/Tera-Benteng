@@ -12,9 +12,10 @@ import {
   type CheckpointDoc,
   type ExecutionLogDoc,
   type IncidentTicketDoc,
+  type ShiftScheduleDoc,
   type UserProfileDoc,
 } from "../lib/types";
-import { toDateKey } from "../utils/date";
+import { lateShifts, toDateKey } from "../utils/date";
 import BerandaTera from "../components/BerandaTera";
 import Icon from "../components/Icon";
 import { Notice } from "../components/ui";
@@ -42,6 +43,10 @@ export default function BerandaPage() {
     () => query(collection(db, COLLECTIONS.executionLogs), where("verificationStatus", "==", "PENDING")),
     [],
   );
+  const shifts = useCollection<ShiftScheduleDoc>(
+    () => query(collection(db, COLLECTIONS.shiftSchedules), where("dateLabel", "==", toDateKey())),
+    [nonce],
+  );
   const incidents = useCollection<IncidentTicketDoc>(
     () => query(collection(db, COLLECTIONS.incidentTickets), where("resolved", "==", false)),
     [],
@@ -66,6 +71,9 @@ export default function BerandaPage() {
     if (!loading) setUpdatedAt(new Date());
   }, [loading, attendance.data, reports.data, pending.data, incidents.data]);
 
+  const isToday = today === toDateKey();
+  const late = demo || !isToday || attendance.loading ? [] : lateShifts(shifts.data, new Set(attendance.data.map((a) => a.userId)))
+    .map((s) => users.data.find((u) => u.id === s.userId && u.status === "ACTIVE")?.nama).filter((n): n is string => Boolean(n));
   const newOfficers = role === "MANAGER" ? waiting.length : 0;
   const failed = all.some((c) => c.error) && <Notice tone="warning">Sebagian data gagal dimuat. Muat ulang halaman.</Notice>;
   const alarms = sos.map((i) => (
@@ -102,6 +110,7 @@ export default function BerandaPage() {
         <>
           {failed}
           {alarms}
+          {late.length > 0 && <Notice tone="warning">Terlambat check-in: {late.join(", ")}</Notice>}
         </>
       }
     />

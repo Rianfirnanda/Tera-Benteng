@@ -13,10 +13,15 @@ Di Windows cukup klik dua kali `deploy-web.bat` (langkah 1 dan 2 sekaligus). Car
    firebase deploy --project tera-benteng --only firestore:rules,firestore:indexes,storage,functions
    ```
 2. Deploy web (bagian 3).
-3. Pasang APK 11.2 di semua HP. Buka aplikasi sekali dan izinkan notifikasi supaya HP terdaftar menerima push.
+3. Pasang APK 14.0 di semua HP. Buka aplikasi sekali dan izinkan notifikasi supaya HP terdaftar menerima push.
 
 ### Notifikasi push
 Dikirim oleh Cloud Functions di folder `functions/` untuk pengumuman, kejadian, laporan yang diminta ulang, dan pendaftar baru.
+Fungsi `watchDuty` berjalan tiap 10 menit untuk petugas yang terlambat check-in dan patroli yang terlewat (memakai Cloud Scheduler).
+Pengingat shift di HP petugas tidak memerlukan server.
+
+### Login dengan kata sandi
+Nyalakan **Authentication > Sign-in method > Email/Password** (bukan Email link). Akun tetap dibuat lewat Google; petugas membuat kata sandinya di Profil.
 Perlu paket **Blaze**. Jika deploy lewat GitHub Actions, Service Account perlu peran: *Cloud Functions Admin*,
 *Service Account User*, *Cloud Build Editor*, *Artifact Registry Administrator*, *Eventarc Admin*, *Service Usage Consumer*, *Firebase Rules Admin*.
 

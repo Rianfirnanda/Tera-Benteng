@@ -2,7 +2,7 @@ package com.example
 
 import android.content.Intent
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import androidx.fragment.app.FragmentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.mutableStateOf
@@ -11,7 +11,7 @@ import com.example.ui.SipantauApp
 import com.example.utils.BroadcastNotificationHelper
 import com.example.utils.CrashReportStore
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     private val openRequest = mutableStateOf(OpenRequest())
 
     override fun onCreate(savedInstanceState: Bundle?) {

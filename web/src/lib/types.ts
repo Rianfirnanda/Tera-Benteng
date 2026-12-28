@@ -20,7 +20,7 @@ export type Frequency = "HOURLY" | "DAILY" | "WEEKLY" | "PATROL_2H";
 export type ProofMode = "AFTER_ONLY" | "BEFORE_AFTER";
 export type AttendanceStatus = "CHECKED_IN" | "CHECKED_OUT";
 export type VerificationStatus = "PENDING" | "APPROVED" | "REJECTED";
-export type GuestStatus = "INSIDE" | "OUT";
+export type GuestStatus = "INSIDE" | "OUT" | "REJECTED";
 export type IncidentPriority = "LOW" | "HIGH" | "SOS";
 
 /** /users/{userId} */
@@ -124,9 +124,22 @@ export interface ExecutionLogDoc {
   verifiedBy?: string;
   /** Di blueprint bertipe string (bukan timestamp) — isi ISO-8601. */
   verifiedAt?: string;
+  verifiedByName?: string;
+  startTimeLabel?: string;
   rejectionReason?: string;
   createdAt: Timestamp;
   updatedAt: Timestamp;
+}
+
+/** /user_private/{uid}: hanya pemilik dan Manajer. */
+export interface UserPrivateDoc {
+  nik?: string;
+  birth?: string;
+  phone?: string;
+  address?: string;
+  vendor?: string;
+  contractStart?: string;
+  contractEnd?: string;
 }
 
 /** /guest_logs/{guestId} */
@@ -140,6 +153,7 @@ export interface GuestLogDoc {
   checkOutTime?: string;
   status: GuestStatus;
   idCardPhotoRef?: string;
+  visitorPhone?: string;
   createdAt: Timestamp;
   updatedAt: Timestamp;
 }
@@ -205,4 +219,5 @@ export const COLLECTIONS = {
   incidentTickets: "incident_tickets",
   appConfig: "app_config",
   broadcastNotifications: "broadcast_notifications",
+  userPrivate: "user_private",
 } as const;

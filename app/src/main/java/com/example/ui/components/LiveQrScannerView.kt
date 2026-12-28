@@ -1,5 +1,8 @@
 package com.example.ui.components
 
+import android.util.Size
+import androidx.camera.core.resolutionselector.ResolutionSelector
+import androidx.camera.core.resolutionselector.ResolutionStrategy
 import android.util.Log
 import android.view.ViewGroup
 import androidx.annotation.OptIn
@@ -114,6 +117,12 @@ fun LiveQrScannerView(
 
                     val analysis = ImageAnalysis.Builder()
                         .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                        // Bawaannya 640x480, terlalu kasar untuk stiker kecil atau yang dipindai dari agak jauh.
+                        .setResolutionSelector(
+                            ResolutionSelector.Builder().setResolutionStrategy(
+                                ResolutionStrategy(Size(1280, 960), ResolutionStrategy.FALLBACK_RULE_CLOSEST_LOWER_THEN_HIGHER)
+                            ).build()
+                        )
                         .build()
 
                     analysis.setAnalyzer(analyzerExecutor) { imageProxy ->

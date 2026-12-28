@@ -1,5 +1,14 @@
 package com.example.ui.screens
 
+import android.graphics.pdf.PdfDocument
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.rounded.Cancel
+import androidx.compose.material.icons.rounded.Phone
+import androidx.compose.material.icons.rounded.QrCodeScanner
+import androidx.compose.ui.text.input.KeyboardType
+import com.example.ui.components.ScanDialog
+import com.example.ui.components.SecondaryFlatButton
+import java.io.OutputStream
 import android.content.Context
 import android.content.Intent
 import androidx.compose.foundation.layout.Box
@@ -23,7 +32,6 @@ import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -95,8 +103,11 @@ fun GuestListScreen(
     onAdd: (() -> Unit)?,
     onCheckOut: ((GuestLogEntry) -> Unit)?,
     onBack: (() -> Unit)? = null,
-    onScanId: (() -> Unit)? = null
+    onScanId: ((code: String?) -> Unit)? = null,
+    onReject: ((GuestLogEntry) -> Unit)? = null
 ) {
+    var scanning by remember { mutableStateOf(false) }
+    var exporting by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val today = WorkTime.dateKey()
     var selected by remember { mutableStateOf<GuestLogEntry?>(null) }
@@ -108,7 +119,7 @@ fun GuestListScreen(
     val days = listOf(today) + guests.map(::dayOf).distinct().filter { it != today }.sortedDescending()
     val ofDay = guests.filter { day == null || dayOf(it) == day }
     val rows = ofDay.filter { g ->
-        (status == null || g.status == status) && (search.isBlank() || listOf(g.visitorName, g.originAndPurpose).any { it.contains(search.trim(), ignoreCase = true) })
+        (status == null || g.status == status) && (search.isBlank() || listOf(g.visitorName, g.originAndPurpose, g.phone).any { it.contains(search.trim(), ignoreCase = true) })
     }
     val inside = ofDay.count { it.status == GuestStatus.INSIDE }
     // Tamu kemarin yang belum dicatat keluar tidak boleh luput.
@@ -118,13 +129,13 @@ fun GuestListScreen(
         if (onAdd != null) item {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 PrimaryFlatButton("Catat Pengunjung", onClick = onAdd, leadingIcon = Icons.Rounded.PersonAdd, modifier = Modifier.weight(1f).testTag("add_guest"))
-                if (onScanId != null) PrimaryFlatButton("Foto KTP", onClick = onScanId, leadingIcon = Icons.Rounded.Badge, modifier = Modifier.weight(1f))
+                if (onScanId != null) PrimaryFlatButton("Scan ID / QR", onClick = { scanning = true }, leadingIcon = Icons.Rounded.QrCodeScanner, modifier = Modifier.weight(1f))
             }
         }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Picker("Tanggal", day, days.map { it to (if (it == today) "Hari ini" else WorkTime.labelForKey(it)) } + (null to "Semua"), { day = it }, Modifier.weight(1f), Icons.Rounded.CalendarMonth)
-                Picker("Status", status, listOf(null to "Semua", GuestStatus.INSIDE to "Masih di dalam", GuestStatus.OUT to "Selesai"), { status = it }, Modifier.weight(1f))
+                Picker("Status", status, listOf(null to "Semua", GuestStatus.INSIDE to "Masih di dalam", GuestStatus.OUT to "Selesai", GuestStatus.REJECTED to "Ditolak"), { status = it }, Modifier.weight(1f))
             }
         }
         item { FormField("Cari nama atau instansi", search, { search = it }) }
@@ -137,10 +148,18 @@ fun GuestListScreen(
                         Text("${i + 1}", Modifier.width(20.dp), style = MaterialTheme.typography.labelMedium)
                         Column(Modifier.weight(1f)) {
                             Text(g.visitorName, style = MaterialTheme.typography.titleSmall)
+                            if (g.phone.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Icon(Icons.Rounded.Phone, contentDescription = null, modifier = Modifier.size(13.dp))
+                                Text(g.phone, style = MaterialTheme.typography.labelSmall)
+                            }
                             Text(g.originAndPurpose, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Text("${g.checkInTime.removeSuffix(" WIB")}\n${g.checkOutTime?.removeSuffix(" WIB") ?: "–"}", style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.End)
-                        if (g.status == GuestStatus.INSIDE) StatusPill("Di Dalam", StatusTone.WARNING) else StatusPill("Selesai", StatusTone.SUCCESS)
+                        when (g.status) {
+                            GuestStatus.INSIDE -> StatusPill("Di Dalam", StatusTone.WARNING)
+                            GuestStatus.OUT -> StatusPill("Selesai", StatusTone.SUCCESS)
+                            GuestStatus.REJECTED -> StatusPill("Ditolak", StatusTone.DANGER)
+                        }
                     }
                 }
             }
@@ -149,17 +168,22 @@ fun GuestListScreen(
             SectionPanel("Rekap Pengunjung", Icons.Rounded.BarChart, contentPadding = PaddingValues(8.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     StatTile(Icons.Rounded.Groups, Color(0xFF1D63B8), "${ofDay.size}", "Total", boxed = true)
-                    StatTile(Icons.Rounded.CheckCircle, SipantauThemeTokens.status.success, "${ofDay.size - inside}", "Selesai", boxed = true)
-                    StatTile(Icons.Rounded.Person, Color(0xFFE08A1E), "$inside", "Masih di dalam", boxed = true)
+                    StatTile(Icons.Rounded.CheckCircle, SipantauThemeTokens.status.success, "${ofDay.count { it.status == GuestStatus.OUT }}", "Selesai", boxed = true)
+                    StatTile(Icons.Rounded.Person, Color(0xFFE08A1E), "$inside", "Di dalam", boxed = true)
+                    StatTile(Icons.Rounded.Cancel, SipantauThemeTokens.status.sosRed, "${ofDay.count { it.status == GuestStatus.REJECTED }}", "Ditolak", boxed = true)
                 }
             }
         }
         if (rows.isNotEmpty()) item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                PrimaryFlatButton(
-                    "Ekspor Logbook (Excel)", onClick = { exportError = if (shareGuestLog(context, rows)) null else "Logbook gagal dibuat. Coba lagi." },
-                    containerColor = SipantauThemeTokens.status.gold, contentColor = SipantauThemeTokens.status.onGold, leadingIcon = Icons.Rounded.Download
-                )
+                Box {
+                    PrimaryFlatButton("Ekspor Logbook (PDF/Excel)", onClick = { exporting = true }, containerColor = SipantauThemeTokens.status.gold, contentColor = SipantauThemeTokens.status.onGold, leadingIcon = Icons.Rounded.Download)
+                    DropdownMenu(exporting, onDismissRequest = { exporting = false }) {
+                        listOf(true to "PDF", false to "Excel").forEach { (pdf, label) ->
+                            DropdownMenuItem(text = { Text(label) }, onClick = { exporting = false; exportError = if (shareGuestLog(context, rows, pdf)) null else "Logbook gagal dibuat. Coba lagi." })
+                        }
+                    }
+                }
                 exportError?.let { MessageBox(it) }
             }
         }
@@ -183,27 +207,73 @@ fun GuestListScreen(
                     contentScale = ContentScale.Fit
                 )
                 if (onCheckOut != null && g.status == GuestStatus.INSIDE) PrimaryFlatButton("Tamu keluar", onClick = { selected = null; onCheckOut(g) }, modifier = Modifier.testTag("guest_out"))
+                if (onReject != null && g.status == GuestStatus.INSIDE) SecondaryFlatButton("Tolak kunjungan", onClick = { selected = null; onReject(g) }, contentColor = SipantauThemeTokens.status.dangerText, modifier = Modifier.testTag("guest_reject"))
             }
         }
     }
+    if (scanning && onScanId != null) ScanDialog("Scan ID / QR", "Arahkan ke kode QR kartu tamu", onCode = { scanning = false; onScanId(it) }, onDismiss = { scanning = false }) {
+        PrimaryFlatButton("Tidak ada QR, foto KTP", onClick = { scanning = false; onScanId(null) }, leadingIcon = Icons.Rounded.Badge)
+    }
 }
+
+private val GuestStatus.report get() = when (this) { GuestStatus.INSIDE -> "Masih di dalam"; GuestStatus.OUT -> "Selesai"; GuestStatus.REJECTED -> "Ditolak" }
 
 /** Isi logbook untuk Excel. Tanda titik koma dan BOM dipakai supaya kolom terbaca di Excel berbahasa Indonesia. */
 fun guestLogCsv(rows: List<GuestLogEntry>): String {
     // Isian yang diawali tanda rumus diberi petik, supaya tidak dijalankan sebagai rumus di Excel.
     fun cell(text: String) = "\"" + (if (text.isNotEmpty() && text[0] in "=+-@") "'" else "") + text.replace("\"", "\"\"") + "\""
     val lines = rows.mapIndexed { i, g ->
-        listOf("${i + 1}", if (g.createdAtMillis > 0) WorkTime.dateLabel(g.createdAtMillis) else "", g.visitorName, g.originAndPurpose, g.badgeNumber, g.checkInTime, g.checkOutTime.orEmpty(), if (g.status == GuestStatus.OUT) "Selesai" else "Masih di dalam")
+        listOf("${i + 1}", if (g.createdAtMillis > 0) WorkTime.dateLabel(g.createdAtMillis) else "", g.visitorName, g.phone, g.originAndPurpose, g.badgeNumber, g.checkInTime, g.checkOutTime.orEmpty(), g.status.report)
     }
-    return "\uFEFF" + (listOf(listOf("No", "Tanggal", "Nama", "Instansi/Keperluan", "Kartu", "Masuk", "Keluar", "Status")) + lines).joinToString("\r\n") { it.joinToString(";", transform = ::cell) }
+    return "\uFEFF" + (listOf(listOf("No", "Tanggal", "Nama", "No. HP", "Instansi/Keperluan", "Kartu", "Masuk", "Keluar", "Status")) + lines).joinToString("\r\n") { it.joinToString(";", transform = ::cell) }
 }
 
-private fun shareGuestLog(context: Context, rows: List<GuestLogEntry>): Boolean = runCatching {
-    val file = File(File(context.cacheDir, "ekspor").apply { mkdirs() }, "logbook-${WorkTime.dateKey()}.csv").apply { writeText(guestLogCsv(rows)) }
+private fun shareGuestLog(context: Context, rows: List<GuestLogEntry>, pdf: Boolean): Boolean = runCatching {
+    val file = File(File(context.cacheDir, "ekspor").apply { mkdirs() }, "logbook-${WorkTime.dateKey()}.${if (pdf) "pdf" else "csv"}")
+    if (pdf) file.outputStream().use { guestLogPdf(rows, it) } else file.writeText(guestLogCsv(rows))
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-    val send = Intent(Intent.ACTION_SEND).setType("text/csv").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    val send = Intent(Intent.ACTION_SEND).setType(if (pdf) "application/pdf" else "text/csv").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     context.startActivity(Intent.createChooser(send, "Kirim logbook"))
 }.isSuccess
+
+/** Tabel logbook A4 mendatar; tiap halaman mengulang kepala tabel. */
+fun guestLogPdf(rows: List<GuestLogEntry>, out: OutputStream) {
+    val (w, h, margin, line) = listOf(842, 595, 36, 24)
+    val columns = listOf("No" to 28, "Tanggal" to 74, "Nama" to 130, "No. HP" to 92, "Instansi / Keperluan" to 206, "Kartu" to 52, "Masuk" to 60, "Keluar" to 60, "Status" to 68)
+    val text = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { textSize = 9f; color = 0xFF14263D.toInt() }
+    val bold = android.graphics.Paint(text).apply { typeface = android.graphics.Typeface.DEFAULT_BOLD }
+    val white = android.graphics.Paint(bold).apply { color = android.graphics.Color.WHITE }
+    val fill = android.graphics.Paint().apply { color = 0xFF193F70.toInt() }
+    val rule = android.graphics.Paint().apply { color = 0xFFDCE4ED.toInt() }
+    val document = PdfDocument()
+    val pages = rows.chunked((h - margin * 2 - 60) / line).ifEmpty { listOf(emptyList()) }
+    var number = 0
+    pages.forEachIndexed { index, part ->
+        val page = document.startPage(PdfDocument.PageInfo.Builder(w, h, index + 1).create())
+        val c = page.canvas
+        c.drawText("Logbook Pengunjung, BPS Kabupaten Bengkulu Tengah", margin.toFloat(), margin + 6f, android.graphics.Paint(bold).apply { textSize = 14f })
+        c.drawText("Dicetak ${WorkTime.fullDate()}, halaman ${index + 1} dari ${pages.size}", margin.toFloat(), margin + 22f, text)
+        fun row(top: Float, cells: List<String>, paint: android.graphics.Paint) {
+            var x = margin.toFloat()
+            columns.zip(cells).forEach { (column, value) ->
+                val fit = paint.breakText(value, true, column.second - 8f, null)
+                c.drawText(if (fit < value.length) value.take(maxOf(0, fit - 1)) + "…" else value, x + 4, top + 16, paint)
+                x += column.second
+            }
+        }
+        var top = margin + 34f
+        c.drawRect(margin.toFloat(), top, margin + columns.sumOf { it.second }.toFloat(), top + line, fill)
+        row(top, columns.map { it.first }, white)
+        part.forEach { g ->
+            top += line
+            row(top, listOf("${++number}", if (g.createdAtMillis > 0) WorkTime.dateLabel(g.createdAtMillis) else "", g.visitorName, g.phone, g.originAndPurpose, g.badgeNumber, g.checkInTime, g.checkOutTime.orEmpty(), g.status.report), text)
+            c.drawLine(margin.toFloat(), top + line, margin + columns.sumOf { it.second }.toFloat(), top + line, rule)
+        }
+        document.finishPage(page)
+    }
+    document.writeTo(out)
+    document.close()
+}
 
 @Composable
 private fun GuestSummary(g: GuestLogEntry) {
@@ -219,13 +289,16 @@ private fun GuestSummary(g: GuestLogEntry) {
 fun AddGuestScreen(
     uploadProgress: Float?,
     onPhoto: suspend (visitor: String, file: File) -> String?,
-    onSubmit: suspend (name: String, purpose: String, badge: String, photo: String?) -> Result<Unit>,
+    onSubmit: suspend (name: String, purpose: String, badge: String, phone: String, photo: String?) -> Result<Unit>,
     onBack: () -> Unit,
-    photoFirst: Boolean = false
+    photoFirst: Boolean = false,
+    startName: String = "",
+    startPurpose: String = ""
 ) {
+    var phone by rememberSaveable { mutableStateOf("") }
     val scope = rememberCoroutineScope()
-    var name by rememberSaveable { mutableStateOf("") }
-    var purpose by rememberSaveable { mutableStateOf("") }
+    var name by rememberSaveable { mutableStateOf(startName) }
+    var purpose by rememberSaveable { mutableStateOf(startPurpose) }
     var badge by rememberSaveable { mutableStateOf("") }
     var photo by rememberSaveable { mutableStateOf<String?>(null) }
     var photoError by remember { mutableStateOf<String?>(null) }
@@ -245,6 +318,7 @@ fun AddGuestScreen(
         }
         if (photoFirst) item { idPhoto() }
         item { FormField("Nama", name, { name = it }) }
+        item { FormField("No. HP (boleh kosong)", phone, { v -> phone = v.filter { it.isDigit() || it in "+- " } }, maxLength = 30, keyboard = KeyboardType.Phone) }
         item { FormField("Instansi dan keperluan", purpose, { purpose = it }, maxLength = 240) }
         item { FormField("Nomor kartu tamu", badge, { badge = it }, maxLength = 30) }
         if (!photoFirst) item { idPhoto() }
@@ -253,7 +327,7 @@ fun AddGuestScreen(
                 text = "Simpan",
                 enabled = name.trim().length >= 2 && purpose.trim().length >= 2 && badge.isNotBlank(),
                 uploadProgress = uploadProgress,
-                onSubmit = { onSubmit(name.trim(), purpose.trim(), badge, photo) },
+                onSubmit = { onSubmit(name.trim(), purpose.trim(), badge, phone, photo) },
                 onSuccess = onBack
             )
         }
@@ -284,7 +358,7 @@ fun IncidentCard(ticket: IncidentTicket, action: (@Composable () -> Unit)? = nul
     }
 }
 
-private val incidentTypes = listOf("Kerusakan", "Gangguan keamanan", "Pencurian", "Kebakaran")
+private val incidentTypes = listOf("Kerusakan Fasilitas", "Gangguan Keamanan", "Kehilangan / Pencurian", "Kebakaran", "Lainnya")
 
 @Composable
 fun ReportIncidentScreen(
@@ -294,7 +368,8 @@ fun ReportIncidentScreen(
     onSubmit: suspend (title: String, location: String, priority: IncidentPriority, description: String, photos: List<String>) -> Result<Unit>,
     onBack: () -> Unit,
     places: List<String> = emptyList(),
-    gps: LiveGpsReading? = null
+    gps: LiveGpsReading? = null,
+    onScanPlace: ((String) -> String?)? = null
 ) {
     val scope = rememberCoroutineScope()
     var type by rememberSaveable { mutableStateOf(incidentTypes.first()) }
@@ -321,7 +396,7 @@ fun ReportIncidentScreen(
             FlatCard {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Labeled("Jenis Insiden", Icons.Rounded.Shield) { Picker("", type, incidentTypes.map { it to it }, { type = it }) }
-                    Labeled("Lokasi Kejadian", Icons.Rounded.LocationOn) { PlaceField(location, places) { location = it } }
+                    Labeled("Lokasi Kejadian", Icons.Rounded.LocationOn) { PlaceField(location, places, onScanPlace) { location = it } }
                     Labeled("Uraian Kejadian", Icons.Rounded.EditNote, required = !urgent) {
                         FormField("Apa yang terjadi?", description, { description = it }, maxLength = 1000, minLines = 2)
                     }
@@ -339,7 +414,10 @@ fun ReportIncidentScreen(
             }
         }
         if (gps != null && gps.hasFix) item {
-            SectionPanel("Lokasi & Waktu", Icons.Rounded.LocationOn, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp)) {
+            SectionPanel(
+                "Lokasi & Waktu", Icons.Rounded.LocationOn, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
+                badge = { if (gps.isInsideGeofence) StatusPill("Dalam Area (± ${gps.distanceMeters} m)", StatusTone.SUCCESS) }
+            ) {
                 InfoRow(Icons.Rounded.LocationOn, "Koordinat", "%.6f, %.6f".format(java.util.Locale.US, gps.latitude, gps.longitude))
                 InfoRow(Icons.Rounded.Schedule, "Waktu", "${WorkTime.fullDate()}, ${WorkTime.timeLabel()}", last = true)
             }
@@ -380,17 +458,26 @@ private fun Labeled(label: String, icon: ImageVector, required: Boolean = true, 
     }
 }
 
-/** Lokasi bisa diketik bebas atau dipilih dari titik tugas. */
+/** Lokasi bisa diketik, dipilih dari titik tugas, atau diisi dengan memindai stiker QR di sana. */
 @Composable
-private fun PlaceField(value: String, places: List<String>, onChange: (String) -> Unit) {
+private fun PlaceField(value: String, places: List<String>, onScan: ((String) -> String?)?, onChange: (String) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        FormField("Lokasi", value, onChange, Modifier.weight(1f))
-        if (places.isNotEmpty()) Box {
-            IconButton(onClick = { open = true }) { Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Pilih dari titik tugas") }
+    var scanning by remember { mutableStateOf(false) }
+    var unknown by remember { mutableStateOf(false) }
+    FormField("Lokasi", value, { unknown = false; onChange(it) })
+    if (places.isNotEmpty() || onScan != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (places.isNotEmpty()) Box(Modifier.weight(1f)) {
+            SecondaryFlatButton("Pilih", onClick = { open = true }, leadingIcon = Icons.Rounded.KeyboardArrowDown)
             DropdownMenu(open, onDismissRequest = { open = false }) {
                 places.forEach { p -> DropdownMenuItem(text = { Text(p) }, onClick = { open = false; onChange(p) }) }
             }
         }
+        if (onScan != null) Box(Modifier.weight(1f)) { SecondaryFlatButton("Scan", onClick = { scanning = true }, leadingIcon = Icons.Rounded.QrCodeScanner) }
     }
+    if (unknown) Text("QR ini bukan titik tugas. Tulis lokasinya.", style = MaterialTheme.typography.bodySmall, color = SipantauThemeTokens.status.dangerText)
+    if (scanning && onScan != null) ScanDialog("Scan QR Lokasi", "Arahkan ke stiker QR", onCode = { code ->
+        scanning = false
+        val found = onScan(code)
+        if (found == null) unknown = true else { unknown = false; onChange(found) }
+    }, onDismiss = { scanning = false })
 }

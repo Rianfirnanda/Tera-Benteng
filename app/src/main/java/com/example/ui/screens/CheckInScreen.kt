@@ -1,5 +1,12 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.clickable
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import com.example.data.AttendanceState
+import com.example.data.timeSpan
+import com.example.ui.components.LocalPhotoPreview
+import com.example.ui.components.PrimaryFlatButton
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.CalendarMonth
@@ -84,7 +91,9 @@ fun CheckInScreen(
     onError: (String) -> Unit,
     onBack: () -> Unit,
     /** Diisi saat absen pulang: ringkasan hari kerja yang akan ditutup. */
-    leaving: DaySummary? = null
+    leaving: DaySummary? = null,
+    attendance: AttendanceState = AttendanceState(),
+    onOpenCheckOut: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -119,12 +128,16 @@ fun CheckInScreen(
         }
     }
     val valid = !searching && problem == null
-    val map: @Composable (Modifier, Int) -> Unit = { modifier, height ->
+    var finished by rememberSaveable { mutableStateOf(false) }
+    // Selama pengiriman dari layar ini, formulirnya tetap tampil; kalau berganti isi, kepulangan ke Beranda ikut batal.
+    var sendingHere by remember { mutableStateOf(false) }
+    val map: @Composable (Modifier, Int, Boolean) -> Unit = { modifier, height, controls ->
         if (gps.hasFix && !searching) SiteMap(
             MapPoint(OfficeConfig.activeLat, OfficeConfig.activeLng),
             "Posisi Anda ${gps.distanceMeters} meter dari kantor, batas ${OfficeConfig.activeRadiusMeters.toInt()} meter",
             modifier, height.dp, radiusMeters = OfficeConfig.activeRadiusMeters,
-            you = MapPoint(gps.latitude, gps.longitude, color = if (valid) status.success else status.sosRed), startZoom = 19
+            you = MapPoint(gps.latitude, gps.longitude, color = if (valid) status.success else status.sosRed), startZoom = if (controls) 19 else 18,
+            controls = controls, onLocate = locate
         )
     }
     val photo: @Composable () -> Unit = {
@@ -141,7 +154,7 @@ fun CheckInScreen(
         SubmitButton(
             text = text, enabled = valid && selfie != null, uploadProgress = uploadProgress, icon = Icons.Rounded.Check,
             containerColor = status.gold, contentColor = status.onGold,
-            onSubmit = { onSubmit(selfie.orEmpty()) }, onSuccess = onBack
+            onSubmit = { sendingHere = true; onSubmit(selfie.orEmpty()).onFailure { sendingHere = false } }, onSuccess = { if (leaving == null) onBack() else finished = true }
         )
     }
     val validPill: @Composable () -> Unit = { if (valid) StatusPill("Dalam Area", StatusTone.SUCCESS, icon = Icons.Rounded.Check) }
@@ -151,19 +164,41 @@ fun CheckInScreen(
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Box(Modifier.weight(1f)) { StepTab("Check-in", active = true) }
-                Box(Modifier.weight(1f)) { StepTab("Check-out", active = false) }
+                Box(Modifier.weight(1f).clip(MaterialTheme.shapes.medium).then(if (onOpenCheckOut != null) Modifier.clickable(onClick = onOpenCheckOut) else Modifier)) { StepTab("Check-out", active = false) }
             }
         }
+        if (attendance.checkInTime != null && !sendingHere) {
+            item {
+                SectionPanel("Validasi Lokasi (Geofence)", Icons.Rounded.MyLocation, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp), badge = { StatusPill("Valid", StatusTone.SUCCESS, icon = Icons.Rounded.Check) }) {
+                    InfoRow(Icons.Rounded.Schedule, "Check-in", "${attendance.dateLabel}, ${attendance.checkInTime}")
+                    if (attendance.checkOutTime != null) InfoRow(Icons.Rounded.Schedule, "Check-out", attendance.checkOutTime)
+                    InfoRow(Icons.Rounded.LocationOn, "Lokasi Anda", "Dalam Area Kantor", valueColor = status.successText)
+                    InfoRow(Icons.Rounded.Straighten, "Jarak", "± ${attendance.gpsDistanceMeters} meter", last = true)
+                }
+            }
+            item {
+                SiteMap(
+                    MapPoint(OfficeConfig.activeLat, OfficeConfig.activeLng), "Lokasi check-in ${attendance.gpsDistanceMeters} meter dari kantor", height = 210.dp,
+                    radiusMeters = OfficeConfig.activeRadiusMeters, you = MapPoint(attendance.latitude, attendance.longitude, color = status.success), startZoom = 19
+                )
+            }
+            item {
+                SectionPanel("Foto Selfie (Verifikasi)", Icons.Rounded.CameraAlt, contentPadding = PaddingValues(12.dp)) {
+                    LocalPhotoPreview(attendance.selfiePhotoPath, "Swafoto check-in", height = 240.dp, contentScale = ContentScale.Fit)
+                }
+            }
+            return@Page
+        }
         item {
-            SectionPanel("Validasi Lokasi (Geofence)", Icons.Rounded.MyLocation, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp)) {
+            SectionPanel("Validasi Lokasi (Geofence)", Icons.Rounded.MyLocation, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp), badge = { if (valid) StatusPill("Valid", StatusTone.SUCCESS, icon = Icons.Rounded.Check) }) {
                 if (valid) {
                     InfoRow(Icons.Rounded.LocationOn, "Lokasi Anda", "Dalam Area Kantor", valueColor = status.successText)
-                    InfoRow(Icons.Rounded.RadioButtonChecked, "Radius", "${OfficeConfig.activeRadiusMeters.toInt()} meter")
+                    InfoRow(Icons.Rounded.RadioButtonChecked, "Radius Geofence", "${OfficeConfig.activeRadiusMeters.toInt()} meter")
                     InfoRow(Icons.Rounded.Straighten, "Jarak Saat Ini", "± ${gps.distanceMeters} meter", last = true)
                 } else Box(Modifier.padding(vertical = 12.dp)) { place() }
             }
         }
-        item { map(Modifier, 210) }
+        item { map(Modifier, 210, true) }
         item { photo() }
         item { submit("Simpan Absensi Check-in") }
     } else Page {
@@ -175,21 +210,28 @@ fun CheckInScreen(
                 InfoRow(Icons.Rounded.Person, "Petugas", leaving.officer)
                 if (leaving.shift.isNotBlank()) InfoRow(Icons.Rounded.Schedule, "Shift", leaving.shift)
                 InfoRow(
-                    Icons.Rounded.TaskAlt, "Tugas Selesai", "${done.size} dari ${leaving.tasks.size} tugas", last = true,
+                    Icons.Rounded.TaskAlt, "Tugas Selesai", "${done.size} dari ${leaving.tasks.size} tugas (${if (leaving.tasks.isEmpty()) 100 else done.size * 100 / leaving.tasks.size}%)", last = true,
                     valueColor = if (rest.isEmpty()) status.successText else status.warningText
                 )
             }
         }
         item {
-            SectionPanel("Lokasi Check-out (GPS)", Icons.Rounded.LocationOn, contentPadding = PaddingValues(12.dp)) {
+            SectionPanel("Lokasi Check-out (GPS)", Icons.Rounded.LocationOn, contentPadding = PaddingValues(12.dp), badge = validPill) {
                 if (!valid) place()
-                map(Modifier.padding(top = if (valid) 0.dp else 12.dp), 170)
-                if (valid) {
-                    Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("Jarak ke titik kantor ± ${gps.distanceMeters} meter", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                        validPill()
+                else Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    map(Modifier.weight(1f), 160, false)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOfNotNull(
+                            "Jarak ke Titik Kantor" to "± ${gps.distanceMeters} meter",
+                            "Koordinat" to "%.6f, %.6f".format(java.util.Locale.US, gps.latitude, gps.longitude),
+                            gps.accuracyMeters?.let { "Akurasi GPS" to "± ${it.toInt()} meter" }
+                        ).forEach { (label, value) ->
+                            Column {
+                                Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(value, style = MaterialTheme.typography.labelMedium)
+                            }
+                        }
                     }
-                    gps.accuracyMeters?.let { Text("Akurasi GPS ± ${it.toInt()} meter", style = MaterialTheme.typography.bodySmall) }
                 }
             }
         }
@@ -199,15 +241,30 @@ fun CheckInScreen(
                     Row(Modifier.padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Icon(Icons.Rounded.CheckCircle, null, tint = status.success, modifier = Modifier.size(20.dp))
                         Text(t.title, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                        Text(t.completedAt.orEmpty(), style = MaterialTheme.typography.bodySmall)
+                        Text(timeSpan(t.startedAt, t.completedAt.orEmpty()), style = MaterialTheme.typography.bodySmall)
                     }
                     if (i < done.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 }
             }
         }
         if (rest.isNotEmpty()) item { MessageBox("Belum selesai: ${rest.joinToString(", ") { it.title }}", danger = false) }
-        item { photo() }
-        item { submit("Selesai & Check-out") }
+        if (finished) {
+            item {
+                SectionPanel("Konfirmasi Check-out", Icons.Rounded.TaskAlt, contentPadding = PaddingValues(0.dp)) {
+                    Row(Modifier.fillMaxWidth().background(status.successContainer).padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Icon(Icons.Rounded.CheckCircle, null, tint = status.success, modifier = Modifier.size(52.dp))
+                        Column {
+                            Text("Check-out Berhasil", style = MaterialTheme.typography.titleLarge)
+                            Text(if (rest.isEmpty()) "Seluruh tugas pada shift ini selesai." else "${done.size} dari ${leaving.tasks.size} tugas selesai.", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+            item { PrimaryFlatButton("Selesai", onClick = onBack, containerColor = status.gold, contentColor = status.onGold, leadingIcon = Icons.Rounded.Check, modifier = Modifier.testTag("done")) }
+        } else {
+            item { photo() }
+            item { submit("Check-out Sekarang") }
+        }
     }
 }
 

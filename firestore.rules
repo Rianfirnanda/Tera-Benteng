@@ -20,6 +20,8 @@ rules_version = '2';
 //   8. app_config/{configId} (office_geofence: shared GPS & geofence config)
 //   9. broadcast_notifications/{notifId} (custom push broadcasts from staff to officers)
 //  10. device_tokens/{installId} (token FCM per HP, tulis-saja dari aplikasi)
+//  11. user_private/{uid} (NIK, alamat, kontrak: hanya pemilik dan Manajer)
+//  12. system_alerts/{id} (penanda peringatan terkirim, hanya Cloud Functions)
 // Status akun: PENDING (baru daftar) -> ACTIVE (disetujui Manajer) -> INACTIVE
 // ===============================================================
 
@@ -250,7 +252,7 @@ service cloud.firestore {
           'timeLabel', 'qrCode', 'locationName', 'division', 'summary',
           'checklistDone', 'checklistTotal', 'verificationStatus', 'proofMode',
           'beforePhotoRef', 'afterPhotoRef', 'gpsLabel', 'verifiedBy',
-          'verifiedAt', 'rejectionReason', 'createdAt', 'updatedAt'
+          'verifiedAt', 'verifiedByName', 'startTimeLabel', 'rejectionReason', 'createdAt', 'updatedAt'
         ])
         && d.userId is string && d.userId.size() >= 1 && d.userId.size() <= 128
         && d.userName is string && d.userName.size() >= 2 && d.userName.size() <= 100
@@ -273,6 +275,8 @@ service cloud.firestore {
         && isOptionalString(d, 'gpsLabel', 120)
         && isOptionalString(d, 'verifiedBy', 100)
         && isOptionalString(d, 'verifiedAt', 40)
+        && isOptionalString(d, 'verifiedByName', 100)
+        && isOptionalString(d, 'startTimeLabel', 30)
         && isOptionalString(d, 'rejectionReason', 300)
         && d.createdAt is timestamp && d.createdAt <= request.time
         && d.updatedAt is timestamp && d.updatedAt <= request.time;
@@ -286,7 +290,7 @@ service cloud.firestore {
         && d.keys().hasOnly([
           'createdByUid', 'officerName', 'visitorName', 'originAndPurpose',
           'badgeNumber', 'checkInTime', 'checkOutTime', 'status',
-          'idCardPhotoRef', 'createdAt', 'updatedAt'
+          'visitorPhone', 'idCardPhotoRef', 'createdAt', 'updatedAt'
         ])
         && d.createdByUid is string && d.createdByUid.size() >= 1 && d.createdByUid.size() <= 128
         && d.officerName is string && d.officerName.size() >= 2 && d.officerName.size() <= 100
@@ -295,7 +299,8 @@ service cloud.firestore {
         && d.badgeNumber is string && d.badgeNumber.size() >= 1 && d.badgeNumber.size() <= 30
         && d.checkInTime is string && d.checkInTime.size() >= 3 && d.checkInTime.size() <= 40
         && isOptionalString(d, 'checkOutTime', 40)
-        && d.status in ['INSIDE', 'OUT']
+        && d.status in ['INSIDE', 'OUT', 'REJECTED']
+        && isOptionalString(d, 'visitorPhone', 30)
         && isOptionalString(d, 'idCardPhotoRef', 500)
         && d.createdAt is timestamp && d.createdAt <= request.time
         && d.updatedAt is timestamp && d.updatedAt <= request.time;
@@ -377,6 +382,8 @@ service cloud.firestore {
             && incoming().role == 'OFFICER'
             && incoming().status == 'PENDING'
             && incoming().email == request.auth.token.email
+            // Email harus terbukti milik pendaftar, supaya tidak ada yang menyamar lewat login kata sandi.
+            && request.auth.token.email_verified == true
           )
           || isManager()
         );
@@ -400,6 +407,30 @@ service cloud.firestore {
           )
         );
       allow delete: if false;
+    }
+
+    // Data pribadi dipisah dari profil, karena profil bisa dibaca semua pengawas.
+    match /user_private/{userId} {
+      function isValidPrivate(d) {
+        return d.keys().hasOnly(['nik', 'birth', 'phone', 'address', 'vendor', 'contractStart', 'contractEnd', 'updatedAt'])
+          && (!('nik' in d) || d.nik == '' || d.nik.matches('^[0-9]{16}$'))
+          && isOptionalString(d, 'birth', 80)
+          && isOptionalString(d, 'phone', 30)
+          && isOptionalString(d, 'address', 300)
+          && isOptionalString(d, 'vendor', 100)
+          && isOptionalString(d, 'contractStart', 10)
+          && isOptionalString(d, 'contractEnd', 10)
+          && d.updatedAt == request.time;
+      }
+      allow get: if (isActiveUser() && isOwner(userId)) || isManager();
+      allow list: if false;
+      allow create: if isValidId(userId) && isValidPrivate(incoming())
+        && (isManager() || (isActiveUser() && isOwner(userId)
+          && !incoming().keys().hasAny(['vendor', 'contractStart', 'contractEnd'])));
+      allow update: if isValidPrivate(incoming())
+        && (isManager() || (isActiveUser() && isOwner(userId)
+          && incoming().diff(existing()).affectedKeys().hasOnly(['nik', 'birth', 'phone', 'address', 'updatedAt'])));
+      allow delete: if isManager();
     }
 
     match /checkpoints/{cpId} {
@@ -469,7 +500,7 @@ service cloud.firestore {
         && isValidId(execId)
         && incoming().userId == request.auth.uid
         && incoming().verificationStatus == 'PENDING'
-        && !incoming().keys().hasAny(['verifiedBy', 'verifiedAt', 'rejectionReason'])
+        && !incoming().keys().hasAny(['verifiedBy', 'verifiedByName', 'verifiedAt', 'rejectionReason'])
         && incoming().createdAt == request.time
         && isValidExecutionLog(incoming())
         && isTodayWib(incoming().dateKey)
@@ -481,7 +512,7 @@ service cloud.firestore {
           (
             isSupervisorOrManager()
             && incoming().diff(existing()).affectedKeys().hasOnly([
-              'verificationStatus', 'verifiedBy', 'verifiedAt', 'rejectionReason', 'updatedAt'
+              'verificationStatus', 'verifiedBy', 'verifiedByName', 'verifiedAt', 'rejectionReason', 'updatedAt'
             ])
             && incoming().verificationStatus in ['APPROVED', 'REJECTED']
             && incoming().verifiedBy == request.auth.uid
@@ -506,7 +537,7 @@ service cloud.firestore {
       allow create: if (isActiveSecurity() || isSupervisorOrManager())
         && isValidId(guestId)
         && incoming().createdByUid == request.auth.uid
-        && incoming().status == 'INSIDE'
+        && incoming().status in ['INSIDE', 'REJECTED']
         && isValidGuestLog(incoming());
       allow update: if isActiveSecurity()
         && incoming().createdByUid == existing().createdByUid
@@ -516,7 +547,7 @@ service cloud.firestore {
           (
             incoming().diff(existing()).affectedKeys().hasOnly(['checkOutTime', 'status', 'updatedAt'])
             && existing().status == 'INSIDE'
-            && incoming().status == 'OUT'
+            && incoming().status in ['OUT', 'REJECTED']
           )
           || (
             incoming().diff(existing()).affectedKeys().hasOnly(['idCardPhotoRef', 'updatedAt'])

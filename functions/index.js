@@ -3,7 +3,9 @@ const { getFirestore } = require("firebase-admin/firestore");
 const { getMessaging } = require("firebase-admin/messaging");
 const { onDocumentCreated, onDocumentUpdated } = require("firebase-functions/v2/firestore");
 const { setGlobalOptions, logger } = require("firebase-functions/v2");
+const { onSchedule } = require("firebase-functions/v2/scheduler");
 const push = require("./push");
+const watch = require("./watch");
 
 const database = "ai-studio-android-bpsmonit-5a9c6683-4488-4114-9aa1-bdb39c5afbc5";
 
@@ -34,3 +36,8 @@ exports.onNewUser = onDocumentCreated(
   { document: "users/{id}", database },
   (e) => deliver(push.newUserPush(e.params.id, e.data.data())),
 );
+
+exports.watchDuty = onSchedule({ schedule: "every 10 minutes", timeZone: "Asia/Jakarta" }, async () => {
+  const sent = await watch.run(getFirestore(database), Date.now(), deliver);
+  logger.info("watch", { sent });
+});

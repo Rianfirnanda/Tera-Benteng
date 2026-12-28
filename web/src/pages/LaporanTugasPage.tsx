@@ -90,7 +90,7 @@ function StatusBadge({ status }: { status: VerificationStatus }) {
 }
 
 export default function LaporanTugasPage() {
-  const { firebaseUser } = useAuth();
+  const { firebaseUser, profile } = useAuth();
   const [theme] = useTheme();
   const [demoMode] = useDemoMode();
   const demo = useMemo(() => (demoMode ? getDemoData() : null), [demoMode]);
@@ -208,6 +208,7 @@ export default function LaporanTugasPage() {
       await updateDoc(doc(db, COLLECTIONS.executionLogs, current.id), {
         verificationStatus: decision,
         verifiedBy: firebaseUser.uid,
+        ...(profile?.nama ? { verifiedByName: profile.nama.slice(0, 100) } : {}),
         verifiedAt: new Date().toISOString(),
         updatedAt: serverTimestamp(),
         rejectionReason: decision === "REJECTED" ? note.slice(0, 300) : deleteField(),

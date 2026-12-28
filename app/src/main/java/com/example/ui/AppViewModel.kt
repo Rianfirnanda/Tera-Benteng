@@ -1,5 +1,8 @@
 package com.example.ui
 
+import com.example.data.PrivateInfo
+import com.example.push.ShiftReminders
+import kotlinx.coroutines.flow.collectLatest
 import com.example.data.WorkRecords
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
@@ -213,6 +216,29 @@ class SipantauSessionViewModel(
             .sortedBy { it.dateKey }
             .map { it.copy(dayLabel = WorkTime.labelForKey(it.dateKey)) }
     }.state(emptyList())
+
+    val privateInfo: StateFlow<PrivateInfo> = access.flatMapLatest { a ->
+        if (a == null || a.isStaff) flowOf(PrivateInfo())
+        else repository.observePrivate(currentUserId).map { it?.toDomain() ?: PrivateInfo() }.catch { e ->
+            if (e is CancellationException) throw e
+            Log.w(TAG, "Gagal memuat data pribadi", e)
+            emit(PrivateInfo())
+        }
+    }.state(PrivateInfo())
+
+    suspend fun savePrivate(info: PrivateInfo): Result<Unit> =
+        submit("Data pribadi tersimpan") { repository.savePrivate(currentUserId, info.nik, info.birth, info.phone, info.address) }
+
+    init {
+        // Pengingat mengikuti jadwal dan absen terbaru; dipasang ulang hanya bila rencananya berubah.
+        viewModelScope.launch {
+            combine(rawShifts, rawAttendance, loadedParts) { _, _, parts -> parts }.collectLatest { parts ->
+                if (!parts.containsAll(setOf("jadwal", "absensi"))) return@collectLatest
+                val attendance = currentAttendance(rawAttendance.value)?.toDomain("") ?: AttendanceState()
+                ShiftReminders.apply(appContext, ShiftReminders.plan(rawShifts.value.map { it.toDomain(repository.todayDateKey()) }, attendance))
+            }
+        }
+    }
 
     /** Swafoto absen terbaru, dipakai sebagai foto petugas. */
     val avatar: StateFlow<String?> = rawAttendance.map { days -> days.firstNotNullOfOrNull { it.selfieRef?.ifBlank { null } } }.state(null)
@@ -432,21 +458,22 @@ class SipantauSessionViewModel(
                 userId = currentUserId, userName = user.name, nip = user.nip, checkpointId = task.id,
                 qrCode = task.qrCode, locationName = task.title, division = task.division, summary = note,
                 checklistDone = task.checklist.count { it.isChecked }, checklistTotal = task.checklist.size,
-                proofMode = task.proofMode, beforePhotoPath = before, afterPhotoPath = after, gpsLabel = gpsLabel()
+                proofMode = task.proofMode, beforePhotoPath = before, afterPhotoPath = after, gpsLabel = gpsLabel(),
+                startTimeLabel = _drafts.value[taskId]?.scannedAtMillis?.let { WorkTime.timeLabel(it) }
             )
         }.onSuccess { _drafts.update { it - taskId } }
     }
 
-    suspend fun addGuest(name: String, purpose: String, badge: String, idPhoto: String?): Result<Unit> =
+    suspend fun addGuest(name: String, purpose: String, badge: String, phone: String, idPhoto: String?): Result<Unit> =
         submit("$name dicatat masuk") { user ->
             repository.addGuestEntry(
-                currentUserId, user.name, name, purpose, badge, upload(StorageUploadHelper.Folder.GUESTS, idPhoto)
+                currentUserId, user.name, name, purpose, badge, phone, upload(StorageUploadHelper.Folder.GUESTS, idPhoto)
             )
         }
 
-    fun checkOutGuest(guest: GuestLogEntry) {
+    fun checkOutGuest(guest: GuestLogEntry, rejected: Boolean = false) {
         viewModelScope.launch {
-            submit("${guest.visitorName} dicatat keluar") { repository.checkOutGuest(currentUserId, guest.id) }
+            submit("${guest.visitorName} ${if (rejected) "dicatat ditolak" else "dicatat keluar"}") { repository.checkOutGuest(currentUserId, guest.id, rejected) }
                 .onFailure { _feedbackMessage.value = it.message }
         }
     }

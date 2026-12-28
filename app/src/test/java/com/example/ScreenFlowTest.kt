@@ -1,5 +1,7 @@
 package com.example
 
+import androidx.compose.ui.test.onAllNodesWithText
+import com.example.ui.screens.LoginScreen
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import java.io.ByteArrayOutputStream
@@ -114,7 +116,7 @@ class ScreenFlowTest {
         show {
             CheckInScreen(gps, null, {}, { null }, { Result.success(Unit) }, {}, {}, DaySummary("Budi (CS-1)", "Shift Pagi", listOf(task(), task().copy(id = "t2", status = TaskStatus.DONE))))
         }
-        rule.onNodeWithText("1 dari 2 tugas").assertExists()
+        rule.onNodeWithText("1 dari 2 tugas (50%)").assertExists()
         rule.onNodeWithText("Belum selesai: Lobby").assertExists()
         rule.onNodeWithTag("submit").assertIsNotEnabled()
     }
@@ -147,6 +149,9 @@ class ScreenFlowTest {
         rule.onNodeWithTag("submit").assertIsNotEnabled()
         rule.onNode(hasSetTextAction()).performTextInput("Keran bocor")
         rule.onNodeWithTag("submit").assertIsEnabled().performClick()
+        rule.onNodeWithText("Kirim Laporan Kegiatan").assertExists()
+        assertEquals(null, sent)
+        rule.onNodeWithTag("submit").performClick()
         rule.waitForIdle()
         assertEquals("Keran bocor", sent)
     }
@@ -160,6 +165,8 @@ class ScreenFlowTest {
         rule.onNodeWithTag("submit").assertIsNotEnabled()
         rule.onNode(hasSetTextAction()).performTextInput("Pagar rusak")
         rule.onNodeWithTag("submit").performClick()
+        rule.onNodeWithText("Kondisi: Ada gangguan").assertExists()
+        rule.onNodeWithTag("submit").performClick()
         rule.waitForIdle()
         assertEquals("Ada gangguan. Pagar rusak", sent)
     }
@@ -169,6 +176,7 @@ class ScreenFlowTest {
         show {
             TaskDetailScreen(task(checked = true, photo = "/data/x.jpg"), true, null, {}, {}, { _, _ -> }, { Result.failure(IllegalStateException("Tidak ada internet.")) }, {})
         }
+        rule.onNodeWithTag("submit").performClick()
         rule.onNodeWithTag("submit").performClick()
         rule.onNodeWithText("Tidak ada internet.").assertExists()
         rule.onNodeWithTag("submit").assertIsEnabled()
@@ -379,5 +387,70 @@ class ScreenFlowTest {
         rule.onNodeWithText("Rapat").assertDoesNotExist()
         rule.onNodeWithText("Pekerjaan Disetujui").performClick()
         assertEquals("t1", opened?.target)
+    }
+
+    @Test
+    fun `tombol check-out muncul menjelang akhir shift, dan kartu hijau selalu membuka absensi`() {
+        val day = WorkTime.dateKey()
+        fun shift(range: String) = ShiftScheduleItem("a", "", day, range, "Shift Pagi", true, day)
+        val now = System.currentTimeMillis()
+        fun clock(ms: Long) = WorkTime.timeLabel(ms).removeSuffix(" WIB")
+        var opened = 0
+        var current by mutableStateOf(shift("${clock(now - 3_600_000)} - ${clock(now + 3 * 3_600_000)}"))
+        show { OfficerHomeScreen(user(), AttendanceState("a", true, "06.50 WIB"), listOf(task()), { opened++ }, {}, {}, {}, {}, shift = current) }
+        rule.onNodeWithTag("check_out").assertDoesNotExist()
+        rule.onNodeWithText("Check-in Berhasil").performClick()
+        assertEquals(1, opened)
+        current = shift("Tanpa jam")
+        rule.onNodeWithTag("check_out").assertExists()
+    }
+
+    @Test
+    fun `tamu yang di dalam bisa ditolak dan masuk hitungan`() {
+        var status by mutableStateOf(GuestStatus.INSIDE)
+        show {
+            GuestListScreen(listOf(GuestLogEntry("1", "Andi", "Dinas", "T1", "09.10 WIB", null, status, phone = "0812", createdAtMillis = System.currentTimeMillis())), {}, {}, onReject = { status = GuestStatus.REJECTED })
+        }
+        rule.onNodeWithText("0812").assertExists()
+        rule.onNodeWithText("Andi").performClick()
+        rule.onNodeWithTag("guest_reject").performClick()
+        rule.waitForIdle()
+        assertEquals(GuestStatus.REJECTED, status)
+        assertEquals(2, rule.onAllNodesWithText("Ditolak").fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun `masuk dengan id dan kata sandi`() {
+        var sent: Pair<String, String>? = null
+        var error by mutableStateOf<String?>(null)
+        show { LoginScreen(false, error, {}, { error = it }, { error = null }, { id, pw -> sent = id to pw; "ID atau kata sandi salah." }) }
+        rule.onNodeWithTag("password_login").performScrollTo().performClick()
+        rule.onNodeWithText("Isi ID petugas dan kata sandi dulu.").assertExists()
+        assertEquals(null, sent)
+        rule.onNodeWithTag("login_id").performTextInput("CS-017")
+        rule.onNodeWithTag("login_password").performTextInput("rahasia123")
+        rule.onNodeWithTag("password_login").performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals("CS-017" to "rahasia123", sent)
+        rule.onNodeWithText("ID atau kata sandi salah.").assertExists()
+        rule.onNodeWithTag("google_sign_in_button").assertExists()
+    }
+
+    @Test
+    fun `setelah laporan terkirim layar kembali walau tugas sudah berubah selesai`() {
+        var current by mutableStateOf(task(checked = true, photo = "/data/x.jpg"))
+        var unlocked by mutableStateOf(true)
+        var back = 0
+        show {
+            TaskDetailScreen(current, unlocked, null, {}, {}, { _, _ -> }, {
+                current = current.copy(status = TaskStatus.DONE)
+                unlocked = false
+                kotlinx.coroutines.delay(50)
+                Result.success(Unit)
+            }, { back++ })
+        }
+        rule.onNodeWithTag("submit").performClick()
+        rule.onNodeWithTag("submit").performClick()
+        rule.waitUntil(3_000) { back == 1 }
     }
 }

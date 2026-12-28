@@ -1,5 +1,11 @@
 package com.example.ui.screens
 
+import androidx.compose.material.icons.rounded.Bolt
+import androidx.compose.material.icons.rounded.Diamond
+import androidx.compose.material.icons.rounded.VerifiedUser
+import androidx.compose.material.icons.rounded.Visibility
+import androidx.compose.material3.Surface
+import com.example.ui.components.headerBrush
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.automirrored.rounded.Assignment
 import androidx.compose.material3.HorizontalDivider
@@ -75,7 +81,6 @@ import com.example.ui.components.ScreenTitle
 import com.example.ui.components.SecondaryFlatButton
 import com.example.ui.components.SectionPanel
 import com.example.ui.theme.SipantauThemeTokens
-import java.util.Locale
 
 /** Nama bulan dengan tombol mundur dan maju. */
 @Composable
@@ -130,11 +135,15 @@ fun ScheduleScreen(
                     }
                 }
                 val days = WorkTime.monthDays(month)
-                (List<String?>(WorkTime.weekday(days.first())) { null } + days).chunked(7).forEach { week ->
+                val before = WorkTime.monthDays(WorkTime.shiftMonth(month, -1)).takeLast(WorkTime.weekday(days.first()))
+                val after = WorkTime.monthDays(WorkTime.shiftMonth(month, 1)).take((7 - (before.size + days.size) % 7) % 7)
+                (before + days + after).chunked(7).forEach { week ->
                     Row(Modifier.padding(top = 4.dp)) {
                         repeat(7) { i ->
-                            val day = week.getOrNull(i)
-                            if (day == null) Spacer(Modifier.weight(1f))
+                            val day = week[i]
+                            if (!day.startsWith(month)) Box(Modifier.weight(1f).heightIn(min = 48.dp).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
+                                Text(day.takeLast(2).trimStart('0'), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.outline)
+                            }
                             else DayCell(day, byDay[day]?.kind, day == selected, day == today, Modifier.weight(1f)) { selected = day }
                         }
                     }
@@ -153,12 +162,22 @@ fun ScheduleScreen(
             val shift = byDay[selected]
             SectionPanel("Detail Jadwal : ${WorkTime.labelForKey(selected)}", Icons.Rounded.CalendarMonth, trailing = if (selected == today) "Hari ini" else null) {
                 if (shift == null) Text("Belum ada jadwal", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                else Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                else Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                     ShiftBadge(shift)
-                    Text(
-                        if (shift.kind == ShiftKind.OFF) "Tidak bertugas" else "${user.division.label}\n${tasks.size} titik penugasan",
-                        Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium
-                    )
+                    Column(Modifier.weight(1f)) {
+                        Text(if (shift.kind == ShiftKind.OFF) "Tidak bertugas" else "Penugasan (${user.division.label})", style = MaterialTheme.typography.titleSmall)
+                        if (shift.kind != ShiftKind.OFF) {
+                            val points = tasks.sortedBy { it.routeOrder }
+                            points.take(4).forEachIndexed { i, t ->
+                                GroupRow(onClick = { onOpenTask(t) }, showDivider = i < minOf(3, points.lastIndex)) {
+                                    if (selected == today) TaskMark(t.status, 22.dp, contentDescription = null)
+                                    Text(t.title, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                                }
+                            }
+                            if (points.size > 4) TextButton(onClick = { assignments = true }) { Text("Lihat semua ${points.size} titik") }
+                            if (points.isEmpty()) Text("Belum ada penugasan", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
                 }
             }
         }
@@ -194,7 +213,11 @@ private fun DayCell(day: String, kind: ShiftKind?, selected: Boolean, today: Boo
     }
 }
 
-private fun percent(ratio: Float) = "%.0f%%".format(Locale.US, ratio * 100)
+/** 92,3%; angka bulat ditulis tanpa koma. */
+private fun percent(ratio: Float): String {
+    val tenths = (ratio * 1000).roundToInt()
+    return if (tenths % 10 == 0) "${tenths / 10}%" else "${tenths / 10},${tenths % 10}%"
+}
 
 @Composable
 private fun AssignmentPanel(user: UserProfile, tasks: List<CheckpointTask>, onOpenTask: (CheckpointTask) -> Unit) {
@@ -246,20 +269,31 @@ fun HistoryScreen(records: WorkRecords, onBack: (() -> Unit)? = null, startTab: 
                 }
                 val rows = records.reports.filter { it.dateKey.startsWith(month) && (filter == null || it.verificationStatus == filter) }
                 item {
-                    SectionPanel("Tugas / Lokasi", Icons.AutoMirrored.Rounded.Assignment, trailing = "${rows.size} laporan", contentPadding = PaddingValues(0.dp)) {
+                    Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface, shadowElevation = 2.dp) {
+                    Column {
+                        Row(Modifier.fillMaxWidth().background(headerBrush()).heightIn(min = 42.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            listOf("Tanggal" to Modifier.width(58.dp), "Tugas / Lokasi" to Modifier.weight(1f), "Status" to Modifier.width(110.dp), "Aksi" to Modifier.width(30.dp)).forEach { (label, m) ->
+                                Text(label, m, style = MaterialTheme.typography.labelSmall, color = Color.White)
+                            }
+                        }
                         if (rows.isEmpty()) Text("Belum ada laporan", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
                         val visible = rows.take(shown)
                         visible.forEachIndexed { i, log ->
-                            GroupRow(onClick = { selected = log }, showDivider = i < visible.lastIndex, inset = 14.dp) {
+                            GroupRow(onClick = { selected = log }, showDivider = i < visible.lastIndex, showChevron = false, inset = 12.dp) {
                                 Column(Modifier.width(58.dp)) {
                                     Text("${log.dateKey.takeLast(2).trimStart('0')} ${WorkTime.shortMonth(month).take(3)}", style = MaterialTheme.typography.labelMedium)
                                     Text(log.timeLabel.removeSuffix(" WIB"), style = MaterialTheme.typography.bodySmall)
                                 }
-                                Text(log.locationName, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                                VerificationPill(log.verificationStatus)
+                                Column(Modifier.weight(1f)) {
+                                    Text(log.locationName, style = MaterialTheme.typography.titleSmall)
+                                    Text("(${log.qrCode})", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                Box(Modifier.width(110.dp)) { VerificationPill(log.verificationStatus) }
+                                Icon(Icons.Rounded.Visibility, contentDescription = "Lihat laporan", tint = Color(0xFF1D63B8), modifier = Modifier.width(30.dp))
                             }
                         }
                         if (rows.size > shown) TextButton(onClick = { shown += 30 }, modifier = Modifier.fillMaxWidth()) { Text("Tampilkan lagi") }
+                    }
                     }
                 }
                 item { KpiPanel(result, month, previous = Performance.of(records, WorkTime.shiftMonth(month, -1)).score) }
@@ -304,9 +338,13 @@ private fun KpiPanel(result: Performance, month: String, previous: Float?) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             ScoreRing(result.score, result.rating)
             Column(Modifier.weight(1f)) {
-                listOf("Kehadiran" to result.attendance, "Kepatuhan SOP" to result.sop, "Kualitas" to result.quality, "Respons" to result.response).forEachIndexed { i, (label, m) ->
+                listOf(
+                    Triple("Kehadiran", result.attendance, Icons.Rounded.CalendarMonth), Triple("Kepatuhan SOP", result.sop, Icons.Rounded.VerifiedUser),
+                    Triple("Kualitas", result.quality, Icons.Rounded.Diamond), Triple("Respons", result.response, Icons.Rounded.Bolt)
+                ).forEachIndexed { i, (label, m, icon) ->
                     if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    Row(Modifier.padding(vertical = 8.dp)) {
+                    Row(Modifier.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Icon(icon, contentDescription = null, tint = Color(0xFF1D63B8), modifier = Modifier.size(18.dp))
                         Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
                         Text(m.ratio?.let(::percent) ?: "–", style = MaterialTheme.typography.labelMedium)
                     }
@@ -317,7 +355,7 @@ private fun KpiPanel(result: Performance, month: String, previous: Float?) {
         if (now != null && previous != null) {
             val change = ((now - previous) * 100).roundToInt()
             Text(
-                (if (change > 0) "Naik $change poin" else if (change < 0) "Turun ${-change} poin" else "Sama") + " dari bulan lalu (${percent(previous)})",
+                (if (change > 0) "▲ Naik $change%" else if (change < 0) "▼ Turun ${-change}%" else "Sama") + " dari bulan lalu (${percent(previous)})",
                 Modifier.padding(top = 10.dp), style = MaterialTheme.typography.labelMedium,
                 color = if (change < 0) SipantauThemeTokens.status.dangerText else SipantauThemeTokens.status.successText
             )
@@ -327,15 +365,17 @@ private fun KpiPanel(result: Performance, month: String, previous: Float?) {
 
 /** Empat cincin kecil untuk halaman Profil. */
 @Composable
-fun PerformanceRings(result: Performance) {
+fun PerformanceRings(result: Performance, tasks: Pair<Int, Int>) {
     Row {
         listOf(
-            Triple("Kehadiran", result.attendance.ratio, Color(0xFF39AD82)), Triple("SOP", result.sop.ratio, Color(0xFF2F7FD0)),
+            Triple("Kehadiran", result.attendance.ratio, Color(0xFF39AD82)), Triple("Tugas Selesai", if (tasks.second > 0) tasks.first.toFloat() / tasks.second else null, Color(0xFF2F7FD0)),
             Triple("Kualitas", result.quality.ratio, Color(0xFFE08A1E)), Triple("Total KPI", result.score, Color(0xFF7C3AED))
         ).forEach { (label, value, color) ->
             Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Ring(value, color, 64.dp, 6.dp) { Text(value?.let(::percent) ?: "–", style = MaterialTheme.typography.labelMedium) }
-                Text(label, style = MaterialTheme.typography.labelSmall)
+                Ring(value, color, 64.dp, 6.dp) {
+                    Text(if (label == "Tugas Selesai") "${tasks.first}/${tasks.second}" else value?.let { "${(it * 100).roundToInt()}%" } ?: "–", style = MaterialTheme.typography.labelMedium)
+                }
+                Text(label, textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall)
             }
         }
     }

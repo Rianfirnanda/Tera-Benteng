@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import androidx.compose.material.icons.automirrored.rounded.Assignment
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -90,6 +92,8 @@ fun NotificationScreen(
                         val (icon, color) = when (n.kind) {
                             NoticeKind.APPROVED -> Icons.Rounded.Check to status.success
                             NoticeKind.REDO -> Icons.Rounded.PriorityHigh to Color(0xFFD9730D)
+                            NoticeKind.ALERT -> Icons.Rounded.Warning to status.sosRed
+                            NoticeKind.NEW_TASK -> Icons.AutoMirrored.Rounded.Assignment to Color(0xFF1D63B8)
                             NoticeKind.SHIFT -> Icons.Rounded.CalendarMonth to Color(0xFF1D63B8)
                             NoticeKind.ANNOUNCEMENT -> Icons.Rounded.Campaign to Color(0xFF7C3AED)
                         }

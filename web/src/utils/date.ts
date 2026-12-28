@@ -70,3 +70,13 @@ export function durationLabel(minutes: number | null): string {
   const [value, unit] = minutes < 48 * 60 ? [minutes / 60, "jam"] : [minutes / 1440, "hari"];
   return `${value.toLocaleString("id-ID", { maximumFractionDigits: 1 })} ${unit}`;
 }
+
+/** Shift hari ini yang sudah mulai lebih dari sepuluh menit tanpa absen masuk. */
+export function lateShifts<S extends { userId: string; dateLabel: string; timeRange: string }>(shifts: readonly S[], presentIds: ReadonlySet<string>, now = Date.now()): S[] {
+  const today = toDateKey(new Date(now));
+  return shifts.filter((s) => {
+    const m = /^\s*(\d{1,2})[.:](\d{2})/.exec(s.timeRange);
+    if (!m || normalizeDateLabel(s.dateLabel) !== today || presentIds.has(s.userId)) return false;
+    return now - Date.parse(`${today}T${m[1]!.padStart(2, "0")}:${m[2]}:00+07:00`) >= 10 * 60_000;
+  });
+}

@@ -23,7 +23,8 @@ Bila skill bertentangan, aturan ini yang menang:
 - Acuan bentuk Android: gambar layar di dokumen "TERA Benteng Final" (hal. 26, 30-34), ditiru sedekat mungkin atas permintaan pemilik.
   Karena itu gradien tipis (`sheen`, `headerBrush`), bayangan tipis, kepala panel navy, label status penuh (`StatusPill`), dan istilah
   Check-in/Check-out boleh di Android. Komponennya di `Brand.kt`: `BrandBar`, `ScreenTitle`, `SectionPanel`, `InfoRow`, `StatTile`, `GoldTabs`, `WaveFooter`.
-  Yang sengaja berbeda: login Google, Scan QR bulat di tengah menu bawah, dan tanpa NIK, tanggal lahir, alamat, atau QR profil yang tidak ada gunanya.
+  Yang sengaja berbeda: ada tombol Masuk dengan Google, dan Scan QR bulat di tengah menu bawah.
+  NIK, alamat, dan kontrak disimpan di `user_private` (hanya pemilik dan Manajer). Jangan pindahkan ke `users`.
   Foto petugas diambil dari swafoto absen; foto lokasi dari laporan terakhir di titik itu. Jangan pakai foto contoh.
   Animasi pembuka sekitar satu detik, dan `FortLoader` untuk memuat.
   Merek: `TeraLogo` minimal 32 dp dan tidak diubah bentuknya; nama ditulis "TERA Benteng" (`BrandName`). Navy 193F70, teal 217B91, hijau 39AD82, emas F5BD4D.

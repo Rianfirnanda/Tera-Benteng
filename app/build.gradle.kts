@@ -16,8 +16,8 @@ android {
     applicationId = "com.aistudio.sipantaubps.bengkulu"
     minSdk = 24
     targetSdk = 37
-    versionCode = 17
-    versionName = "13.0"
+    versionCode = 18
+    versionName = "14.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -119,6 +119,10 @@ dependencies {
   implementation(libs.androidx.credentials)
   implementation(libs.androidx.credentials.play.services)
   implementation(libs.googleid)
+  implementation(libs.androidx.biometric)
+  // Biometric membawa fragment lama yang merusak permintaan izin; versi ini memperbaikinya.
+  implementation(libs.androidx.fragment)
+  implementation(libs.zxing.core)
   implementation(libs.mlkit.barcode.scanning)
   // implementation(libs.firebase.appcheck.recaptcha)
   // implementation(libs.firebase.appcheck.debug)

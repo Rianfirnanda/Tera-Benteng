@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.data.DutyWatch
+import com.example.ui.components.MessageBox
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.material.icons.automirrored.rounded.Assignment
 import androidx.compose.material.icons.rounded.FactCheck
@@ -99,7 +101,9 @@ fun StaffHomeScreen(
     onOpenPeople: () -> Unit,
     onOpenIncidents: () -> Unit,
     onAnnounce: () -> Unit,
-    onOpenReport: (ExecutionLogItem) -> Unit = { onOpenReports() }
+    onOpenReport: (ExecutionLogItem) -> Unit = { onOpenReports() },
+    late: List<DutyWatch.Late> = emptyList(),
+    missed: List<DutyWatch.Missed> = emptyList()
 ) {
     val toCheck = reports?.count { it.verificationStatus == VerificationStatus.PENDING }
     val open = incidents?.filter { !it.isResolved }
@@ -146,10 +150,12 @@ fun StaffHomeScreen(
                 Text("${t.location}, ${t.reporterName}", color = Color.White)
             }
         }
+        if (late.isNotEmpty()) item { MessageBox("Terlambat check-in: ${late.joinToString(", ") { it.name }}", onClick = onOpenPeople) }
+        if (missed.isNotEmpty()) item { MessageBox("Patroli terlewat: ${missed.joinToString(", ") { it.title }}") }
         if (others.isNotEmpty()) item { WaitingRow(others.size, "kejadian belum selesai", "Tangani", onOpenIncidents) }
         if (toCheck != null && toCheck > 0) item { WaitingRow(toCheck, "laporan perlu dicek", "Cek", onOpenReports) }
         if (newAccounts > 0) item { WaitingRow(newAccounts, "petugas baru menunggu persetujuan", "Periksa", onOpenPeople) }
-        if (toCheck == 0 && open?.isEmpty() == true && newAccounts == 0) {
+        if (toCheck == 0 && open?.isEmpty() == true && newAccounts == 0 && late.isEmpty() && missed.isEmpty()) {
             item { StatusChip("Tidak ada yang menunggu Anda", Icons.Rounded.CheckCircle, StatusTone.SUCCESS, Modifier.padding(vertical = 8.dp)) }
         }
         val latest = reports.orEmpty().filter { it.dateKey == WorkTime.dateKey() }.take(5)

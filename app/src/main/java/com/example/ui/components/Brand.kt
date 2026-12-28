@@ -218,6 +218,7 @@ fun SectionPanel(
     trailing: String? = null,
     onTrailing: (() -> Unit)? = null,
     contentPadding: PaddingValues = PaddingValues(16.dp),
+    badge: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     Surface(modifier.fillMaxWidth(), shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface, shadowElevation = 2.dp) {
@@ -230,6 +231,7 @@ fun SectionPanel(
                 Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
                 Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleSmall, color = Color.White)
                 if (trailing != null) Text(trailing + if (onTrailing != null) "  ›" else "", style = MaterialTheme.typography.labelMedium, color = Color.White)
+                badge?.invoke()
             }
             Column(Modifier.fillMaxWidth().padding(contentPadding), content = content)
         }
@@ -273,7 +275,7 @@ fun InfoRow(icon: ImageVector, label: String, value: String, last: Boolean = fal
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-        Text(label, Modifier.width(104.dp), style = MaterialTheme.typography.bodySmall)
+        Text(label, Modifier.width(114.dp), style = MaterialTheme.typography.bodySmall)
         Text(":", Modifier.clearAndSetSemantics {}, style = MaterialTheme.typography.bodySmall)
         Text(value, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold), color = valueColor)
     }

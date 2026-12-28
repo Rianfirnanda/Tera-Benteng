@@ -1,3 +1,4 @@
+import ContractForm from "../components/ContractForm";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { collection, doc, query, serverTimestamp, updateDoc, where } from "firebase/firestore";
 import { db } from "../lib/firebase";
@@ -312,6 +313,7 @@ function EditUser({
         {error && <Notice tone="danger">{error}</Notice>}
         <button className="btn-primary" disabled={saving}>{saving ? "Menyimpan..." : isNew ? "Setujui Petugas" : "Simpan Perubahan"}</button>
       </form>
+      {!isNew && user.role === "OFFICER" && <ContractForm userId={user.id} />}
       {!isSelf && (
         <div className="grid gap-2 border-t border-outline pt-4">
           {user.status === "ACTIVE" && user.deviceId && (

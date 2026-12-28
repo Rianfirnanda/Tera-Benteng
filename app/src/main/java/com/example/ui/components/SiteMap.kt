@@ -1,5 +1,10 @@
 package com.example.ui.components
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material.icons.rounded.MyLocation
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Path
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -109,7 +114,9 @@ fun SiteMap(
     radiusMeters: Double? = null,
     you: MapPoint? = null,
     route: List<MapPoint> = emptyList(),
-    startZoom: Int = 18
+    startZoom: Int = 18,
+    controls: Boolean = true,
+    onLocate: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val status = SipantauThemeTokens.status
@@ -165,13 +172,30 @@ fun SiteMap(
                 drawText(label, topLeft = spot - Offset(label.size.width / 2f, label.size.height / 2f))
             }
             if (you != null) {
-                val spot = at(you).let { Offset(it.x.coerceIn(12.dp.toPx(), w - 12.dp.toPx()), it.y.coerceIn(12.dp.toPx(), h - 12.dp.toPx())) }
-                drawCircle(Color.White, 10.dp.toPx(), spot)
-                drawCircle(you.color, 7.dp.toPx(), spot)
+                val spot = at(you).let { Offset(it.x.coerceIn(12.dp.toPx(), w - 12.dp.toPx()), it.y.coerceIn(38.dp.toPx(), h - 6.dp.toPx())) }
+                // Pin: ujung bawahnya tepat di posisi pengguna.
+                val r = 11.dp.toPx()
+                val head = spot - Offset(0f, r * 2.1f)
+                val pin = Path().apply {
+                    moveTo(spot.x, spot.y)
+                    cubicTo(spot.x - r * 0.35f, spot.y - r * 0.9f, head.x - r, head.y + r * 0.8f, head.x - r, head.y)
+                    arcTo(Rect(head, r), 180f, 180f, false)
+                    cubicTo(head.x + r, head.y + r * 0.8f, spot.x + r * 0.35f, spot.y - r * 0.9f, spot.x, spot.y)
+                    close()
+                }
+                drawPath(pin, you.color)
+                drawPath(pin, Color.White, style = Stroke(2.dp.toPx()))
+                drawCircle(Color.White, r * 0.38f, head)
             }
         }
-        if (route.isEmpty()) Box(Modifier.align(Alignment.Center).background(Color.White, RoundedCornerShape(8.dp)).padding(6.dp)) { BpsLogo(heightDp = 22) }
-        Surface(
+        if (route.isEmpty()) Row(
+            Modifier.align(Alignment.TopCenter).padding(top = 8.dp).background(Color.White, RoundedCornerShape(10.dp)).padding(horizontal = 8.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            BpsLogo(heightDp = 20)
+            if (controls) Text("BPS Bengkulu Tengah", style = MaterialTheme.typography.labelSmall, color = Color(0xFF14263D), maxLines = 1)
+        }
+        if (controls) Surface(
             Modifier.align(Alignment.CenterStart).padding(8.dp), shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.surface, shadowElevation = 2.dp
         ) {
             Column {
@@ -179,6 +203,9 @@ fun SiteMap(
                     Surface(onClick = { zoom = (zoom + step).coerceIn(15, 20) }, color = MaterialTheme.colorScheme.surface) {
                         Icon(icon, contentDescription = label, modifier = Modifier.padding(12.dp).size(24.dp))
                     }
+                }
+                if (onLocate != null) Surface(onClick = onLocate, color = MaterialTheme.colorScheme.surface) {
+                    Icon(Icons.Rounded.MyLocation, contentDescription = "Perbarui lokasi saya", modifier = Modifier.padding(12.dp).size(24.dp))
                 }
             }
         }

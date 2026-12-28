@@ -1,5 +1,12 @@
 package com.example.ui
 
+import com.example.data.OfficeConfig
+import com.example.data.buildStaffNotices
+import com.example.data.firebase.PasswordLogin
+import com.example.push.ShiftReminders
+import com.example.utils.PersonCode
+import com.example.utils.QrMatcher
+import kotlin.math.roundToInt
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -253,7 +260,22 @@ fun SipantauApp(openRequest: OpenRequest = OpenRequest()) {
                         }
                     },
                     onAuthError = { authError = it },
-                    onClearError = { authError = null }
+                    onClearError = { authError = null },
+                    onPasswordLogin = { id, password ->
+                        val email = PasswordLogin.emailFor(context, id)
+                        when {
+                            auth == null -> "Aplikasi ini belum lengkap. Pasang versi terbaru."
+                            email == null -> PasswordLogin.UNKNOWN_ID
+                            else -> PasswordLogin.signIn(auth, email, password).exceptionOrNull()?.message
+                        }
+                    },
+                    onForgotPassword = { id ->
+                        val email = PasswordLogin.emailFor(context, id)
+                        if (auth == null || email == null) "Tulis ID atau email Anda di atas, lalu tekan lagi."
+                        else PasswordLogin.sendReset(auth, email).fold(
+                            { "Kalau akunnya punya kata sandi, tautan pengaturan ulang sudah dikirim ke emailnya." }, { it.message.orEmpty() }
+                        )
+                    }
                 )
             } else {
                 key(current.uid) {
@@ -264,6 +286,7 @@ fun SipantauApp(openRequest: OpenRequest = OpenRequest()) {
                         onToggleTheme = { scope.launch { themePrefs.setThemeMode(it) } },
                         onSignOut = {
                             scope.launch {
+                                ShiftReminders.clear(context.applicationContext)
                                 PushTokens.unregister(context.applicationContext)
                                 AuthHelper.signOutFully(context, auth)
                             }
@@ -330,6 +353,7 @@ private fun Session(
                     if (binding == DeviceBindingStatus.UNBOUND_NEEDS_PAIRING) {
                         LaunchedEffect(profile.userId) { viewModel.bindCurrentDevice() }
                     }
+                    LaunchedEffect(profile.nip) { PasswordLogin.rememberAccount(app, profile.nip, firebaseUser.email.orEmpty()) }
                     Shell(profile, viewModel, repository, themeMode, openRequest, onToggleTheme, onSignOut)
                 }
             }
@@ -423,6 +447,7 @@ internal fun Shell(
         if (openRequest.route == null) openInbox()
         else if (tabs.any { it.route == openRequest.route }) openTab(openRequest.route)
         else if (openRequest.route == Routes.TASKS && staff == null) nav.navigate(Routes.TASKS)
+        else openInbox()
     }
 
     // Setiap halaman berkepala navy, jadi bidang jam dan baterai ikut navy.
@@ -491,14 +516,22 @@ internal fun Shell(
                     ProfileScreen(
                         user, links, themeMode, onToggleTheme, onLogout, shifts.firstOrNull { it.isToday },
                         performance = if (user.isStaff) null else Performance.of(records, WorkTime.dateKey().take(7)),
-                        onOpenPerformance = { openTab(Routes.HISTORY) }
+                        onOpenPerformance = { openTab(Routes.HISTORY) },
+                        privateInfo = if (user.isStaff) null else viewModel.privateInfo.collectAsStateWithLifecycle().value,
+                        onSavePrivate = viewModel::savePrivate,
+                        tasksToday = viewModel.checkpointTasks.collectAsStateWithLifecycle().value.let { t -> t.count { it.status == TaskStatus.DONE } to t.size }
                     )
                 }
                 composable(Routes.NOTIFICATIONS) {
                     val logs by viewModel.executionLogs.collectAsStateWithLifecycle()
                     val shifts by viewModel.shiftSchedules.collectAsStateWithLifecycle()
+                    val tasks by viewModel.checkpointTasks.collectAsStateWithLifecycle()
+                    val late = staff?.late?.collectAsStateWithLifecycle()?.value.orEmpty()
+                    val missed = staff?.missedPatrols?.collectAsStateWithLifecycle()?.value.orEmpty()
                     NotificationScreen(
-                        remember(broadcasts, logs, shifts) { buildNotices(broadcasts, logs, shifts.firstOrNull { it.isToday }) },
+                        remember(broadcasts, logs, shifts, tasks, late, missed) {
+                            if (user.isStaff) buildStaffNotices(broadcasts, late, missed) else buildNotices(broadcasts, logs, shifts.firstOrNull { it.isToday }, tasks = tasks)
+                        },
                         enabled = canNotify,
                         onEnable = {
                 val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -627,6 +660,8 @@ private fun NavGraphBuilder.officerRoutes(
     openTab: (String) -> Unit
 ) {
     val back: () -> Unit = { nav.popBackStack() }
+    // Nama dan instansi dari kode QR tamu, dibawa ke formulir berikutnya.
+    var scanned: Pair<String, String>? = null
     composable(Routes.HOME) {
         val attendance by vm.attendanceState.collectAsStateWithLifecycle()
         val tasks by vm.checkpointTasks.collectAsStateWithLifecycle()
@@ -682,7 +717,10 @@ private fun NavGraphBuilder.officerRoutes(
                 onBack = back,
                 officer = "${user.name} (${user.nip})",
                 scannedAt = drafts[id]?.scannedAtMillis,
-                log = logs.firstOrNull { it.checkpointId == id }
+                log = logs.firstOrNull { it.checkpointId == id },
+                distanceMeters = vm.liveGpsReading.collectAsStateWithLifecycle().value.takeIf { it.hasFix && task.hasCoordinates }?.let { g ->
+                    OfficeConfig.haversineDistanceMeters(g.latitude, g.longitude, task.latitude ?: 0.0, task.longitude ?: 0.0).roundToInt()
+                }
             )
         }
     }
@@ -697,13 +735,16 @@ private fun NavGraphBuilder.officerRoutes(
     composable(Routes.CHECK_IN) {
         val gps by vm.liveGpsReading.collectAsStateWithLifecycle()
         val progress by vm.uploadProgress.collectAsStateWithLifecycle()
+        val attendance by vm.attendanceState.collectAsStateWithLifecycle()
         CheckInScreen(
             gps, progress,
             onRefreshGps = { vm.refreshLiveGps() },
             onSelfie = { vm.watermark("ABSEN MASUK", user.name, user.nip, it) },
             onSubmit = vm::checkIn,
             onError = vm::showMessage,
-            onBack = back
+            onBack = back,
+            attendance = attendance,
+            onOpenCheckOut = if (attendance.isCheckedIn) ({ nav.navigate(Routes.CHECK_OUT) }) else null
         )
     }
     composable(Routes.CHECK_OUT) {
@@ -717,7 +758,7 @@ private fun NavGraphBuilder.officerRoutes(
             onSelfie = { vm.watermark("ABSEN PULANG", user.name, user.nip, it) },
             onSubmit = vm::checkOut,
             onError = vm::showMessage,
-            onBack = back,
+            onBack = { nav.popBackStack(Routes.HOME, false) },
             leaving = DaySummary("${user.name} (${user.nip})", shifts.firstOrNull { it.isToday }?.let { "${it.shiftName} (${it.timeRange.removeSuffix(" WIB")})" }.orEmpty(), tasks)
         )
     }
@@ -727,14 +768,19 @@ private fun NavGraphBuilder.officerRoutes(
     }
     composable(Routes.GUESTS) {
         val guests by vm.guestLogs.collectAsStateWithLifecycle()
-        GuestListScreen(guests, onAdd = { nav.navigate(Routes.ADD_GUEST) }, onCheckOut = vm::checkOutGuest, onScanId = { nav.navigate(Routes.ADD_GUEST_PHOTO) })
+        GuestListScreen(guests, onAdd = { scanned = null; nav.navigate(Routes.ADD_GUEST) }, onCheckOut = { vm.checkOutGuest(it) }, onReject = { vm.checkOutGuest(it, rejected = true) }, onScanId = { code ->
+            scanned = code?.let(PersonCode::parse)
+            if (code != null && scanned == null) vm.showMessage("QR ini tidak berisi nama. Isi data tamu di bawah.")
+            nav.navigate(if (code == null) Routes.ADD_GUEST_PHOTO else Routes.ADD_GUEST)
+        })
     }
     listOf(Routes.ADD_GUEST, Routes.ADD_GUEST_PHOTO).forEach { target ->
         composable(target) {
             val progress by vm.uploadProgress.collectAsStateWithLifecycle()
             AddGuestScreen(
                 progress, { name, file -> vm.watermark("TAMU", name.ifBlank { "Tamu" }, "KTP", file) }, vm::addGuest, back,
-                photoFirst = target == Routes.ADD_GUEST_PHOTO
+                photoFirst = target == Routes.ADD_GUEST_PHOTO,
+                startName = scanned?.first.orEmpty(), startPurpose = scanned?.second.orEmpty()
             )
         }
     }
@@ -750,7 +796,8 @@ private fun NavGraphBuilder.officerRoutes(
         LaunchedEffect(Unit) { vm.refreshLiveGps() }
         ReportIncidentScreen(
             tickets, progress, { title, file -> vm.watermark("KEJADIAN", title, "LAPORAN", file) }, vm::reportIncident, back,
-            places = tasks.sortedBy { it.routeOrder }.map { it.title }.distinct(), gps = gps
+            places = tasks.sortedBy { it.routeOrder }.map { it.title }.distinct(), gps = gps,
+            onScanPlace = { code -> QrMatcher.findMatchingCheckpoint(code, tasks)?.title }
         )
     }
     composable(Routes.SCHEDULE) {
@@ -780,6 +827,8 @@ private fun NavGraphBuilder.staffRoutes(
         StaffHomeScreen(
             user, people, progress, reports, incidents,
             waitingAccounts = others.count { it.isPending },
+            late = staff.late.collectAsStateWithLifecycle().value,
+            missed = staff.missedPatrols.collectAsStateWithLifecycle().value,
             onOpenReports = { openTab(Routes.REPORTS) },
             onOpenPeople = { openTab(Routes.PEOPLE) },
             onOpenIncidents = { openTab(Routes.INCIDENTS) },
