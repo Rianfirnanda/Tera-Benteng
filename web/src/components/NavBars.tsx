@@ -313,29 +313,12 @@ export function KlasikBars(props: NavProps) {
   );
 }
 
-/** Dekorasi bawah sidebar tema Tera: aksen lengkung kuning-emas + foto gedung BPS Kab. Bengkulu Tengah (/bps-building.jpg) dengan fallback ilustrasi SVG. */
+/** Dekorasi bawah sidebar tema Tera: foto gedung BPS Kab. Bengkulu Tengah (/bps-building.jpg) dengan fallback ilustrasi SVG menyatu ke latar navy. */
 function SidebarBuildingCard() {
   const [imgFailed, setImgFailed] = useState(false);
   return (
-    <div className="relative mt-auto hidden shrink-0 overflow-hidden pt-5 lg:block">
-      {/* Lengkung aksen kuning-emas */}
-      <svg
-        viewBox="0 0 240 40"
-        preserveAspectRatio="none"
-        aria-hidden="true"
-        className="pointer-events-none relative z-10 -mb-5 block h-9 w-full"
-      >
-        <path
-          d="M0,34 Q95,4 240,14 L240,40 L0,40 Z"
-          fill="#F5BD4D"
-        />
-        <path
-          d="M0,40 Q105,14 240,24 L240,40 L0,40 Z"
-          fill="#1B4D7E"
-          fillOpacity="0.22"
-        />
-      </svg>
-      <div className="relative h-[132px] w-full overflow-hidden bg-gradient-to-b from-[#B9DBF5] via-[#DCEEFB] to-[#C8DFC8]">
+    <div className="relative mt-auto hidden shrink-0 overflow-hidden pt-2 lg:block">
+      <div className="relative h-[144px] w-full overflow-hidden bg-gradient-to-b from-[#0E3361] via-[#3A7DC0] to-[#9ED0F5]">
         {!imgFailed ? (
           <img
             src="/bps-building.jpg"
@@ -345,60 +328,53 @@ function SidebarBuildingCard() {
           />
         ) : (
           <svg
-            viewBox="0 0 240 132"
+            viewBox="0 0 240 144"
             role="img"
             aria-label="Ilustrasi Gedung Kantor BPS Kabupaten Bengkulu Tengah"
             className="h-full w-full"
           >
             <defs>
               <linearGradient id="bpsSky" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#8CC4ED" />
-                <stop offset="70%" stopColor="#DDF0FC" />
-                <stop offset="100%" stopColor="#F2F8FD" />
+                <stop offset="0%" stopColor="#0E3361" />
+                <stop offset="32%" stopColor="#2A6FB5" />
+                <stop offset="78%" stopColor="#B8DDF8" />
+                <stop offset="100%" stopColor="#E6F3FC" />
               </linearGradient>
               <linearGradient id="bpsFacade" x1="0" y1="0" x2="1" y2="1">
                 <stop offset="0%" stopColor="#FFFFFF" />
                 <stop offset="100%" stopColor="#D7E4F2" />
               </linearGradient>
             </defs>
-            <rect width="240" height="132" fill="url(#bpsSky)" />
-            {/* Awan lembut */}
-            <ellipse cx="48" cy="28" rx="28" ry="8" fill="#FFFFFF" fillOpacity="0.7" />
-            <ellipse cx="185" cy="24" rx="34" ry="9" fill="#FFFFFF" fillOpacity="0.6" />
-            {/* Halaman & jalan */}
-            <rect x="0" y="106" width="240" height="26" fill="#B8C7D6" />
-            <path d="M0,106 Q60,100 120,108 L120,132 L0,132 Z" fill="#5CA35C" />
-            {/* Tiang & Bendera Merah Putih */}
-            <rect x="44" y="34" width="2.5" height="76" fill="#E2E8F0" />
-            <path d="M46.5,36 Q57,33 67,38 L67,45 Q57,41 46.5,44 Z" fill="#D63B3B" />
-            <path d="M46.5,44 Q57,41 67,45 L67,52 Q57,48 46.5,51 Z" fill="#FFFFFF" />
-            {/* Gedung utama BPS */}
-            <polygon points="88,46 196,26 196,112 88,112" fill="url(#bpsFacade)" stroke="#9BB5D1" strokeWidth="1" />
-            <polygon points="196,26 232,38 232,112 196,112" fill="#BDD0E4" stroke="#9BB5D1" strokeWidth="1" />
-            {/* Atap & aksen Navy */}
-            <polygon points="84,46 196,22 236,36 232,42 196,30 88,51" fill="#193F70" />
-            {/* Kaca jendela */}
-            <rect x="102" y="56" width="22" height="14" rx="1" fill="#217B91" fillOpacity="0.75" />
-            <rect x="130" y="51" width="24" height="15" rx="1" fill="#217B91" fillOpacity="0.75" />
-            <rect x="160" y="45" width="24" height="16" rx="1" fill="#217B91" fillOpacity="0.75" />
-            <rect x="102" y="76" width="22" height="14" rx="1" fill="#193F70" fillOpacity="0.75" />
-            <rect x="130" y="73" width="24" height="15" rx="1" fill="#193F70" fillOpacity="0.75" />
-            <rect x="160" y="69" width="24" height="16" rx="1" fill="#193F70" fillOpacity="0.75" />
-            {/* Pintu masuk & kanopi */}
-            <rect x="128" y="94" width="32" height="18" fill="#193F70" />
-            <rect x="122" y="91" width="44" height="4" fill="#F5BD4D" />
-            {/* Logo tiga warna BPS di fasad */}
-            <circle cx="214" cy="60" r="8" fill="#FFFFFF" fillOpacity="0.9" />
-            <path d="M209,58 Q214,54 219,58" stroke="#0093DD" strokeWidth="2.2" fill="none" />
-            <path d="M209,61 Q214,57 219,61" stroke="#68B92E" strokeWidth="2.2" fill="none" />
-            <path d="M209,64 Q214,60 219,64" stroke="#EB891B" strokeWidth="2.2" fill="none" />
-            {/* Pohon & taman */}
-            <circle cx="22" cy="96" r="14" fill="#39AD82" />
-            <circle cx="36" cy="102" r="10" fill="#2E8E68" />
-            <circle cx="78" cy="103" r="9" fill="#39AD82" />
+            <rect width="240" height="144" fill="url(#bpsSky)" />
+            <ellipse cx="48" cy="40" rx="28" ry="8" fill="#FFFFFF" fillOpacity="0.45" />
+            <ellipse cx="185" cy="36" rx="34" ry="9" fill="#FFFFFF" fillOpacity="0.4" />
+            <rect x="0" y="118" width="240" height="26" fill="#B8C7D6" />
+            <path d="M0,118 Q60,110 120,120 L120,144 L0,144 Z" fill="#5CA35C" />
+            <rect x="44" y="42" width="2.5" height="80" fill="#E2E8F0" />
+            <path d="M46.5,44 Q57,41 67,46 L67,53 Q57,49 46.5,52 Z" fill="#D63B3B" />
+            <path d="M46.5,52 Q57,49 67,53 L67,60 Q57,56 46.5,59 Z" fill="#FFFFFF" />
+            <polygon points="88,56 196,36 196,124 88,124" fill="url(#bpsFacade)" stroke="#9BB5D1" strokeWidth="1" />
+            <polygon points="196,36 232,48 232,124 196,124" fill="#BDD0E4" stroke="#9BB5D1" strokeWidth="1" />
+            <polygon points="84,56 196,32 236,46 232,52 196,40 88,61" fill="#193F70" />
+            <rect x="102" y="66" width="22" height="14" rx="1" fill="#217B91" fillOpacity="0.8" />
+            <rect x="130" y="61" width="24" height="15" rx="1" fill="#217B91" fillOpacity="0.8" />
+            <rect x="160" y="55" width="24" height="16" rx="1" fill="#217B91" fillOpacity="0.8" />
+            <rect x="102" y="86" width="22" height="14" rx="1" fill="#193F70" fillOpacity="0.8" />
+            <rect x="130" y="83" width="24" height="15" rx="1" fill="#193F70" fillOpacity="0.8" />
+            <rect x="160" y="79" width="24" height="16" rx="1" fill="#193F70" fillOpacity="0.8" />
+            <rect x="128" y="106" width="32" height="18" fill="#193F70" />
+            <rect x="122" y="103" width="44" height="4" fill="#F5BD4D" />
+            <circle cx="214" cy="70" r="8" fill="#FFFFFF" fillOpacity="0.92" />
+            <path d="M209,68 Q214,64 219,68" stroke="#0093DD" strokeWidth="2.2" fill="none" />
+            <path d="M209,71 Q214,67 219,71" stroke="#68B92E" strokeWidth="2.2" fill="none" />
+            <path d="M209,74 Q214,70 219,74" stroke="#EB891B" strokeWidth="2.2" fill="none" />
+            <circle cx="22" cy="108" r="14" fill="#39AD82" />
+            <circle cx="36" cy="114" r="10" fill="#2E8E68" />
+            <circle cx="78" cy="115" r="9" fill="#39AD82" />
           </svg>
         )}
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#0F2C59]/90 via-[#0F2C59]/45 to-transparent px-3 pb-2 pt-5">
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-8 bg-gradient-to-b from-[#0E3361] to-transparent" />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#092347]/85 via-[#092347]/35 to-transparent px-3 pb-2 pt-5">
           <p className="text-[11px] font-semibold leading-tight text-white">BPS Kabupaten Bengkulu Tengah</p>
         </div>
       </div>
@@ -453,21 +429,27 @@ export function TeraBars(props: NavProps) {
             sub ? "min-h-[38px] lg:min-h-[36px] lg:pl-9" : "min-h-[54px] lg:min-h-[42px]"
           } ${
             isActive
-              ? "bg-gradient-to-r from-[#1D8FA3] to-[#2BB5C4] font-semibold text-white shadow-[0_0_16px_rgba(43,181,196,0.5)] ring-1 ring-[#67E8F9]/60 before:absolute before:inset-y-1.5 before:left-0 before:w-1 before:rounded-r before:bg-gold"
+              ? "bg-gradient-to-r from-[#1FA8B8] to-[#0F8C9E] font-semibold text-white shadow-[0_0_16px_rgba(31,168,184,0.55)] ring-1 ring-[#67E8F9]/80"
               : "font-medium text-shell-muted hover:bg-white/10 hover:text-white"
           }`
         }
       >
-        <Icon name={i.icon} size={sub ? 16 : 19} />
-        <span className="text-center leading-tight lg:hidden">{i.short}</span>
-        <span className="hidden flex-1 truncate lg:block">{i.label}</span>
-        {!!n && (
-          <span
-            aria-label={i.path === "/kejadian" ? `${n} insiden aktif` : `${n} menunggu audit`}
-            className="absolute right-2 top-1 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-danger px-1.5 text-[11.5px] font-bold leading-none tabular-nums text-white shadow-sm lg:static"
-          >
-            {n}
-          </span>
+        {({ isActive }) => (
+          <>
+            <Icon name={i.icon} size={sub ? 16 : 19} />
+            <span className="text-center leading-tight lg:hidden">{i.short}</span>
+            <span className="hidden flex-1 truncate lg:block">{i.label}</span>
+            {n ? (
+              <span
+                aria-label={i.path === "/kejadian" ? `${n} insiden aktif` : `${n} menunggu audit`}
+                className="absolute right-2 top-1 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-danger px-1.5 text-[11.5px] font-bold leading-none tabular-nums text-white shadow-sm lg:static"
+              >
+                {n}
+              </span>
+            ) : (
+              isActive && <span aria-hidden="true" className="hidden h-1.5 w-1.5 shrink-0 rounded-full bg-[#A5F3FC] shadow-[0_0_6px_#A5F3FC] lg:block" />
+            )}
+          </>
         )}
       </NavLink>
     );
@@ -475,38 +457,56 @@ export function TeraBars(props: NavProps) {
 
   return (
     <>
-      <header className="no-print relative z-20 flex shrink-0 items-center gap-3 border-b-2 border-[#38BDF8]/80 bg-gradient-to-r from-[#0F2C59] via-[#193F70] to-[#1C6B82] px-3 py-2 pt-[max(8px,env(safe-area-inset-top))] text-white shadow-sm md:col-span-2 md:min-h-[68px] md:px-5">
+      <header className="no-print relative z-20 flex shrink-0 items-center gap-3 overflow-visible border-b-2 border-[#38BDF8] bg-gradient-to-r from-[#092347] via-[#0F3568] to-[#124B7A] px-3 py-2 pt-[max(8px,env(safe-area-inset-top))] text-white shadow-sm md:col-span-2 md:min-h-[68px] md:px-5">
+        {/* Aksen gelombang cyan-teal di bagian bawah kanan header */}
+        <svg
+          viewBox="0 0 1200 68"
+          preserveAspectRatio="none"
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 h-full w-full overflow-hidden"
+        >
+          <defs>
+            <linearGradient id="hdrWave" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stopColor="#06B6D4" stopOpacity="0" />
+              <stop offset="45%" stopColor="#06B6D4" stopOpacity="0.22" />
+              <stop offset="75%" stopColor="#10B981" stopOpacity="0.38" />
+              <stop offset="100%" stopColor="#22D3EE" stopOpacity="0.18" />
+            </linearGradient>
+          </defs>
+          <path d="M480,68 Q780,32 1020,56 T1200,48 L1200,68 Z" fill="url(#hdrWave)" />
+        </svg>
+
         {/* Identitas instansi (BPS) */}
-        <div className="hidden shrink-0 items-center gap-2.5 lg:flex">
-          <span className="inline-flex items-center rounded-md bg-white/95 px-2 py-1 shadow-sm">
-            <BpsLogo size={32} />
+        <div className="relative z-10 hidden shrink-0 items-center gap-2.5 lg:flex">
+          <span className="inline-flex items-center drop-shadow-[0_1px_4px_rgba(0,0,0,0.45)]">
+            <BpsLogo size={36} />
           </span>
           <span className="leading-tight">
-            <span className="block text-[13.5px] font-bold tracking-tight text-white">Badan Pusat Statistik</span>
-            <span className="block text-[12.5px] font-medium text-white/85">Kabupaten Bengkulu Tengah</span>
+            <span className="block text-[14px] font-bold tracking-tight text-white">Badan Pusat Statistik</span>
+            <span className="block text-[13px] font-medium text-white/90">Kabupaten Bengkulu Tengah</span>
           </span>
         </div>
-        <span aria-hidden="true" className="hidden h-9 w-px shrink-0 bg-white/30 lg:block" />
+        <span aria-hidden="true" className="relative z-10 hidden h-9 w-px shrink-0 bg-white/35 lg:block" />
 
         {/* Identitas produk (TERA Benteng) */}
-        <Link to="/beranda" aria-label="TERA Benteng, Dashboard" className="flex min-h-[44px] min-w-0 items-center gap-2.5 focus-visible:outline-white">
-          <AppLogo size={36} clearSpace />
+        <Link to="/beranda" aria-label="TERA Benteng, Dashboard" className="relative z-10 flex min-h-[44px] min-w-0 items-center gap-2.5 focus-visible:outline-white">
+          <AppLogo size={38} clearSpace />
           <span className="min-w-0 leading-tight">
-            <span className="block truncate font-head text-[20px] font-bold tracking-tight">
+            <span className="block truncate font-head text-[21px] font-bold italic tracking-tight">
               <span className="text-white">TERA </span>
-              <span className="italic text-gold">Benteng</span>
+              <span className="text-gold">Benteng</span>
             </span>
-            <span className="hidden truncate text-[12px] text-white/85 sm:block">Aplikasi Monitoring Alih Daya</span>
+            <span className="hidden truncate text-[12px] text-white/90 sm:block">Aplikasi Monitoring Alih Daya</span>
           </span>
         </Link>
 
         {/* Tagline tengah */}
-        <p className="mx-auto hidden border-l border-white/30 pl-4 text-[13.5px] italic tracking-wide text-white/90 xl:block">
+        <p className="relative z-10 mx-auto hidden border-l border-white/35 pl-4 text-[13.5px] italic tracking-wide text-white/95 xl:block">
           Terpadu &bull; Evaluatif &bull; Responsif &bull; Akuntabel
         </p>
 
         {/* Kanan: Notifikasi, Bantuan, Profil */}
-        <div className="ml-auto flex shrink-0 items-center gap-1.5 md:gap-2 xl:ml-0">
+        <div className="relative z-10 ml-auto flex shrink-0 items-center gap-1.5 md:gap-2 xl:ml-0">
           <div className="relative">
             <button
               type="button"
@@ -535,9 +535,9 @@ export function TeraBars(props: NavProps) {
               aria-label="Bantuan"
               aria-expanded={open === "help"}
               onClick={toggle("help")}
-              className="grid h-11 w-11 cursor-pointer place-items-center rounded-full hover:bg-white/15 focus-visible:outline-white"
+              className="grid h-9 w-9 cursor-pointer place-items-center rounded-full ring-1 ring-white/50 hover:bg-white/15 focus-visible:outline-white"
             >
-              <Icon name="help" size={22} />
+              <Icon name="help" size={20} />
             </button>
             {open === "help" && (
               <Popover className="right-0 top-[calc(100%+6px)]" onClose={close}>
@@ -556,7 +556,7 @@ export function TeraBars(props: NavProps) {
               onClick={toggle("account")}
               className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-md px-1.5 text-left hover:bg-white/10 focus-visible:outline-white"
             >
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gold text-sm font-bold text-shell ring-2 ring-white/40">
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gold text-sm font-bold text-shell ring-2 ring-white/60">
                 {initials(name)}
               </span>
               <span className="hidden max-w-[170px] leading-tight md:block">
@@ -574,7 +574,7 @@ export function TeraBars(props: NavProps) {
         </div>
       </header>
 
-      <aside className="no-print hidden w-[84px] shrink-0 flex-col overflow-y-auto bg-gradient-to-b from-[#11315E] via-[#193F70] to-[#13345F] text-white md:flex lg:w-[238px]">
+      <aside className="no-print hidden w-[84px] shrink-0 flex-col overflow-y-auto bg-gradient-to-b from-[#0A264A] via-[#0E3361] to-[#0B2A52] text-white md:flex lg:w-[238px]">
         <nav aria-label="Menu utama" className="flex-1 space-y-1 px-1.5 py-3 lg:px-3">
           {main.map((i) => link(i))}
           {subs.length > 0 && (

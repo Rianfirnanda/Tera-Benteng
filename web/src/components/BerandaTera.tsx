@@ -1,4 +1,4 @@
-import { lazy, Suspense, type ReactNode } from "react";
+import { lazy, Suspense, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useOfficeConfig } from "../lib/hooks/useOfficeConfig";
 import type { AttendanceLogDoc, Division, IncidentTicketDoc, UserProfileDoc, VerificationStatus, WithId } from "../lib/types";
@@ -137,7 +137,13 @@ export default function BerandaTera({ date, onDateChange, onRefresh, updatedAt, 
   const outside = attendance.length - inside;
 
   const feed = [...reports].sort((a, b) => millis(b.createdAt) - millis(a.createdAt)).slice(0, 5);
-  const evidence = [...reports].sort((a, b) => millis(b.createdAt) - millis(a.createdAt)).find((r) => r.afterPhotoRef || r.beforePhotoRef);
+  const photoReports = [...reports]
+    .sort((a, b) => millis(b.createdAt) - millis(a.createdAt))
+    .filter((r) => r.afterPhotoRef || r.beforePhotoRef)
+    .slice(0, 4);
+  const [slideIdx, setSlideIdx] = useState(0);
+  const safeSlide = photoReports.length > 0 ? slideIdx % photoReports.length : slideIdx % 3;
+  const evidence = photoReports[safeSlide] ?? null;
   const urgent = [...incidents]
     .sort((a, b) => Number(b.priority === "SOS") - Number(a.priority === "SOS") || millis(b.createdAt) - millis(a.createdAt))
     .slice(0, 5);
@@ -186,26 +192,27 @@ export default function BerandaTera({ date, onDateChange, onRefresh, updatedAt, 
         </Link>
       )}
 
-      {/* Baris 1: 4 KPI */}
+      {/* Baris 1: 4 KPI Gradien */}
       <div className="grid grid-cols-1 gap-3 @xl:grid-cols-2 @5xl:grid-cols-4 @5xl:gap-4">
         <KpiCard
           label="Kehadiran Petugas" value={`${here} / ${officers.length}`} ring={pct(here, officers.length)} icon="people" to="/rekap"
-          className="bg-shell text-white" detail={`Hadir: ${here} | Tidak Hadir: ${absent}`}
-          ringColor="#39AD82"
+          className="bg-gradient-to-br from-[#1D63B8] to-[#124280] text-white shadow-sm" detail={`Hadir: ${here} | Tidak Hadir: ${absent}`}
+          ringColor="#4ADE80"
         />
         <KpiCard
           label="Tugas Dikirim" value={`${sent} / ${total}`} ring={pct(sent, total)} icon="clipboard" to="/monitoring-tugas"
-          className="bg-success text-white" detail={`Selesai: ${done} | Proses: ${proc}`}
+          className="bg-gradient-to-br from-[#2EA56E] to-[#1B7A4E] text-white shadow-sm" detail={`Selesai: ${done} | Proses: ${proc}`}
+          ringColor="#E2FCEB"
         />
         <KpiCard
           label="Audit Tertunda" value={pendingCount} icon="search" to="/laporan-tugas"
-          className="bg-gold text-shell" dividerClass="border-shell/20" detail="Menunggu Validasi Supervisor"
-          extra={<Icon name="photo" size={40} className="opacity-70" />}
+          className="bg-gradient-to-br from-[#F5B429] to-[#D67F0E] text-white shadow-sm" dividerClass="border-white/30" detail="Menunggu Validasi Supervisor"
+          extra={<Icon name="photo" size={40} className="opacity-80" />}
         />
         <KpiCard
           label="Insiden Aktif" value={incidents.length} icon="error" to="/kejadian"
-          className="bg-danger text-white" detail={sos > 0 ? `${sos} Darurat (SOS) | Perlu Tindak Lanjut` : "Perlu Tindak Lanjut"}
-          extra={<Icon name="siren" size={40} className="opacity-80" />}
+          className="bg-gradient-to-br from-[#E03131] to-[#B01C1C] text-white shadow-sm" detail={sos > 0 ? `${sos} Darurat (SOS) | Perlu Tindak Lanjut` : "Perlu Tindak Lanjut"}
+          extra={<Icon name="siren" size={40} className="opacity-85" />}
         />
       </div>
 
@@ -316,32 +323,69 @@ export default function BerandaTera({ date, onDateChange, onRefresh, updatedAt, 
         <Panel title={<>Foto Bukti Kegiatan <span className="text-[13px] font-normal text-muted">(Terbaru)</span></>} icon="photo" right={<SeeAll to="/laporan-tugas" />}>
           {evidence ? (
             <>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="relative grid grid-cols-2 gap-3">
                 {(["Sebelum", "Sesudah"] as const).map((cap) => {
                   const ref = cap === "Sebelum" ? evidence.beforePhotoRef : evidence.afterPhotoRef;
                   return (
-                    <figure key={cap} className="relative overflow-hidden rounded-md bg-surface-2">
-                      <span className={`absolute left-2 top-2 z-10 rounded px-2 py-0.5 text-[12px] font-semibold ${cap === "Sesudah" ? "bg-success text-white" : "bg-shell text-white"}`}>{cap}</span>
+                    <figure key={cap} className="relative overflow-hidden rounded-lg border border-outline-variant bg-surface-2">
+                      <span className={`absolute left-2 top-2 z-10 rounded px-2 py-0.5 text-[11.5px] font-semibold text-white shadow-sm ${cap === "Sesudah" ? "bg-success" : "bg-shell"}`}>{cap}</span>
                       {ref ? <Photo path={ref} alt={`Foto ${cap.toLowerCase()} ${evidence.locationName}`} className="h-40" /> : (
-                        <div className="grid h-40 place-items-center px-3 text-center text-[13px] text-muted">{cap === "Sebelum" && evidence.proofMode === "AFTER_ONLY" ? "Tidak diwajibkan di titik ini" : "Tidak ada foto"}</div>
+                        <div className="grid h-40 place-items-center px-3 text-center text-[13px] text-muted">{cap === "Sebelum" && evidence.proofMode === "AFTER_ONLY" ? "Tidak diwajibkan" : "Tidak ada foto"}</div>
                       )}
+                      <figcaption className="absolute inset-x-0 bottom-0 bg-ink/75 px-2 py-1 text-[11px] font-medium tabular-nums text-white">
+                        {formatDateKey(evidence.dateKey, { weekday: undefined, year: "numeric" })}, {clock(evidence.timeLabel)} WIB
+                      </figcaption>
                     </figure>
                   );
                 })}
+                <span aria-hidden="true" className="pointer-events-none absolute left-1/2 top-1/2 z-10 grid h-7 w-7 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-[#1D63B8] text-sm font-bold text-white shadow">
+                  →
+                </span>
               </div>
-              <p className="mt-2 text-[13px] text-muted tabular-nums">{evidence.locationName} · {evidence.userName} · {formatDateKey(evidence.dateKey, { weekday: undefined, year: "numeric" })}, {clock(evidence.timeLabel)}</p>
+              <div className="mt-2.5 flex items-center justify-between gap-2">
+                <p className="truncate text-[12.5px] text-muted tabular-nums">{evidence.locationName} · {evidence.userName}</p>
+                <div className="flex items-center gap-1.5" role="tablist" aria-label="Pilih foto bukti">
+                  {photoReports.map((pr, i) => (
+                    <button
+                      key={pr.id}
+                      type="button"
+                      aria-label={`Slide ${i + 1}`}
+                      onClick={() => setSlideIdx(i)}
+                      className={`h-2 rounded-full transition-all ${i === safeSlide ? "w-5 bg-[#1D63B8]" : "w-2 bg-outline hover:bg-primary"}`}
+                    />
+                  ))}
+                </div>
+              </div>
             </>
           ) : (
             <>
-              <div className="grid grid-cols-2 gap-3" aria-label="Contoh tampilan foto sebelum dan sesudah">
+              <div className="relative grid grid-cols-2 gap-3" aria-label="Contoh tampilan foto sebelum dan sesudah">
                 {(["Sebelum", "Sesudah"] as const).map((cap) => (
-                  <div key={cap} className="relative grid h-40 place-items-center rounded-md border border-dashed border-outline bg-surface-2 text-muted">
-                    <span className={`absolute left-2 top-2 rounded px-2 py-0.5 text-[12px] font-semibold text-white ${cap === "Sesudah" ? "bg-success" : "bg-shell"}`}>{cap}</span>
+                  <div key={cap} className="relative grid h-40 place-items-center rounded-lg border border-dashed border-outline bg-surface-2 text-muted">
+                    <span className={`absolute left-2 top-2 rounded px-2 py-0.5 text-[11.5px] font-semibold text-white ${cap === "Sesudah" ? "bg-success" : "bg-shell"}`}>{cap}</span>
                     <Icon name="photo" size={34} />
+                    <span className="absolute inset-x-0 bottom-0 bg-ink/70 px-2 py-1 text-[11px] tabular-nums text-white">
+                      {formatDateKey(date, { weekday: undefined, year: "numeric" })} · Simulasi
+                    </span>
                   </div>
                 ))}
+                <span aria-hidden="true" className="pointer-events-none absolute left-1/2 top-1/2 z-10 grid h-7 w-7 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-[#1D63B8] text-sm font-bold text-white shadow">
+                  →
+                </span>
               </div>
-              <p className="mt-2 flex flex-wrap items-center gap-2 text-[13px] text-muted">Belum ada foto bukti pada tanggal ini. <SimBadge /></p>
+              <div className="mt-2.5 flex items-center justify-between gap-2">
+                <p className="flex items-center gap-2 text-[12.5px] text-muted">Belum ada foto bukti pada tanggal ini. <SimBadge /></p>
+                <div className="flex items-center gap-1.5" aria-hidden="true">
+                  {[0, 1, 2].map((i) => (
+                    <button
+                      key={i}
+                      type="button"
+                      onClick={() => setSlideIdx(i)}
+                      className={`h-2 rounded-full transition-all ${i === safeSlide ? "w-5 bg-[#1D63B8]" : "w-2 bg-outline"}`}
+                    />
+                  ))}
+                </div>
+              </div>
             </>
           )}
         </Panel>
