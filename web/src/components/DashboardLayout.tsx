@@ -8,7 +8,7 @@ import { useCollection } from "../lib/hooks/useCollection";
 import { COLLECTIONS, type ExecutionLogDoc, type IncidentTicketDoc } from "../lib/types";
 import { NAV_ITEMS } from "../nav";
 import Icon from "./Icon";
-import { BpsBars, KlasikBars, TeraBars } from "./NavBars";
+import { TeraBars } from "./NavBars";
 
 function getBrowserNotifPermission(): NotificationPermission | "unsupported" {
   if (typeof window === "undefined" || !("Notification" in window)) return "unsupported";
@@ -33,11 +33,11 @@ function showBrowserNotification(title: string, body: string, tag: string) {
   }
 }
 
-/** Letak menu tiap tema terhadap isi halaman. */
+/** Semua tema (Tera / BPS / Klasik) menggunakan kerangka Header + Sidebar 9 menu Brand Guideline. */
 const FRAME = {
   tera: { Bars: TeraBars, className: "md:grid md:grid-cols-[auto_minmax(0,1fr)] md:grid-rows-[auto_minmax(0,1fr)]" },
-  bps: { Bars: BpsBars, className: "md:flex-row" },
-  klasik: { Bars: KlasikBars, className: "md:grid md:grid-cols-[auto_minmax(0,1fr)] md:grid-rows-[auto_minmax(0,1fr)]" },
+  bps: { Bars: TeraBars, className: "md:grid md:grid-cols-[auto_minmax(0,1fr)] md:grid-rows-[auto_minmax(0,1fr)]" },
+  klasik: { Bars: TeraBars, className: "md:grid md:grid-cols-[auto_minmax(0,1fr)] md:grid-rows-[auto_minmax(0,1fr)]" },
 };
 
 /** Diingat supaya pertanyaan notifikasi tidak muncul terus. */
