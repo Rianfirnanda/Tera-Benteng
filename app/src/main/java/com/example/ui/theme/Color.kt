@@ -17,7 +17,7 @@ val LightColors = lightColorScheme(
     onSecondary = Color(0xFFFFFFFF),
     secondaryContainer = Color(0xFFDFF0F3),
     onSecondaryContainer = Color(0xFF0F4453),
-    background = Color(0xFFF3F6FA),
+    background = Color(0xFFEEF3F9),
     onBackground = Color(0xFF14263D),
     surface = Color(0xFFFFFFFF),
     onSurface = Color(0xFF14263D),
@@ -82,9 +82,9 @@ data class StatusColors(
 )
 
 val LightStatusColors = StatusColors(
-    success = Color(0xFF1E7F5B),
-    successContainer = Color(0xFFE0F4EC),
-    successText = Color(0xFF17664A),
+    success = Color(0xFF167F33),
+    successContainer = Color(0xFFDDF5E0),
+    successText = Color(0xFF12672B),
     warningContainer = Color(0xFFFDEFDC),
     warningText = Color(0xFF8A4A00),
     dangerText = Color(0xFFA31116),
@@ -93,9 +93,9 @@ val LightStatusColors = StatusColors(
 )
 
 val DarkStatusColors = StatusColors(
-    success = Color(0xFF1E7F5B),
-    successContainer = Color(0xFF123D2E),
-    successText = Color(0xFF7FD9B6),
+    success = Color(0xFF167F33),
+    successContainer = Color(0xFF12401F),
+    successText = Color(0xFF86DD98),
     warningContainer = Color(0xFF3B290D),
     warningText = Color(0xFFFFC98A),
     dangerText = Color(0xFFFFA4A0),

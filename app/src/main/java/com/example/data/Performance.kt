@@ -4,7 +4,8 @@ package com.example.data
 data class WorkRecords(
     val presentDays: Set<String> = emptySet(),
     val shifts: List<ShiftScheduleItem> = emptyList(),
-    val reports: List<ExecutionLogItem> = emptyList()
+    val reports: List<ExecutionLogItem> = emptyList(),
+    val incidents: List<IncidentTicket> = emptyList()
 )
 
 /** Satu ukuran kinerja: [done] dari [total]. Tanpa data, nilainya null dan tidak ikut dihitung. */
@@ -13,16 +14,23 @@ data class Measure(val done: Int, val total: Int) {
 }
 
 /**
- * Kinerja pribadi sebulan. Cara hitungnya sama dengan rekap web, kecuali penanganan kejadian
- * yang merupakan nilai tim, sehingga bobot tiga ukuran sisanya dibagi ulang.
+ * Kinerja pribadi sebulan dengan bobot dari dokumen rancangan: kehadiran 25, SOP 35, kualitas 25, respons 15.
+ * Ukuran tanpa data tidak dihitung dan bobotnya dibagi ke ukuran lain. Respons di sini hanya dari kejadian
+ * yang dilaporkan petugas itu sendiri; web memakai kejadian seluruh tim.
  */
-data class Performance(val attendance: Measure, val sop: Measure, val quality: Measure) {
+data class Performance(val attendance: Measure, val sop: Measure, val quality: Measure, val response: Measure) {
     val score: Float?
         get() {
-            val parts = listOf(attendance to 25, sop to 35, quality to 25).mapNotNull { (m, w) -> m.ratio?.let { it to w } }
+            val parts = listOf(attendance to 25, sop to 35, quality to 25, response to 15).mapNotNull { (m, w) -> m.ratio?.let { it to w } }
             // Kehadiran saja belum menggambarkan hasil kerja.
             if (sop.ratio == null || parts.isEmpty()) return null
             return parts.sumOf { (r, w) -> (r * w).toDouble() }.toFloat() / parts.sumOf { it.second }
+        }
+
+    val rating: String
+        get() = when (val s = score) {
+            null -> "Belum ada laporan"
+            else -> if (s >= 0.9f) "Sangat baik" else if (s >= 0.8f) "Baik" else if (s >= 0.7f) "Cukup" else "Perlu ditingkatkan"
         }
 
     companion object {
@@ -37,7 +45,9 @@ data class Performance(val attendance: Measure, val sop: Measure, val quality: M
             return Performance(
                 attendance = Measure(days.count { it in records.presentDays }, expected),
                 sop = Measure(mine.sumOf { it.checklistDone }, mine.sumOf { it.checklistTotal }),
-                quality = Measure(accepted, accepted + rejected)
+                quality = Measure(accepted, accepted + rejected),
+                response = records.incidents.filter { it.createdAtMillis > 0 && WorkTime.dateKey(it.createdAtMillis).startsWith(month) }
+                    .let { mineToo -> Measure(mineToo.count { it.isResolved }, mineToo.size) }
             )
         }
     }

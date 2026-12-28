@@ -308,7 +308,7 @@ service cloud.firestore {
         ])
         && d.keys().hasOnly([
           'pelaporUid', 'pelaporNama', 'title', 'location', 'priority',
-          'description', 'reportedAt', 'resolved', 'photoRef', 'gpsLabel',
+          'description', 'reportedAt', 'resolved', 'photoRef', 'photoRef2', 'gpsLabel',
           'picName', 'assignedAt', 'resolvedAt', 'createdAt', 'updatedAt'
         ])
         && d.pelaporUid is string && d.pelaporUid.size() >= 1 && d.pelaporUid.size() <= 128
@@ -320,6 +320,7 @@ service cloud.firestore {
         && d.reportedAt is string && d.reportedAt.size() >= 3 && d.reportedAt.size() <= 50
         && d.resolved is bool
         && isOptionalString(d, 'photoRef', 500)
+        && isOptionalString(d, 'photoRef2', 500)
         && isOptionalString(d, 'gpsLabel', 120)
         && isOptionalString(d, 'picName', 140)
         && (!('assignedAt' in d) || d.assignedAt is timestamp)

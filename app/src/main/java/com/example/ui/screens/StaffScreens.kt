@@ -1,5 +1,11 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.material.icons.automirrored.rounded.Assignment
+import androidx.compose.material.icons.rounded.FactCheck
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material.icons.rounded.QrCode2
+import androidx.compose.material.icons.rounded.Warning
 import com.example.ui.components.LoadingBlock
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -89,8 +95,6 @@ fun StaffHomeScreen(
     reports: List<ExecutionLogItem>?,
     incidents: List<IncidentTicket>?,
     waitingAccounts: Int,
-    unread: Int,
-    onOpenNotifications: () -> Unit,
     onOpenReports: () -> Unit,
     onOpenPeople: () -> Unit,
     onOpenIncidents: () -> Unit,
@@ -104,7 +108,7 @@ fun StaffHomeScreen(
     val newAccounts = if (user.isManager) waitingAccounts else 0
     Page {
         item {
-            HomeHeader(user, unread, onOpenNotifications) {
+            HomeHeader(user) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     HeaderFigure(
@@ -128,6 +132,14 @@ fun StaffHomeScreen(
                 }
             }
         }
+        item {
+            Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                QuickAction("Cek\nLaporan", Icons.Rounded.FactCheck, onOpenReports, filled = true)
+                QuickAction("Data\nPetugas", Icons.Rounded.Groups, onOpenPeople)
+                QuickAction("Insiden\n/ SOS", Icons.Rounded.Warning, onOpenIncidents, tint = SipantauThemeTokens.status.dangerText)
+                QuickAction("Kirim\nInfo", Icons.Rounded.Campaign, onAnnounce, Modifier.testTag("announce"))
+            }
+        }
         items(sos, key = { it.id }) { t ->
             FlatCard(containerColor = sosRed, onClick = onOpenIncidents) {
                 Text("Darurat: ${t.title}", color = Color.White, style = MaterialTheme.typography.titleLarge)
@@ -144,9 +156,6 @@ fun StaffHomeScreen(
         if (latest.isNotEmpty()) {
             item { SectionHeader("Laporan terbaru") }
             groupedItems(latest, key = { it.id }, onClick = { onOpenReport(it) }) { ReportRow(it) }
-        }
-        item {
-            SecondaryFlatButton("Kirim pengumuman", onClick = onAnnounce, leadingIcon = Icons.Rounded.Campaign, modifier = Modifier.padding(top = 8.dp).testTag("announce"))
         }
     }
 }
@@ -209,7 +218,7 @@ fun StaffReportsScreen(
     }
     val list = reports?.filter { !onlyPending || it.verificationStatus == VerificationStatus.PENDING }
     Page {
-        item { ScreenTitle("Laporan") }
+        item { ScreenTitle("Laporan", icon = Icons.AutoMirrored.Rounded.Assignment) }
         item {
             val n = reports.orEmpty().count { it.verificationStatus == VerificationStatus.PENDING }
             Choices(listOf(true to "Perlu dicek ($n)", false to "7 hari terakhir"), onlyPending, { onlyPending = it })
@@ -291,7 +300,7 @@ fun StaffPeopleScreen(
     }
     val (waiting, inactive) = otherAccounts.partition { it.isPending }
     Page {
-        item { ScreenTitle("Petugas") }
+        item { ScreenTitle("Petugas", icon = Icons.Rounded.Groups) }
         if (isManager && waiting.isNotEmpty()) {
             item { SectionHeader("Menunggu persetujuan") }
             items(waiting, key = { it.userId }) { u ->
@@ -399,7 +408,7 @@ fun StaffIncidentsScreen(
     var confirm by remember { mutableStateOf<IncidentTicket?>(null) }
     val (closed, open) = incidents.orEmpty().partition { it.isResolved }
     Page {
-        item { ScreenTitle("Kejadian") }
+        item { ScreenTitle("Insiden / SOS", icon = Icons.Rounded.Warning, color = SipantauThemeTokens.status.sosRed) }
         if (incidents == null) item { Loading() }
         else if (open.isEmpty()) item { EmptyText("Tidak ada kejadian yang perlu ditangani") }
         items(open, key = { it.id }) { t ->
@@ -434,7 +443,7 @@ fun AnnounceScreen(
     var division by rememberSaveable { mutableStateOf<Division?>(null) }
     var urgent by rememberSaveable { mutableStateOf(false) }
     Page {
-        item { ScreenTitle("Kirim pengumuman", onBack = onBack) }
+        item { ScreenTitle("Kirim Pengumuman", onBack = onBack, icon = Icons.Rounded.Campaign) }
         item { Choices(listOf(null to "Semua", Division.CLEANING to "Cleaning", Division.SECURITY to "Security"), division, { division = it }) }
         item { FormField("Judul", title, { title = it }) }
         item { FormField("Isi", body, { body = it }, maxLength = 500, minLines = 4) }
@@ -456,7 +465,7 @@ fun AnnounceScreen(
 @Composable
 fun CheckpointListScreen(checkpoints: List<CheckpointTask>?, onAdd: () -> Unit, onBack: () -> Unit) {
     Page {
-        item { ScreenTitle("Titik QR", onBack = onBack) }
+        item { ScreenTitle("Titik QR", onBack = onBack, icon = Icons.Rounded.QrCode2) }
         item { PrimaryFlatButton("Tambah titik", onClick = onAdd, modifier = Modifier.testTag("add_checkpoint")) }
         item { Text("Stiker QR dicetak dari web.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
         if (checkpoints == null) item { Loading() }
@@ -489,7 +498,7 @@ fun AddCheckpointScreen(
     var gpsNote by remember { mutableStateOf<String?>(null) }
     var reading by remember { mutableStateOf(false) }
     Page {
-        item { ScreenTitle("Tambah titik QR", onBack = onBack) }
+        item { ScreenTitle("Tambah Titik QR", onBack = onBack, icon = Icons.Rounded.QrCode2) }
         item { FormField("Nama ruangan / titik", title, { title = it }) }
         item { FormField("Lantai / area", area, { area = it }) }
         item {

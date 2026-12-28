@@ -1,11 +1,15 @@
 package com.example.ui.components
 
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.HorizontalDivider
@@ -86,16 +90,15 @@ import com.example.ui.theme.SipantauThemeTokens
 fun FlatCard(
     modifier: Modifier = Modifier,
     containerColor: Color = MaterialTheme.colorScheme.surface,
-    borderColor: Color = MaterialTheme.colorScheme.outlineVariant,
     onClick: (() -> Unit)? = null,
     contentPadding: PaddingValues = PaddingValues(16.dp),
     content: @Composable ColumnScope.() -> Unit
 ) {
     val shape = MaterialTheme.shapes.large
-    val border = if (containerColor == MaterialTheme.colorScheme.surface) BorderStroke(1.dp, borderColor) else null
+    val lift = if (containerColor == MaterialTheme.colorScheme.surface) 2.dp else 0.dp
     val body: @Composable () -> Unit = { Column(Modifier.padding(contentPadding), content = content) }
-    if (onClick != null) Surface(onClick, modifier.fillMaxWidth(), shape = shape, color = containerColor, border = border, content = body)
-    else Surface(modifier.fillMaxWidth(), shape = shape, color = containerColor, border = border, content = body)
+    if (onClick != null) Surface(onClick, modifier.fillMaxWidth(), shape = shape, color = containerColor, shadowElevation = lift, content = body)
+    else Surface(modifier.fillMaxWidth(), shape = shape, color = containerColor, shadowElevation = lift, content = body)
 }
 
 /** Satu baris daftar, rata dengan tepi halaman. [inset] dipakai di dalam kotak. */
@@ -209,32 +212,23 @@ fun PrimaryFlatButton(
     containerColor: Color = MaterialTheme.colorScheme.primary,
     contentColor: Color = MaterialTheme.colorScheme.onPrimary
 ) {
-    Button(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = 52.dp),
-        shape = MaterialTheme.shapes.medium,
-        colors = ButtonDefaults.buttonColors(
-            containerColor = containerColor,
-            contentColor = contentColor
-        ),
-        elevation = ButtonDefaults.buttonElevation(
-            defaultElevation = 0.dp,
-            pressedElevation = 0.dp,
-            disabledElevation = 0.dp
-        )
+    val scheme = MaterialTheme.colorScheme
+    Surface(
+        onClick = onClick, enabled = enabled, modifier = modifier.fillMaxWidth(), shape = MaterialTheme.shapes.medium,
+        color = if (enabled) containerColor else scheme.surfaceVariant, contentColor = if (enabled) contentColor else scheme.onSurfaceVariant,
+        shadowElevation = if (enabled) 3.dp else 0.dp
     ) {
-        if (leadingIcon != null) {
-            Icon(
-                imageVector = leadingIcon,
-                contentDescription = null,
-                modifier = Modifier.size(20.dp)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
+        Row(
+            Modifier.then(if (enabled) Modifier.background(sheen(containerColor)) else Modifier).heightIn(min = 54.dp).padding(horizontal = 16.dp, vertical = 8.dp)
+                .semantics { role = Role.Button },
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center
+        ) {
+            if (leadingIcon != null) {
+                Icon(leadingIcon, contentDescription = null, modifier = Modifier.size(24.dp))
+                Spacer(Modifier.width(10.dp))
+            }
+            Text(text, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
         }
-        Text(text = text, style = MaterialTheme.typography.labelLarge)
     }
 }
 
@@ -282,13 +276,14 @@ fun FlatProgressBar(
     progress: Float,
     modifier: Modifier = Modifier,
     trackColor: Color = SipantauThemeTokens.status.surface2,
-    indicatorColor: Color = SipantauThemeTokens.status.success
+    indicatorColor: Color = SipantauThemeTokens.status.success,
+    height: Dp = 8.dp
 ) {
     val clamped = progress.coerceIn(0f, 1f)
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .height(6.dp)
+            .height(height)
             .clip(CircleShape)
             .background(trackColor)
     ) {
@@ -322,31 +317,13 @@ fun VerificationStatusChip(status: VerificationStatus, modifier: Modifier = Modi
     StatusChip(status.label, icon, tone, modifier)
 }
 
-/** Kepala halaman navy. Dengan [onBack] menjadi layar turunan. Dipakai di dalam isi yang berjarak 16 dp dari tepi. */
-@Composable
-fun ScreenTitle(title: String, onBack: (() -> Unit)? = null, color: Color = SipantauThemeTokens.status.brand) {
-    Row(
-        Modifier.fullBleed().fillMaxWidth().background(color).fortBackdrop().heightIn(min = 64.dp)
-            .padding(start = if (onBack == null) 16.dp else 4.dp, end = 16.dp, top = 8.dp, bottom = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        if (onBack != null) {
-            IconButton(onClick = onBack, modifier = Modifier.testTag("back")) {
-                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Kembali", tint = Color.White)
-            }
-        }
-        Text(title, Modifier.weight(1f).padding(end = 12.dp).semantics { heading() }, style = MaterialTheme.typography.headlineMedium, color = Color.White)
-        TeraLogo(36.dp)
-    }
-}
-
 @Composable
 fun NotificationBell(count: Int, onClick: () -> Unit) {
     IconButton(onClick = onClick, modifier = Modifier.testTag("header_notifications_button")) {
         BadgedBox(badge = { if (count > 0) Badge { Text(if (count > 99) "99+" else "$count") } }) {
             Icon(
                 Icons.Rounded.Notifications,
-                contentDescription = if (count > 0) "Pengumuman, $count belum dibaca" else "Pengumuman"
+                contentDescription = if (count > 0) "Notifikasi, $count belum dibaca" else "Notifikasi"
             )
         }
     }
@@ -455,7 +432,8 @@ fun SubmitButton(
     onSuccess: () -> Unit,
     modifier: Modifier = Modifier,
     containerColor: Color = MaterialTheme.colorScheme.primary,
-    contentColor: Color = if (containerColor == MaterialTheme.colorScheme.primary) MaterialTheme.colorScheme.onPrimary else Color.White
+    contentColor: Color = if (containerColor == MaterialTheme.colorScheme.primary) MaterialTheme.colorScheme.onPrimary else Color.White,
+    icon: ImageVector? = null
 ) {
     val scope = rememberCoroutineScope()
     var sending by remember { mutableStateOf(false) }
@@ -465,6 +443,7 @@ fun SubmitButton(
         if (sending && uploadProgress != null) FlatProgressBar(uploadProgress, indicatorColor = MaterialTheme.colorScheme.primary)
         PrimaryFlatButton(
             text = if (sending) "Mengirim..." else text,
+            leadingIcon = if (sending) null else icon,
             enabled = enabled && !sending,
             containerColor = containerColor,
             contentColor = contentColor,
@@ -478,5 +457,30 @@ fun SubmitButton(
                 }
             }
         )
+    }
+}
+
+/** Kotak pilihan bertanda panah; daftarnya terbuka di bawah kotak. */
+@Composable
+fun <T> Picker(label: String, selected: T, options: List<Pair<T, String>>, onSelect: (T) -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null) {
+    var open by remember { mutableStateOf(false) }
+    val scheme = MaterialTheme.colorScheme
+    Box(modifier) {
+        Surface(
+            onClick = { open = true }, shape = MaterialTheme.shapes.medium, color = scheme.surface, border = BorderStroke(1.dp, scheme.outline),
+            modifier = Modifier.fillMaxWidth().semantics { role = Role.DropdownList }
+        ) {
+            Row(Modifier.heightIn(min = 52.dp).padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (icon != null) Icon(icon, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(20.dp))
+                Column(Modifier.weight(1f)) {
+                    if (label.isNotEmpty()) Text(label, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+                    Text(options.firstOrNull { it.first == selected }?.second.orEmpty(), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = null)
+            }
+        }
+        DropdownMenu(open, onDismissRequest = { open = false }) {
+            options.forEach { (value, text) -> DropdownMenuItem(text = { Text(text) }, onClick = { open = false; onSelect(value) }) }
+        }
     }
 }

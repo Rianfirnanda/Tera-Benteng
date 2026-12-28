@@ -45,7 +45,6 @@ fun LastCrashDiagnosticCard(
     val currentReport = report ?: return
 
     FlatCard(
-        borderColor = MaterialTheme.colorScheme.error.copy(alpha = 0.45f),
         modifier = modifier.testTag("last_crash_card")
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

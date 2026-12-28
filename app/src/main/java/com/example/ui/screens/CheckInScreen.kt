@@ -1,42 +1,47 @@
 package com.example.ui.screens
 
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.MyLocation
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.RadioButtonChecked
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Straighten
+import androidx.compose.material.icons.rounded.TaskAlt
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.graphics.SolidColor
+import com.example.data.CheckpointTask
+import com.example.data.TaskStatus
+import com.example.data.WorkTime
+import com.example.ui.components.FlatCard
+import com.example.ui.components.InfoRow
+import com.example.ui.components.MapPoint
+import com.example.ui.components.SiteMap
+import com.example.ui.components.StatusPill
+import com.example.ui.components.StatusTone
+import com.example.ui.components.sheen
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.automirrored.rounded.Assignment
 import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import com.example.data.OfficeConfig
-import com.example.ui.components.GroupRow
 import com.example.ui.components.MessageBox
 import com.example.ui.components.SectionPanel
-import kotlin.math.cos
-import kotlin.math.hypot
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.LocationOff
@@ -67,7 +72,7 @@ import kotlinx.coroutines.launch
 import java.io.File
 
 /** Yang perlu dilihat petugas sebelum menutup shift. */
-data class DaySummary(val checkIn: String, val done: Int, val total: Int, val remaining: List<String>)
+data class DaySummary(val officer: String, val shift: String, val tasks: List<CheckpointTask>)
 
 @Composable
 fun CheckInScreen(
@@ -101,116 +106,122 @@ fun CheckInScreen(
     LaunchedEffect(Unit) { locate() }
 
     val problem = SipantauSessionViewModel.gpsProblem(gps)
-    val action = if (leaving == null) "Absen masuk" else "Absen pulang"
-    Page {
-        item { ScreenTitle(action, onBack = onBack) }
-        if (leaving != null) item {
-            SectionPanel("Ringkasan hari ini", Icons.AutoMirrored.Rounded.Assignment, contentPadding = PaddingValues(0.dp)) {
-                GroupRow(showDivider = true, inset = 16.dp) {
-                    Text("Absen masuk", Modifier.weight(1f)); Text(leaving.checkIn, style = MaterialTheme.typography.titleMedium)
-                }
-                GroupRow(showDivider = false, inset = 16.dp) {
-                    Text("Tugas selesai", Modifier.weight(1f)); Text("${leaving.done} dari ${leaving.total}", style = MaterialTheme.typography.titleMedium)
-                }
+    val place: @Composable () -> Unit = {
+        if (searching) Row(verticalAlignment = Alignment.CenterVertically) {
+            CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
+            Text("Mencari lokasi...", Modifier.padding(start = 12.dp))
+        } else if (problem != null) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Icon(Icons.Rounded.LocationOff, null, tint = status.dangerText, modifier = Modifier.size(24.dp))
+                Text(problem, style = MaterialTheme.typography.titleMedium, color = status.dangerText)
             }
+            SecondaryFlatButton("Cari lokasi lagi", onClick = locate, contentColor = status.dangerText)
         }
-        if (leaving != null && leaving.remaining.isNotEmpty()) item {
-            MessageBox("Belum selesai: ${leaving.remaining.joinToString(", ")}", danger = false)
-        }
-        item {
-            SectionPanel("Lokasi", Icons.Rounded.LocationOn) {
-                if (gps.hasFix && !searching) GeofenceMap(gps, Modifier.padding(bottom = 12.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    when {
-                        searching -> CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 3.dp)
-                        problem == null -> Icon(Icons.Rounded.CheckCircle, null, tint = status.successText, modifier = Modifier.size(24.dp))
-                        else -> Icon(Icons.Rounded.LocationOff, null, tint = status.dangerText, modifier = Modifier.size(24.dp))
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    Column {
-                        Text(
-                            when {
-                                searching -> "Mencari lokasi..."
-                                problem == null -> "Anda di area kantor"
-                                else -> problem
-                            },
-                            style = MaterialTheme.typography.titleMedium,
-                            color = if (problem != null && !searching) status.dangerText else MaterialTheme.colorScheme.onSurface
-                        )
-                        if (!searching && problem == null) Text(
-                            "${gps.distanceMeters} m dari titik kantor", style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-                if (!searching && problem != null) {
-                    Spacer(Modifier.height(12.dp))
-                    SecondaryFlatButton("Cari lokasi lagi", onClick = locate, contentColor = status.dangerText)
-                }
-            }
-        }
-        item {
-            PhotoField("Swafoto", selfie, "selfie", selfie = true) { file ->
+    }
+    val valid = !searching && problem == null
+    val map: @Composable (Modifier, Int) -> Unit = { modifier, height ->
+        if (gps.hasFix && !searching) SiteMap(
+            MapPoint(OfficeConfig.activeLat, OfficeConfig.activeLng),
+            "Posisi Anda ${gps.distanceMeters} meter dari kantor, batas ${OfficeConfig.activeRadiusMeters.toInt()} meter",
+            modifier, height.dp, radiusMeters = OfficeConfig.activeRadiusMeters,
+            you = MapPoint(gps.latitude, gps.longitude, color = if (valid) status.success else status.sosRed), startZoom = 19
+        )
+    }
+    val photo: @Composable () -> Unit = {
+        SectionPanel("Foto Selfie (Verifikasi)", Icons.Rounded.CameraAlt, contentPadding = PaddingValues(12.dp)) {
+            PhotoField("", selfie, "selfie", selfie = true) { file ->
                 scope.launch {
                     selfie = onSelfie(file)
                     if (selfie == null) onError("Foto gagal diproses. Ambil ulang.")
                 }
             }
         }
-        item {
-            SubmitButton(
-                text = action,
-                enabled = problem == null && !searching && selfie != null,
-                uploadProgress = uploadProgress,
-                containerColor = status.gold,
-                contentColor = status.onGold,
-                onSubmit = { onSubmit(selfie.orEmpty()) },
-                onSuccess = onBack
-            )
-        }
     }
-}
-
-/** Denah sederhana: lingkaran batas absen, titik kantor di tengah, dan posisi pengguna menurut GPS. */
-@Composable
-private fun GeofenceMap(gps: LiveGpsReading, modifier: Modifier = Modifier) {
-    val status = SipantauThemeTokens.status
-    val scheme = MaterialTheme.colorScheme
-    val ok = gps.isInsideGeofence && !gps.isMockDetected
-    val you = if (ok) status.success else status.sosRed
-    val radius = OfficeConfig.activeRadiusMeters.coerceAtLeast(1.0)
-    val east = (gps.longitude - OfficeConfig.activeLng) * 111_320 * cos(Math.toRadians(OfficeConfig.activeLat)) / radius
-    val north = (gps.latitude - OfficeConfig.activeLat) * 110_540 / radius
-    // Posisi yang jauh tetap digambar di tepi, searah dengan arah sebenarnya.
-    val pull = 1.35 / maxOf(1.35, hypot(east, north))
-    Box(
-        modifier.fillMaxWidth().height(168.dp).clip(MaterialTheme.shapes.medium).background(scheme.primaryContainer)
-            .semantics { contentDescription = "Posisi Anda ${gps.distanceMeters} meter dari kantor, batas ${radius.toInt()} meter" }
-    ) {
-        Canvas(Modifier.fillMaxSize()) {
-            val r = size.minDimension * 0.34f
-            drawCircle(scheme.surface, r)
-            drawCircle(scheme.primary, r, style = Stroke(2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 5.dp.toPx()))))
-            val spot = center + Offset((east * pull).toFloat() * r, -(north * pull).toFloat() * r)
-            drawRoundRect(status.brand, center - Offset(9.dp.toPx(), 9.dp.toPx()), Size(18.dp.toPx(), 18.dp.toPx()), CornerRadius(4.dp.toPx()))
-            drawCircle(Color.White, 10.dp.toPx(), spot)
-            drawCircle(you, 7.dp.toPx(), spot)
-        }
-        Column(Modifier.align(Alignment.BottomStart).padding(12.dp)) {
-            MapKey(status.brand, "Kantor", RoundedCornerShape(3.dp))
-            MapKey(you, "Anda", CircleShape)
-        }
-        Text(
-            "Batas ${radius.toInt()} m", Modifier.align(Alignment.BottomEnd).padding(12.dp),
-            style = MaterialTheme.typography.labelSmall, color = scheme.onPrimaryContainer
+    val submit: @Composable (String) -> Unit = { text ->
+        SubmitButton(
+            text = text, enabled = valid && selfie != null, uploadProgress = uploadProgress, icon = Icons.Rounded.Check,
+            containerColor = status.gold, contentColor = status.onGold,
+            onSubmit = { onSubmit(selfie.orEmpty()) }, onSuccess = onBack
         )
     }
+    val validPill: @Composable () -> Unit = { if (valid) StatusPill("Dalam Area", StatusTone.SUCCESS, icon = Icons.Rounded.Check) }
+
+    if (leaving == null) Page {
+        item { ScreenTitle("Absensi Petugas", onBack, icon = Icons.AutoMirrored.Rounded.Assignment, plain = true) }
+        item {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(Modifier.weight(1f)) { StepTab("Check-in", active = true) }
+                Box(Modifier.weight(1f)) { StepTab("Check-out", active = false) }
+            }
+        }
+        item {
+            SectionPanel("Validasi Lokasi (Geofence)", Icons.Rounded.MyLocation, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp)) {
+                if (valid) {
+                    InfoRow(Icons.Rounded.LocationOn, "Lokasi Anda", "Dalam Area Kantor", valueColor = status.successText)
+                    InfoRow(Icons.Rounded.RadioButtonChecked, "Radius", "${OfficeConfig.activeRadiusMeters.toInt()} meter")
+                    InfoRow(Icons.Rounded.Straighten, "Jarak Saat Ini", "± ${gps.distanceMeters} meter", last = true)
+                } else Box(Modifier.padding(vertical = 12.dp)) { place() }
+            }
+        }
+        item { map(Modifier, 210) }
+        item { photo() }
+        item { submit("Simpan Absensi Check-in") }
+    } else Page {
+        val (done, rest) = leaving.tasks.partition { it.status == TaskStatus.DONE }
+        item { ScreenTitle("Check-out (Selesai Shift)", onBack, icon = Icons.AutoMirrored.Rounded.Logout, subtitle = "Konfirmasi akhir kegiatan hari ini", plain = true) }
+        item {
+            FlatCard(contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp)) {
+                InfoRow(Icons.Rounded.CalendarMonth, "Tanggal", WorkTime.fullDate())
+                InfoRow(Icons.Rounded.Person, "Petugas", leaving.officer)
+                if (leaving.shift.isNotBlank()) InfoRow(Icons.Rounded.Schedule, "Shift", leaving.shift)
+                InfoRow(
+                    Icons.Rounded.TaskAlt, "Tugas Selesai", "${done.size} dari ${leaving.tasks.size} tugas", last = true,
+                    valueColor = if (rest.isEmpty()) status.successText else status.warningText
+                )
+            }
+        }
+        item {
+            SectionPanel("Lokasi Check-out (GPS)", Icons.Rounded.LocationOn, contentPadding = PaddingValues(12.dp)) {
+                if (!valid) place()
+                map(Modifier.padding(top = if (valid) 0.dp else 12.dp), 170)
+                if (valid) {
+                    Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Jarak ke titik kantor ± ${gps.distanceMeters} meter", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                        validPill()
+                    }
+                    gps.accuracyMeters?.let { Text("Akurasi GPS ± ${it.toInt()} meter", style = MaterialTheme.typography.bodySmall) }
+                }
+            }
+        }
+        if (done.isNotEmpty()) item {
+            SectionPanel("Ringkasan Kegiatan Hari Ini", Icons.Rounded.TaskAlt, contentPadding = PaddingValues(horizontal = 14.dp)) {
+                done.forEachIndexed { i, t ->
+                    Row(Modifier.padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Icon(Icons.Rounded.CheckCircle, null, tint = status.success, modifier = Modifier.size(20.dp))
+                        Text(t.title, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                        Text(t.completedAt.orEmpty(), style = MaterialTheme.typography.bodySmall)
+                    }
+                    if (i < done.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                }
+            }
+        }
+        if (rest.isNotEmpty()) item { MessageBox("Belum selesai: ${rest.joinToString(", ") { it.title }}", danger = false) }
+        item { photo() }
+        item { submit("Selesai & Check-out") }
+    }
 }
 
+/** Dua langkah absen; yang sedang dikerjakan berwarna hijau. */
 @Composable
-private fun MapKey(color: Color, label: String, shape: Shape) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Box(Modifier.size(10.dp).background(color, shape))
-        Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimaryContainer)
+private fun StepTab(label: String, active: Boolean) {
+    val scheme = MaterialTheme.colorScheme
+    val fg = if (active) Color.White else scheme.onSurfaceVariant
+    Row(
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium)
+            .background(if (active) sheen(SipantauThemeTokens.status.success) else SolidColor(scheme.surfaceVariant)).heightIn(min = 46.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
+    ) {
+        Icon(if (active) Icons.Rounded.Check else Icons.AutoMirrored.Rounded.Logout, contentDescription = null, tint = fg, modifier = Modifier.size(20.dp))
+        Text(label, style = MaterialTheme.typography.labelMedium, color = fg)
     }
 }

@@ -1,5 +1,14 @@
 package com.example
 
+import com.example.data.GuestLogEntry
+import com.example.data.GuestStatus
+import com.example.data.IncidentPriority
+import com.example.data.IncidentTicket
+import com.example.data.buildNotices
+import com.example.ui.components.tileMeters
+import com.example.ui.components.worldTile
+import com.example.ui.screens.guestLogCsv
+import org.junit.Assert.assertTrue
 import com.example.data.Division
 import com.example.data.ExecutionLogItem
 import com.example.data.Performance
@@ -45,6 +54,39 @@ class PerformanceTest {
         assertEquals(10 to 12, p.sop.done to p.sop.total)
         assertEquals(1 to 2, p.quality.done to p.quality.total)
         assertEquals((0.75f * 25 + 10f / 12 * 35 + 0.5f * 25) / 85, p.score!!, 0.0001f)
+    }
+
+    @Test
+    fun `respons dihitung dari kejadian yang dilaporkan bulan itu`() {
+        fun ticket(day: String, done: Boolean) = IncidentTicket(day, "", "", IncidentPriority.HIGH, "", "", done, createdAtMillis = WorkTime.millisOfIso("${day}T05:00:00.000Z")!!)
+        val p = Performance.of(WorkRecords(incidents = listOf(ticket("2026-12-02", true), ticket("2026-12-03", false), ticket("2026-11-03", false))), "2026-12", "2026-12-04")
+        assertEquals(1 to 2, p.response.done to p.response.total)
+    }
+
+    @Test
+    fun `notifikasi berisi hasil pemeriksaan, terbaru di atas`() {
+        val now = WorkTime.millisOfIso("2026-12-28T05:00:00.000Z")!!
+        fun log(id: String, status: VerificationStatus, daysAgo: Int) = report("2026-12-01", 1, 1, status).copy(id = id, createdAtMillis = now - daysAgo * 86_400_000L, rejectionReason = "Buram")
+        val list = buildNotices(
+            emptyList(),
+            listOf(log("lama", VerificationStatus.APPROVED, 2), log("a", VerificationStatus.REJECTED, 2), log("b", VerificationStatus.APPROVED, 1), log("c", VerificationStatus.PENDING, 0)),
+            shift("2026-12-28", "Shift Pagi"), now
+        )
+        assertEquals(listOf("shift_2026-12-28", "log_b", "log_a"), list.map { it.id })
+    }
+
+    @Test
+    fun `ekspor logbook aman dari rumus dan tanda kutip`() {
+        val csv = guestLogCsv(listOf(GuestLogEntry("1", "=HYPERLINK(1)", "PT \"Maju\"; Jaya", "T1", "09.10 WIB", null, GuestStatus.INSIDE)))
+        val row = csv.lines()[1]
+        assertTrue(row, row.contains("\"'=HYPERLINK(1)\"") && row.contains("\"PT \"\"Maju\"\"; Jaya\""))
+    }
+
+    @Test
+    fun `petak peta sesuai koordinat kantor`() {
+        val (x, y) = worldTile(0.0, 0.0, 1)
+        assertEquals(1.0, x, 1e-9); assertEquals(1.0, y, 1e-9)
+        assertEquals(152.5, tileMeters(-3.7713, 18), 0.5)
     }
 
     @Test

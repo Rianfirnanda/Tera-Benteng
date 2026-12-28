@@ -446,7 +446,7 @@ class SipantauFirestoreRepository(
         location: String,
         priority: IncidentPriority,
         description: String,
-        photoPath: String?,
+        photoPaths: List<String>,
         gpsLabel: String?
     ): Result<Unit> = runFirestoreWrite(OperationType.CREATE, "incident_tickets") {
         requireUid(userId)
@@ -460,7 +460,8 @@ class SipantauFirestoreRepository(
             "description" to description.trim().ifBlank { "Laporan insiden dari lapangan." }.take(1000),
             "reportedAt" to "${todayDateLabel()} • ${currentTimeWib()}",
             "resolved" to false,
-            "photoRef" to photoPath?.take(500),
+            "photoRef" to photoPaths.getOrNull(0)?.take(500),
+            "photoRef2" to photoPaths.getOrNull(1)?.take(500),
             "gpsLabel" to gpsLabel?.take(120),
             "createdAt" to FieldValue.serverTimestamp(),
             "updatedAt" to FieldValue.serverTimestamp()

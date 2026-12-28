@@ -1,5 +1,9 @@
 package com.example.ui.components
 
+import android.graphics.Bitmap
+import android.util.LruCache
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.vector.ImageVector
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -42,6 +46,58 @@ private sealed interface PhotoLoadState {
     data object Failed : PhotoLoadState
 }
 
+/** Foto yang sudah dibuka tidak diunduh ulang saat daftar digulir. */
+private val photoCache = object : LruCache<String, Bitmap>(24 * 1024 * 1024) {
+    override fun sizeOf(key: String, value: Bitmap) = value.byteCount
+}
+
+private fun decode(bytes: ByteArray, maxSide: Int): Bitmap? {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+    var sample = 1
+    while (bounds.outWidth / sample > maxSide || bounds.outHeight / sample > maxSide) sample *= 2
+    return BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
+}
+
+private suspend fun loadPhoto(path: String, maxSide: Int): Bitmap? = withContext(Dispatchers.IO) {
+    runCatching {
+        if (!StorageUploadHelper.isRemoteReference(path)) {
+            return@runCatching File(path.removePrefix("file://")).takeIf { it.exists() }?.let { decode(it.readBytes(), maxSide) }
+        }
+        val url = StorageUploadHelper.resolveDownloadUrl(path) ?: return@runCatching null
+        val conn = (URL(url).openConnection() as java.net.HttpURLConnection).apply { connectTimeout = 10_000; readTimeout = 15_000 }
+        try { decode(conn.inputStream.use { it.readBytes() }, maxSide) } finally { conn.disconnect() }
+    }.getOrNull()
+}
+
+@Composable
+private fun rememberPhoto(path: String?, maxSide: Int): PhotoLoadState {
+    val clean = path?.trim().orEmpty()
+    val key = "$maxSide|$clean"
+    val state by produceState(
+        initialValue = when {
+            clean.isEmpty() -> PhotoLoadState.Empty
+            else -> photoCache.get(key)?.let { PhotoLoadState.Loaded(it.asImageBitmap()) } ?: PhotoLoadState.Loading
+        }, key
+    ) {
+        value = if (clean.isEmpty()) PhotoLoadState.Empty else {
+            val bitmap = photoCache.get(key) ?: loadPhoto(clean, maxSide)?.also { photoCache.put(key, it) }
+            if (bitmap != null) PhotoLoadState.Loaded(bitmap.asImageBitmap()) else PhotoLoadState.Failed
+        }
+    }
+    return state
+}
+
+/** Foto kecil untuk daftar dan kartu. Tanpa foto, [fallback] tampil di bidang biru muda. */
+@Composable
+fun PhotoThumb(path: String?, fallback: ImageVector, modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape(10.dp), iconSize: Dp = 30.dp) {
+    val state = rememberPhoto(path, 480)
+    Box(modifier.clip(shape).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
+        if (state is PhotoLoadState.Loaded) Image(state.bitmap, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        else Icon(fallback, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.size(iconSize))
+    }
+}
+
 @Composable
 fun LocalPhotoPreview(
     photoPath: String?,
@@ -51,65 +107,20 @@ fun LocalPhotoPreview(
     contentScale: ContentScale = ContentScale.Crop,
     modifier: Modifier = Modifier
 ) {
-    val loadState by produceState<PhotoLoadState>(initialValue = if (photoPath.isNullOrBlank()) PhotoLoadState.Empty else PhotoLoadState.Loading, key1 = photoPath) {
-        val clean = photoPath?.trim().orEmpty()
-        if (clean.isEmpty()) {
-            value = PhotoLoadState.Empty
-            return@produceState
-        }
-
-        if (StorageUploadHelper.isRemoteReference(clean)) {
-            value = PhotoLoadState.Loading
-            val remoteBitmap = withContext(Dispatchers.IO) {
-                runCatching {
-                    val downloadUrl = StorageUploadHelper.resolveDownloadUrl(clean) ?: return@runCatching null
-                    val conn = (URL(downloadUrl).openConnection() as java.net.HttpURLConnection).apply {
-                        connectTimeout = 10_000
-                        readTimeout = 15_000
-                        doInput = true
-                    }
-                    try {
-                        val bytes = conn.inputStream.use { it.readBytes() }
-                        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-                        var sample = 1
-                        while (bounds.outWidth / sample > 1280 || bounds.outHeight / sample > 1280) {
-                            sample *= 2
-                        }
-                        val opts = BitmapFactory.Options().apply { inSampleSize = sample }
-                        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)?.asImageBitmap()
-                    } finally {
-                        conn.disconnect()
-                    }
-                }.getOrNull()
-            }
-            value = if (remoteBitmap != null) PhotoLoadState.Loaded(remoteBitmap) else PhotoLoadState.Failed
-        } else {
-            value = PhotoLoadState.Loading
-            val localBitmap = withContext(Dispatchers.IO) {
-                runCatching {
-                    val file = File(clean.removePrefix("file://"))
-                    if (!file.exists()) return@runCatching null
-                    val opts = BitmapFactory.Options()
-                    BitmapFactory.decodeFile(file.absolutePath, opts)?.asImageBitmap()
-                }.getOrNull()
-            }
-            value = if (localBitmap != null) PhotoLoadState.Loaded(localBitmap) else PhotoLoadState.Failed
-        }
-    }
+    val loadState = rememberPhoto(photoPath, 1280)
 
     Box(
         modifier = modifier
             .fillMaxWidth()
             .height(height)
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(12.dp))
             .background(SipantauThemeTokens.status.surface2),
         contentAlignment = Alignment.Center
     ) {
-        when (val state = loadState) {
+        when (loadState) {
             is PhotoLoadState.Loaded -> {
                 Image(
-                    bitmap = state.bitmap,
+                    bitmap = loadState.bitmap,
                     contentDescription = contentDescription,
                     contentScale = contentScale,
                     modifier = Modifier.fillMaxSize()

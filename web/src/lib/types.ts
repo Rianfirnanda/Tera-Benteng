@@ -160,6 +160,7 @@ export interface IncidentTicketDoc {
   assignedAt?: Timestamp;
   resolvedAt?: Timestamp;
   photoRef?: string;
+  photoRef2?: string;
   gpsLabel?: string;
   createdAt: Timestamp;
   updatedAt: Timestamp;

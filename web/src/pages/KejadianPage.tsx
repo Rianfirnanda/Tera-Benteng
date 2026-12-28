@@ -37,6 +37,7 @@ interface IncidentView {
   createdLabel: string;
   timeShort: string;
   photoRef?: string;
+  photoRef2?: string;
   gpsLabel?: string;
   isSim?: boolean;
 }
@@ -202,6 +203,7 @@ export default function KejadianPage() {
         createdLabel: `${formatDateTime(t.createdAt)} WIB`,
         timeShort: timeStr,
         photoRef: t.photoRef,
+        photoRef2: t.photoRef2,
         gpsLabel: t.gpsLabel,
         isSim: Boolean(demo),
       };
@@ -437,7 +439,11 @@ export default function KejadianPage() {
                     {/* Foto kejadian */}
                     <div className="relative overflow-hidden rounded-lg border border-outline-variant bg-surface-2">
                       {v.photoRef ? (
-                        <Photo path={v.photoRef} alt={v.title} className="h-36" />
+                        <div className="grid gap-1">
+                          {[v.photoRef, v.photoRef2].filter((p): p is string => Boolean(p)).map((p, n) => (
+                            <Photo key={p} path={p} alt={`${v.title}, foto ${n + 1}`} className="h-36" />
+                          ))}
+                        </div>
                       ) : (
                         <div className="grid h-36 place-items-center text-center text-xs text-muted">
                           <div className="space-y-1">
@@ -446,9 +452,6 @@ export default function KejadianPage() {
                           </div>
                         </div>
                       )}
-                      <span className="absolute bottom-1.5 right-1.5 rounded bg-ink/75 px-1.5 py-0.5 text-[10.5px] font-semibold tabular-nums text-white">
-                        1/1
-                      </span>
                     </div>
 
                     {/* Info kejadian */}

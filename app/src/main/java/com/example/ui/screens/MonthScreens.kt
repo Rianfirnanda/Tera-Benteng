@@ -1,5 +1,19 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.automirrored.rounded.Assignment
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.sp
+import com.example.data.CheckpointTask
+import com.example.data.ExecutionLogItem
+import com.example.data.VerificationStatus
+import com.example.ui.components.GoldTabs
+import com.example.ui.components.GroupRow
+import com.example.ui.components.Picker
+import com.example.ui.components.TaskMark
+import com.example.ui.components.TaskPill
+import kotlin.math.roundToInt
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -27,6 +41,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -63,13 +79,13 @@ import java.util.Locale
 
 /** Nama bulan dengan tombol mundur dan maju. */
 @Composable
-private fun MonthSwitcher(month: String, onChange: (String) -> Unit, last: String? = null) {
+private fun MonthSwitcher(month: String, onChange: (String) -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = { onChange(WorkTime.shiftMonth(month, -1)) }) {
             Icon(Icons.AutoMirrored.Rounded.KeyboardArrowLeft, contentDescription = "Bulan sebelumnya")
         }
         Text(WorkTime.monthLabel(month), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
-        IconButton(onClick = { onChange(WorkTime.shiftMonth(month, 1)) }, enabled = last == null || month < last) {
+        IconButton(onClick = { onChange(WorkTime.shiftMonth(month, 1)) }) {
             Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = "Bulan berikutnya")
         }
     }
@@ -84,7 +100,14 @@ private val ShiftKind.color: Color
     }
 
 @Composable
-fun ScheduleScreen(user: UserProfile, shifts: List<ShiftScheduleItem>, onBack: () -> Unit) {
+fun ScheduleScreen(
+    user: UserProfile,
+    shifts: List<ShiftScheduleItem>,
+    onBack: () -> Unit,
+    tasks: List<CheckpointTask> = emptyList(),
+    onOpenTask: (CheckpointTask) -> Unit = {}
+) {
+    var assignments by rememberSaveable { mutableStateOf(false) }
     val today = WorkTime.dateKey()
     var month by rememberSaveable { mutableStateOf(today.take(7)) }
     var selected by rememberSaveable { mutableStateOf(today) }
@@ -92,13 +115,18 @@ fun ScheduleScreen(user: UserProfile, shifts: List<ShiftScheduleItem>, onBack: (
     val byDay = remember(shifts) { shifts.associateBy { it.dateKey } }
     val steps = if (user.division == Division.SECURITY) SopStandards.securitySteps else SopStandards.cleaningSteps
     Page {
-        item { ScreenTitle("Jadwal shift", onBack = onBack) }
+        item { ScreenTitle("Jadwal Shift", onBack = onBack, icon = Icons.Rounded.CalendarMonth, subtitle = "Jadwal kerja dan penugasan") }
+        item { GoldTabs(listOf(false to "Kalender Shift", true to "Daftar Penugasan"), assignments) { assignments = it } }
+        if (assignments) {
+            item { AssignmentPanel(user, tasks, onOpenTask) }
+            return@Page
+        }
         item {
             FlatCard(contentPadding = PaddingValues(8.dp)) {
                 MonthSwitcher(month, onChange = { month = it; selected = if (today.startsWith(it)) today else "$it-01" })
                 Row(Modifier.clearAndSetSemantics {}) {
                     listOf("Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min").forEach {
-                        Text(it, Modifier.weight(1f), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                        Text(it, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium, color = if (it == "Min") SipantauThemeTokens.status.dangerText else MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center)
                     }
                 }
                 val days = WorkTime.monthDays(month)
@@ -123,11 +151,14 @@ fun ScheduleScreen(user: UserProfile, shifts: List<ShiftScheduleItem>, onBack: (
         }
         item {
             val shift = byDay[selected]
-            SectionPanel(WorkTime.labelForKey(selected), Icons.Rounded.CalendarMonth, trailing = if (selected == today) "Hari ini" else null) {
+            SectionPanel("Detail Jadwal : ${WorkTime.labelForKey(selected)}", Icons.Rounded.CalendarMonth, trailing = if (selected == today) "Hari ini" else null) {
                 if (shift == null) Text("Belum ada jadwal", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                else {
-                    Text(shift.shiftName, style = MaterialTheme.typography.titleLarge)
-                    if (shift.timeRange != shift.shiftName) Text(shift.timeRange, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                else Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    ShiftBadge(shift)
+                    Text(
+                        if (shift.kind == ShiftKind.OFF) "Tidak bertugas" else "${user.division.label}\n${tasks.size} titik penugasan",
+                        Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium
+                    )
                 }
             }
         }
@@ -166,44 +197,168 @@ private fun DayCell(day: String, kind: ShiftKind?, selected: Boolean, today: Boo
 private fun percent(ratio: Float) = "%.0f%%".format(Locale.US, ratio * 100)
 
 @Composable
-fun PerformanceScreen(records: WorkRecords, onBack: () -> Unit) {
-    val current = WorkTime.dateKey().take(7)
-    var month by rememberSaveable { mutableStateOf(current) }
-    val result = remember(records, month) { Performance.of(records, month) }
-    Page {
-        item { ScreenTitle("Kinerja saya", onBack = onBack) }
-        item {
-            FlatCard {
-                MonthSwitcher(month, { month = it }, last = current)
-                ScoreRing(result.score, Modifier.align(Alignment.CenterHorizontally).padding(vertical = 16.dp))
+private fun AssignmentPanel(user: UserProfile, tasks: List<CheckpointTask>, onOpenTask: (CheckpointTask) -> Unit) {
+    SectionPanel("Penugasan (${user.division.label})", Icons.AutoMirrored.Rounded.Assignment, trailing = "${tasks.size} titik", contentPadding = PaddingValues(0.dp)) {
+        if (tasks.isEmpty()) Text("Belum ada penugasan", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        val ordered = tasks.sortedBy { it.routeOrder }
+        ordered.forEachIndexed { i, t ->
+            GroupRow(onClick = { onOpenTask(t) }, showDivider = i < ordered.lastIndex, inset = 14.dp) {
+                TaskMark(t.status, 26.dp, contentDescription = null)
+                Column(Modifier.weight(1f)) {
+                    Text(t.title, style = MaterialTheme.typography.titleSmall)
+                    Text("${t.area}, ${t.frequency.label.lowercase()}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                TaskPill(t.status)
             }
         }
-        item {
-            SectionPanel("Rincian", Icons.Rounded.BarChart) {
-                Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                    MeasureRow("Kehadiran", result.attendance, "hari kerja")
-                    MeasureRow("Kelengkapan pekerjaan", result.sop, "langkah dicentang")
-                    MeasureRow("Laporan disetujui", result.quality, "laporan yang sudah dicek")
+    }
+}
+
+enum class HistoryTab(val label: String) { WORK("Riwayat Pekerjaan"), KPI("KPI & SLA"), MONTHS("Rekap Bulanan") }
+
+@Composable
+fun HistoryScreen(records: WorkRecords, onBack: (() -> Unit)? = null, startTab: HistoryTab = HistoryTab.WORK) {
+    val current = WorkTime.dateKey().take(7)
+    val months = remember(current) { (0..11).map { WorkTime.shiftMonth(current, -it) } }
+    var tab by rememberSaveable { mutableStateOf(startTab) }
+    var month by rememberSaveable { mutableStateOf(current) }
+    var filter by rememberSaveable { mutableStateOf<VerificationStatus?>(null) }
+    var selected by remember { mutableStateOf<ExecutionLogItem?>(null) }
+    var shown by rememberSaveable(month, filter) { mutableIntStateOf(10) }
+    val result = remember(records, month) { Performance.of(records, month) }
+    val monthPicker: @Composable (Modifier) -> Unit = { m ->
+        Picker("Periode", month, months.map { it to WorkTime.shortMonth(it) }, { month = it }, m, Icons.Rounded.CalendarMonth)
+    }
+    Page {
+        item { ScreenTitle("Riwayat Pekerjaan & KPI", onBack = onBack, icon = Icons.Rounded.BarChart, subtitle = "Hasil pekerjaan dan capaian kinerja") }
+        item { GoldTabs(HistoryTab.entries.map { it to it.label }, tab) { tab = it } }
+        when (tab) {
+            HistoryTab.WORK -> {
+                item {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        monthPicker(Modifier.weight(1f))
+                        Picker(
+                            "Status", filter,
+                            listOf<Pair<VerificationStatus?, String>>(null to "Semua", VerificationStatus.APPROVED to "Disetujui", VerificationStatus.PENDING to "Menunggu", VerificationStatus.REJECTED to "Diulang"),
+                            { filter = it }, Modifier.weight(1f)
+                        )
+                    }
                 }
+                val rows = records.reports.filter { it.dateKey.startsWith(month) && (filter == null || it.verificationStatus == filter) }
+                item {
+                    SectionPanel("Tugas / Lokasi", Icons.AutoMirrored.Rounded.Assignment, trailing = "${rows.size} laporan", contentPadding = PaddingValues(0.dp)) {
+                        if (rows.isEmpty()) Text("Belum ada laporan", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        val visible = rows.take(shown)
+                        visible.forEachIndexed { i, log ->
+                            GroupRow(onClick = { selected = log }, showDivider = i < visible.lastIndex, inset = 14.dp) {
+                                Column(Modifier.width(58.dp)) {
+                                    Text("${log.dateKey.takeLast(2).trimStart('0')} ${WorkTime.shortMonth(month).take(3)}", style = MaterialTheme.typography.labelMedium)
+                                    Text(log.timeLabel.removeSuffix(" WIB"), style = MaterialTheme.typography.bodySmall)
+                                }
+                                Text(log.locationName, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                                VerificationPill(log.verificationStatus)
+                            }
+                        }
+                        if (rows.size > shown) TextButton(onClick = { shown += 30 }, modifier = Modifier.fillMaxWidth()) { Text("Tampilkan lagi") }
+                    }
+                }
+                item { KpiPanel(result, month, previous = Performance.of(records, WorkTime.shiftMonth(month, -1)).score) }
+            }
+            HistoryTab.KPI -> {
+                item { monthPicker(Modifier.fillMaxWidth()) }
+                item { KpiPanel(result, month, previous = Performance.of(records, WorkTime.shiftMonth(month, -1)).score) }
+                item {
+                    SectionPanel("Rincian", Icons.Rounded.BarChart) {
+                        Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                            MeasureRow("Kehadiran, target 98%", result.attendance, "hari kerja")
+                            MeasureRow("Kepatuhan SOP, target 100%", result.sop, "langkah dicentang")
+                            MeasureRow("Kualitas pekerjaan, target 95%", result.quality, "laporan yang sudah dicek")
+                            MeasureRow("Respons kejadian", result.response, "kejadian yang Anda laporkan selesai")
+                        }
+                    }
+                }
+            }
+            HistoryTab.MONTHS -> item {
+                SectionPanel("Rekap Enam Bulan", Icons.Rounded.CalendarMonth, contentPadding = PaddingValues(0.dp)) {
+                    months.take(6).forEachIndexed { i, m ->
+                        val p = Performance.of(records, m)
+                        val sent = records.reports.count { it.dateKey.startsWith(m) }
+                        GroupRow(onClick = { month = m; tab = HistoryTab.KPI }, showDivider = i < 5, inset = 14.dp) {
+                            Column(Modifier.weight(1f)) {
+                                Text(WorkTime.monthLabel(m), style = MaterialTheme.typography.titleSmall)
+                                Text("Hadir ${p.attendance.done} hari, $sent laporan", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Text(p.score?.let(::percent) ?: "–", style = MaterialTheme.typography.titleLarge)
+                        }
+                    }
+                }
+            }
+        }
+    }
+    selected?.let { ReportSheet(it) { selected = null } }
+}
+
+@Composable
+private fun KpiPanel(result: Performance, month: String, previous: Float?) {
+    SectionPanel("Capaian KPI (${WorkTime.monthLabel(month)})", Icons.Rounded.BarChart, contentPadding = PaddingValues(14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            ScoreRing(result.score, result.rating)
+            Column(Modifier.weight(1f)) {
+                listOf("Kehadiran" to result.attendance, "Kepatuhan SOP" to result.sop, "Kualitas" to result.quality, "Respons" to result.response).forEachIndexed { i, (label, m) ->
+                    if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    Row(Modifier.padding(vertical = 8.dp)) {
+                        Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                        Text(m.ratio?.let(::percent) ?: "–", style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+            }
+        }
+        val now = result.score
+        if (now != null && previous != null) {
+            val change = ((now - previous) * 100).roundToInt()
+            Text(
+                (if (change > 0) "Naik $change poin" else if (change < 0) "Turun ${-change} poin" else "Sama") + " dari bulan lalu (${percent(previous)})",
+                Modifier.padding(top = 10.dp), style = MaterialTheme.typography.labelMedium,
+                color = if (change < 0) SipantauThemeTokens.status.dangerText else SipantauThemeTokens.status.successText
+            )
+        }
+    }
+}
+
+/** Empat cincin kecil untuk halaman Profil. */
+@Composable
+fun PerformanceRings(result: Performance) {
+    Row {
+        listOf(
+            Triple("Kehadiran", result.attendance.ratio, Color(0xFF39AD82)), Triple("SOP", result.sop.ratio, Color(0xFF2F7FD0)),
+            Triple("Kualitas", result.quality.ratio, Color(0xFFE08A1E)), Triple("Total KPI", result.score, Color(0xFF7C3AED))
+        ).forEach { (label, value, color) ->
+            Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Ring(value, color, 64.dp, 6.dp) { Text(value?.let(::percent) ?: "–", style = MaterialTheme.typography.labelMedium) }
+                Text(label, style = MaterialTheme.typography.labelSmall)
             }
         }
     }
 }
 
 @Composable
-private fun ScoreRing(score: Float?, modifier: Modifier = Modifier) {
+private fun Ring(value: Float?, color: Color, size: Dp, width: Dp, content: @Composable () -> Unit) {
     val track = MaterialTheme.colorScheme.surfaceVariant
-    val color = SipantauThemeTokens.status.success
-    Box(modifier.size(168.dp).semantics(mergeDescendants = true) {}, contentAlignment = Alignment.Center) {
-        Canvas(Modifier.matchParentSize().padding(8.dp)) {
-            val line = Stroke(14.dp.toPx(), cap = StrokeCap.Round)
+    Box(Modifier.size(size), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.matchParentSize().padding(width / 2)) {
+            val line = Stroke(width.toPx(), cap = StrokeCap.Round)
             drawArc(track, 0f, 360f, false, style = line)
-            if (score != null && score > 0f) drawArc(color, -90f, 360f * score, false, style = line)
+            if (value != null && value > 0f) drawArc(color, -90f, 360f * value, false, style = line)
         }
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(score?.let(::percent) ?: "–", style = MaterialTheme.typography.displaySmall)
-            Text(if (score == null) "Belum ada laporan" else "Nilai Anda", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
+        content()
+    }
+}
+
+@Composable
+private fun ScoreRing(score: Float?, rating: String) = Ring(score, SipantauThemeTokens.status.success, 136.dp, 14.dp) {
+    Column(Modifier.semantics(mergeDescendants = true) {}, horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(score?.let(::percent) ?: "–", style = MaterialTheme.typography.displaySmall.copy(fontSize = 28.sp))
+        Text(rating, Modifier.width(92.dp), style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
     }
 }
 
@@ -212,7 +367,7 @@ private fun MeasureRow(label: String, measure: Measure, unit: String) {
     val ratio = measure.ratio
     Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row {
-            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
             Text(ratio?.let(::percent) ?: "–", style = MaterialTheme.typography.titleMedium)
         }
         FlatProgressBar(ratio ?: 0f)

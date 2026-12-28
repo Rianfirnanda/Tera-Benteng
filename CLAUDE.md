@@ -20,9 +20,12 @@ Bila skill bertentangan, aturan ini yang menang:
 - Bahasa Indonesia sehari-hari. Tanpa istilah teknis, kalimat penjelas, slogan, atau subjudul yang mengulang judul.
 - Tanpa gradien, kaca buram, bayangan berlapis, emoji, kartu di dalam kartu, atau angka hiasan.
 - Tampilkan hanya data nyata yang membantu pengguna memutuskan sesuatu.
-- Acuan bentuk Android: dokumen "TERA Benteng Final". Kepala halaman navy dengan perisai (`ScreenTitle`, `HomeHeader`), panel berkepala navy (`SectionPanel`),
-  empat tombol cepat di Beranda, menu bawah navy, kotak tanda seperti lembar kontrol (`TaskMark`). Emas hanya untuk absen dan scan.
-  Scan QR selalu tombol bulat di tengah menu bawah, jadi tidak diulang di Beranda. Animasi pembuka sekitar satu detik, dan `FortLoader` untuk memuat.
+- Acuan bentuk Android: gambar layar di dokumen "TERA Benteng Final" (hal. 26, 30-34), ditiru sedekat mungkin atas permintaan pemilik.
+  Karena itu gradien tipis (`sheen`, `headerBrush`), bayangan tipis, kepala panel navy, label status penuh (`StatusPill`), dan istilah
+  Check-in/Check-out boleh di Android. Komponennya di `Brand.kt`: `BrandBar`, `ScreenTitle`, `SectionPanel`, `InfoRow`, `StatTile`, `GoldTabs`, `WaveFooter`.
+  Yang sengaja berbeda: login Google, Scan QR bulat di tengah menu bawah, dan tanpa NIK, tanggal lahir, alamat, atau QR profil yang tidak ada gunanya.
+  Foto petugas diambil dari swafoto absen; foto lokasi dari laporan terakhir di titik itu. Jangan pakai foto contoh.
+  Animasi pembuka sekitar satu detik, dan `FortLoader` untuk memuat.
   Merek: `TeraLogo` minimal 32 dp dan tidak diubah bentuknya; nama ditulis "TERA Benteng" (`BrandName`). Navy 193F70, teal 217B91, hijau 39AD82, emas F5BD4D.
 - Acuan bentuk web Tera (bawaan): *tera* = cap tanda sah, *benteng* = denah berpojok. Cap benteng menandai laporan, garis waktu di Beranda
   menunjukkan jam kunjungan (`Fort.tsx`, `DayTimeline.tsx`). Hijau laut tua, abu batu, dan kuning hanya untuk hal yang menunggu. Menu satu baris di atas.
@@ -31,7 +34,7 @@ Bila skill bertentangan, aturan ini yang menang:
 - Acuan bentuk web Klasik: rancangan web awal oleh Imelda Cyntia. Kepala biru BPS, menu biru tua di samping, empat kartu angka berwarna,
   grafik, peta absen, dan aktivitas (`BerandaKlasik.tsx`, `StaffMap.tsx`). Pertahankan gayanya; aturan daftar tanpa kartu tidak berlaku di sini.
 - Warna punya arti tetap: biru (di Android teal, di web Tera hijau laut tua) = tindakan, oranye/kuning = menunggu, hijau = selesai, merah = masalah. Status selalu ikon + teks.
-- Daftar memakai garis pemisah, bukan satu kartu per baris. Kotak bergaris hanya untuk isi yang berdiri sendiri. Android: daftar dalam satu panel, sudut panel 16, tombol 12. Web BPS: sudut 3. Web Tera: sudut 10 untuk tombol, 18 untuk wadah. Web Klasik: 8 dan 12.
+- Daftar memakai garis pemisah, bukan satu kartu per baris. Kotak bergaris hanya untuk isi yang berdiri sendiri. Android: sudut panel 16, tombol 12. Web BPS: sudut 3. Web Tera: sudut 10 untuk tombol, 18 untuk wadah. Web Klasik: 8 dan 12.
 - Huruf Android: Poppins untuk judul dan angka besar, Inter untuk teks. Web Tera: Instrument Sans. Web BPS: Archivo. Web Klasik: Plus Jakarta Sans. Huruf web paling kecil 13 px.
 - Web punya tiga tema, Tera, BPS, dan Klasik (`web/src/index.css`, `NavBars.tsx`). Setiap perubahan harus benar di ketiganya.
 - Lihat hasil render di ukuran HP, tablet (768), dan laptop sebelum menyatakan selesai.

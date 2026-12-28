@@ -1,13 +1,31 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.rounded.Apartment
+import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.CleaningServices
+import androidx.compose.material.icons.rounded.Email
+import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Work
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontStyle
+import com.example.data.Performance
+import com.example.data.WorkTime
+import com.example.ui.components.InfoRow
+import com.example.ui.components.StatusPill
+import com.example.ui.components.StatusTone
+import com.example.ui.components.WaveFooter
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Badge
 import androidx.compose.material3.ButtonDefaults
 import com.example.data.ShiftScheduleItem
 import com.example.ui.components.BrandName
 import com.example.ui.components.SectionPanel
 import com.example.ui.components.TeraLogo
-import com.example.ui.components.fortBackdrop
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -108,32 +126,17 @@ fun LoginScreen(
 
     val status = SipantauThemeTokens.status
     StatusBarOnBrand(true)
-    Column(Modifier.fillMaxSize().background(status.brand).fortBackdrop()) {
-        Row(
-            Modifier.statusBarsPadding().padding(24.dp), verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            BpsLogo(heightDp = 40)
-            Column {
-                Text("Badan Pusat Statistik", style = MaterialTheme.typography.titleSmall, color = Color.White)
-                Text("Kabupaten Bengkulu Tengah", style = MaterialTheme.typography.bodySmall, color = Color.White)
-            }
-        }
-        Column(
-            Modifier.weight(1f).fillMaxWidth().padding(24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center
-        ) {
-            TeraLogo(152.dp)
-            Spacer(Modifier.height(20.dp))
-            BrandName(MaterialTheme.typography.displaySmall)
+    Box(Modifier.fillMaxSize().background(status.brand)) {
+        WaveFooter(Modifier.align(Alignment.BottomCenter).height(170.dp))
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
+            LoginHero()
             Text("Aplikasi Monitoring Alih Daya", style = MaterialTheme.typography.titleMedium, color = Color.White)
             Text(
-                "Terpadu • Evaluatif • Responsif • Akuntabel", Modifier.padding(top = 8.dp),
-                style = MaterialTheme.typography.bodySmall, color = Color.White.copy(alpha = 0.88f), textAlign = TextAlign.Center
+                "Terpadu • Evaluatif • Responsif • Akuntabel", Modifier.padding(top = 6.dp),
+                style = MaterialTheme.typography.bodySmall, color = Color.White, textAlign = TextAlign.Center
             )
-        }
         Column(
-            Modifier.fillMaxWidth().navigationBarsPadding().padding(24.dp),
+            Modifier.widthIn(max = 420.dp).fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 44.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             if (!errorMessage.isNullOrBlank()) MessageBox(errorMessage)
@@ -170,7 +173,53 @@ fun LoginScreen(
             }
             LastCrashDiagnosticCard()
         }
+            Text(
+                "\u201CDipantau dengan Cermat,\nDilaporkan secara Akuntabel.\u201D", Modifier.navigationBarsPadding().padding(top = 60.dp, bottom = 24.dp),
+                style = MaterialTheme.typography.titleMedium.copy(fontStyle = FontStyle.Italic), color = Color.White, textAlign = TextAlign.Center
+            )
+        }
     }
+}
+
+/** Gedung kantor di bawah lengkung navy, dengan perisai dan nama aplikasi di tepi bawahnya. */
+@Composable
+private fun LoginHero() {
+    val brand = SipantauThemeTokens.status.brand
+    Box(Modifier.fillMaxWidth()) {
+        Image(
+            painterResource(R.drawable.gedung_bps), contentDescription = "Kantor BPS Kabupaten Bengkulu Tengah",
+            contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().statusBarsPadding().aspectRatio(1080f / 848f)
+        )
+        Canvas(Modifier.matchParentSize()) {
+            val w = size.width
+            val h = size.height
+            fun arc(drop: Float) = Path().apply {
+                moveTo(0f, 0f); lineTo(0f, h * (0.12f + drop))
+                cubicTo(w * 0.2f, h * (0.34f + drop), w * 0.34f, h * (0.31f + drop), w * 0.55f, h * (0.31f + drop))
+                cubicTo(w * 0.8f, h * (0.3f + drop), w * 0.9f, h * (0.37f + drop), w, h * (0.42f + drop))
+                lineTo(w, 0f); close()
+            }
+            drawPath(arc(0.018f), Color(0xFF217B91))
+            drawPath(arc(0f), brand)
+            drawPath(Path().apply {
+                moveTo(0f, h); lineTo(0f, h * 0.99f)
+                cubicTo(w * 0.2f, h * 0.84f, w * 0.7f, h * 0.84f, w, h * 0.93f)
+                lineTo(w, h); close()
+            }, brand)
+        }
+        Row(
+            Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 14.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            BpsLogo(heightDp = 40)
+            Column {
+                Text("Badan Pusat Statistik", style = MaterialTheme.typography.titleSmall, color = Color.White)
+                Text("Kabupaten Bengkulu Tengah", style = MaterialTheme.typography.titleSmall, color = Color.White)
+            }
+        }
+        TeraLogo(178.dp, Modifier.align(Alignment.BottomCenter).padding(bottom = 2.dp))
+    }
+    BrandName(MaterialTheme.typography.displaySmall)
 }
 
 @Composable
@@ -228,29 +277,38 @@ fun ProfileScreen(
     themeMode: ThemeMode,
     onToggleTheme: (ThemeMode) -> Unit,
     onLogout: () -> Unit,
-    shift: ShiftScheduleItem? = null
+    shift: ShiftScheduleItem? = null,
+    performance: Performance? = null,
+    onOpenPerformance: () -> Unit = {}
 ) {
     var confirm by remember { mutableStateOf(false) }
     val isDark = themeMode == ThemeMode.DARK
     Page {
-        item { ScreenTitle("Profil") }
+        item { ScreenTitle(if (user.isStaff) "Profil" else "Profil Petugas", icon = Icons.Rounded.Person) }
         item {
-            FlatCard { PersonRow(user, shift) }
-        }
-        item {
-            val facts = listOf(
-                "Email" to user.email,
-                "Unit" to user.division.label,
-                "Status akun" to if (user.isActive) "Aktif" else user.statusLabel
-            )
-            SectionPanel("Data petugas", Icons.Rounded.Badge, contentPadding = PaddingValues(0.dp)) {
-                facts.forEachIndexed { i, (label, value) ->
-                    GroupRow(showDivider = i < facts.lastIndex, inset = 16.dp) {
-                        Text(label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(value, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.End)
+            FlatCard {
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    UserPhoto(user, Modifier.size(width = 104.dp, height = 124.dp), RoundedCornerShape(12.dp))
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(user.name, style = MaterialTheme.typography.headlineSmall)
+                        Text(user.roleName, style = MaterialTheme.typography.bodyMedium)
+                        StatusPill(if (user.isActive) "Aktif" else user.statusLabel, if (user.isActive) StatusTone.SUCCESS else StatusTone.WARNING)
+                        Text("ID : ${user.nip}", style = MaterialTheme.typography.bodyMedium)
                     }
                 }
             }
+        }
+        item {
+            SectionPanel("Informasi Penugasan", Icons.Rounded.Work, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp)) {
+                InfoRow(Icons.Rounded.Apartment, "Unit Kerja", "BPS Kabupaten Bengkulu Tengah")
+                if (!user.isStaff) InfoRow(Icons.Rounded.CleaningServices, "Jenis Layanan", user.division.label)
+                if (!user.isStaff && user.zoneName.isNotBlank()) InfoRow(Icons.Rounded.LocationOn, "Area Tugas", user.zoneName)
+                if (shift != null) InfoRow(Icons.Rounded.Schedule, "Shift Hari Ini", listOf(shift.shiftName, shift.timeRange).distinct().joinToString(", "))
+                InfoRow(Icons.Rounded.Email, "Email", user.email, last = true)
+            }
+        }
+        if (performance != null) item {
+            SectionPanel("Kinerja Pribadi (${WorkTime.shortMonth(WorkTime.dateKey().take(7))})", Icons.Rounded.BarChart, trailing = "Detail", onTrailing = onOpenPerformance) { PerformanceRings(performance) }
         }
         if (links.isNotEmpty()) {
             item {

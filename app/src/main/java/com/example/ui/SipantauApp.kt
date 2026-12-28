@@ -1,7 +1,37 @@
 package com.example.ui
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.automirrored.rounded.Logout
+import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.CameraAlt
+import androidx.compose.material.icons.rounded.Campaign
+import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.QrCode2
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.rememberDrawerState
+import androidx.compose.runtime.CompositionLocalProvider
+import com.example.data.CheckpointTask
+import com.example.data.ExecutionLogItem
+import com.example.data.Performance
+import com.example.data.WorkTime
+import com.example.data.buildNotices
+import com.example.ui.components.BrandName
+import com.example.ui.components.Chrome
+import com.example.ui.components.LocalChrome
+import com.example.ui.components.TeraLogo
+import com.example.ui.components.headerBrush
+import com.example.ui.components.sheen
+import com.example.ui.screens.NotificationScreen
+import com.example.ui.screens.PhotoProofScreen
 import com.example.ui.screens.DaySummary
-import com.example.ui.screens.PerformanceScreen
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.foundation.clickable
@@ -110,7 +140,6 @@ import com.example.data.firebase.AuthHelper.authStateFlow
 import com.example.data.firebase.SipantauFirestoreRepository
 import com.example.push.PushMessage
 import com.example.push.PushTokens
-import com.example.ui.components.BroadcastInboxSheet
 import com.example.ui.components.EmptyText
 import com.example.ui.components.ScreenTitle
 import com.example.ui.screens.AddCheckpointScreen
@@ -162,7 +191,9 @@ private object Routes {
     const val PROFILE = "profile"
     const val CHECK_IN = "check_in"
     const val CHECK_OUT = "check_out"
-    const val PERFORMANCE = "performance"
+    const val PHOTOS = "photos"
+    const val NOTIFICATIONS = "notifications"
+    const val ADD_GUEST_PHOTO = "add_guest_photo"
     const val REPORT_INCIDENT = "report_incident"
     const val SCHEDULE = "schedule"
     const val REPORTS = "reports"
@@ -322,7 +353,6 @@ internal fun Shell(
     val snackbar = remember { SnackbarHostState() }
     val feedback by viewModel.feedbackMessage.collectAsStateWithLifecycle()
     val broadcasts by viewModel.broadcastNotifications.collectAsStateWithLifecycle()
-    var showInbox by remember { mutableStateOf(false) }
     var pendingReportId by rememberSaveable { mutableStateOf<String?>(null) }
     var canNotify by remember { mutableStateOf(BroadcastNotificationHelper.canPostNotifications(context)) }
 
@@ -356,7 +386,7 @@ internal fun Shell(
     }
     val openInbox = {
         viewModel.markAllBroadcastsRead()
-        showInbox = true
+        nav.navigate(Routes.NOTIFICATIONS) { launchSingleTop = true }
     }
 
     val staff: MonitorViewModel? = if (!user.isStaff) null else viewModel(
@@ -375,12 +405,13 @@ internal fun Shell(
         )
     } else {
         val tasks by viewModel.checkpointTasks.collectAsStateWithLifecycle()
+        val patrol = user.division == Division.SECURITY
         listOf(
             Tab(Routes.HOME, "Beranda", Icons.Rounded.Home),
-            Tab(Routes.TASKS, "Tugas", Icons.AutoMirrored.Rounded.Assignment, tasks.count { it.status == TaskStatus.REJECTED }, "perlu diulang"),
-            Tab(Routes.SCAN, "Scan QR", Icons.Rounded.QrCodeScanner),
-            if (user.division == Division.SECURITY) Tab(Routes.GUESTS, "Tamu", Icons.Rounded.Groups)
-            else Tab(Routes.HISTORY, "Riwayat", Icons.Rounded.History),
+            if (patrol) Tab(Routes.GUESTS, "Tamu", Icons.Rounded.Groups)
+            else Tab(Routes.TASKS, "Tugas", Icons.AutoMirrored.Rounded.Assignment, tasks.count { it.status == TaskStatus.REJECTED }, "perlu diulang"),
+            Tab(Routes.SCAN, if (patrol) "Patroli QR" else "Scan QR", Icons.Rounded.QrCodeScanner),
+            Tab(Routes.HISTORY, "Riwayat", Icons.Rounded.History),
             Tab(Routes.PROFILE, "Profil", Icons.Rounded.Person)
         )
     }
@@ -391,10 +422,30 @@ internal fun Shell(
         nav.currentBackStackEntryFlow.first()
         if (openRequest.route == null) openInbox()
         else if (tabs.any { it.route == openRequest.route }) openTab(openRequest.route)
+        else if (openRequest.route == Routes.TASKS && staff == null) nav.navigate(Routes.TASKS)
     }
 
     // Setiap halaman berkepala navy, jadi bidang jam dan baterai ikut navy.
     StatusBarOnBrand(true)
+    val drawer = rememberDrawerState(DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
+    val unread by viewModel.unreadBroadcastCount.collectAsStateWithLifecycle()
+    val avatar by viewModel.avatar.collectAsStateWithLifecycle()
+    BackHandler(drawer.isOpen) { scope.launch { drawer.close() } }
+    fun go(target: String) {
+        scope.launch { drawer.close() }
+        when {
+            target == Routes.NOTIFICATIONS -> openInbox()
+            tabs.any { it.route == target } -> openTab(target)
+            else -> nav.navigate(target) { launchSingleTop = true }
+        }
+    }
+    val chrome = Chrome(unread, onMenu = { scope.launch { drawer.open() } }, onNotifications = openInbox, avatar = avatar)
+    CompositionLocalProvider(LocalChrome provides chrome) {
+    ModalNavigationDrawer(
+        drawerState = drawer, gesturesEnabled = drawer.isOpen,
+        drawerContent = { DrawerMenu(user, viewModel, route, ::go) }
+    ) {
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
         containerColor = SipantauThemeTokens.status.brand,
@@ -418,7 +469,7 @@ internal fun Shell(
                 popExitTransition = { if (isTab(initialState)) fadeOut(tween(160, easing = easeOut)) else slideOutHorizontally(tween(180, easing = easeOut)) { it } }
             ) {
                 if (staff != null) staffRoutes(
-                    user, viewModel, staff, nav, openInbox, ::openTab,
+                    user, viewModel, staff, nav, ::openTab,
                     pendingReportId = pendingReportId,
                     onRequestOpenReport = {
                         pendingReportId = it
@@ -426,44 +477,52 @@ internal fun Shell(
                     },
                     onConsumePendingReport = { pendingReportId = null }
                 )
-                else officerRoutes(user, viewModel, nav, openInbox, ::openTab)
+                else officerRoutes(user, viewModel, nav, ::openTab)
                 composable(Routes.PROFILE) {
                     val links = if (staff != null) listOf(
                         ProfileLink("Buku tamu") { nav.navigate(Routes.GUESTS) },
                         ProfileLink("Titik QR") { nav.navigate(Routes.CHECKPOINTS) }
                     ) else listOfNotNull(
-                        ProfileLink("Jadwal shift") { nav.navigate(Routes.SCHEDULE) },
-                        ProfileLink("Kinerja saya") { nav.navigate(Routes.PERFORMANCE) },
-                        if (user.division == Division.SECURITY) ProfileLink("Riwayat") { nav.navigate(Routes.HISTORY) } else null
+                        ProfileLink("Jadwal Shift") { nav.navigate(Routes.SCHEDULE) },
+                        ProfileLink("Foto Bukti Kegiatan") { nav.navigate(Routes.PHOTOS) }
                     )
                     val shifts by viewModel.shiftSchedules.collectAsStateWithLifecycle()
-                    ProfileScreen(user, links, themeMode, onToggleTheme, onLogout, shifts.firstOrNull { it.isToday })
+                    val records by viewModel.workRecords.collectAsStateWithLifecycle()
+                    ProfileScreen(
+                        user, links, themeMode, onToggleTheme, onLogout, shifts.firstOrNull { it.isToday },
+                        performance = if (user.isStaff) null else Performance.of(records, WorkTime.dateKey().take(7)),
+                        onOpenPerformance = { openTab(Routes.HISTORY) }
+                    )
                 }
-            }
-        }
-    }
-
-    if (showInbox) {
-        BroadcastInboxSheet(
-            notifications = broadcasts,
-            notificationsEnabled = canNotify,
-            onOpenNotificationSettings = {
+                composable(Routes.NOTIFICATIONS) {
+                    val logs by viewModel.executionLogs.collectAsStateWithLifecycle()
+                    val shifts by viewModel.shiftSchedules.collectAsStateWithLifecycle()
+                    NotificationScreen(
+                        remember(broadcasts, logs, shifts) { buildNotices(broadcasts, logs, shifts.firstOrNull { it.isToday }) },
+                        enabled = canNotify,
+                        onEnable = {
                 val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
                 } else {
                     Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
                 }
                 runCatching { context.startActivity(intent) }
-            },
-            onDismiss = { showInbox = false }
-        )
+                        },
+                        onBack = { nav.popBackStack() },
+                        onOpen = if (user.isStaff) null else { n -> nav.navigate(n.target?.let { "task/$it" } ?: Routes.SCHEDULE) }
+                    )
+                }
+            }
+        }
+    }
+    }
     }
 }
 
 @Composable
 private fun BottomTabs(tabs: List<Tab>, current: String, onOpen: (String) -> Unit) {
     val brand = SipantauThemeTokens.status.brand
-    Column(Modifier.background(brand).navigationBarsPadding()) {
+    Column(Modifier.background(headerBrush()).navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().selectableGroup()) {
             tabs.forEach { tab ->
                 val on = current == tab.route
@@ -477,19 +536,17 @@ private fun BottomTabs(tabs: List<Tab>, current: String, onOpen: (String) -> Uni
                             }
                         }
                         .testTag("tab_${tab.route}")
-                        .heightIn(min = 68.dp)
-                        .padding(vertical = 8.dp),
+                        .padding(horizontal = 3.dp, vertical = 4.dp)
+                        .then(if (on && tab.route != Routes.SCAN) Modifier.clip(RoundedCornerShape(12.dp)).background(sheen(Color(0xFF1E7FA6))) else Modifier)
+                        .heightIn(min = 64.dp)
+                        .padding(vertical = 7.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
                     if (tab.route == Routes.SCAN) {
                         ScanButton(tab.icon) { onOpen(tab.route) }
                     } else {
-                        Box(
-                            Modifier.size(width = 56.dp, height = 30.dp)
-                                .background(if (on) Color(0xFF217B91) else Color.Transparent, CircleShape),
-                            contentAlignment = Alignment.Center
-                        ) {
+                        Box(Modifier.height(30.dp), contentAlignment = Alignment.Center) {
                             BadgedBox(badge = {
                                 if (tab.badge > 0) Badge(containerColor = SipantauThemeTokens.status.sosRed, contentColor = Color.White) {
                                     Text(if (tab.badge > 99) "99+" else "${tab.badge}")
@@ -498,6 +555,48 @@ private fun BottomTabs(tabs: List<Tab>, current: String, onOpen: (String) -> Uni
                         }
                     }
                     Text(tab.label, style = MaterialTheme.typography.labelSmall, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+    }
+}
+
+/** Menu samping: semua halaman, dikelompokkan sesuai pengguna. */
+@Composable
+private fun DrawerMenu(user: UserProfile, vm: SipantauSessionViewModel, current: String, onOpen: (String) -> Unit) {
+    val attendance by vm.attendanceState.collectAsStateWithLifecycle()
+    val links = if (user.isStaff) listOf(
+        Triple(Routes.HOME, "Beranda", Icons.Rounded.Home), Triple(Routes.REPORTS, "Laporan", Icons.AutoMirrored.Rounded.Assignment),
+        Triple(Routes.PEOPLE, "Data Petugas", Icons.Rounded.People), Triple(Routes.INCIDENTS, "Insiden / SOS", Icons.Rounded.Warning),
+        Triple(Routes.GUESTS, "Logbook Pengunjung", Icons.Rounded.Groups), Triple(Routes.CHECKPOINTS, "Titik QR", Icons.Rounded.QrCode2),
+        Triple(Routes.ANNOUNCE, "Kirim Pengumuman", Icons.Rounded.Campaign), Triple(Routes.NOTIFICATIONS, "Notifikasi", Icons.Rounded.Notifications),
+        Triple(Routes.PROFILE, "Profil", Icons.Rounded.Person)
+    ) else listOfNotNull(
+        Triple(Routes.HOME, "Beranda", Icons.Rounded.Home),
+        if (attendance.checkInTime == null) Triple(Routes.CHECK_IN, "Check-in", Icons.Rounded.LocationOn)
+        else if (attendance.isCheckedIn) Triple(Routes.CHECK_OUT, "Check-out", Icons.AutoMirrored.Rounded.Logout) else null,
+        Triple(Routes.TASKS, if (user.division == Division.SECURITY) "Titik Patroli" else "Daftar Tugas", Icons.AutoMirrored.Rounded.Assignment),
+        if (user.division == Division.SECURITY) Triple(Routes.GUESTS, "Logbook Pengunjung", Icons.Rounded.Groups) else null,
+        Triple(Routes.REPORT_INCIDENT, "Lapor Insiden / SOS", Icons.Rounded.Warning),
+        Triple(Routes.SCHEDULE, "Jadwal Shift", Icons.Rounded.CalendarMonth), Triple(Routes.HISTORY, "Riwayat & KPI", Icons.Rounded.BarChart),
+        Triple(Routes.PHOTOS, "Foto Bukti", Icons.Rounded.CameraAlt), Triple(Routes.NOTIFICATIONS, "Notifikasi", Icons.Rounded.Notifications),
+        Triple(Routes.PROFILE, "Profil", Icons.Rounded.Person)
+    )
+    ModalDrawerSheet(drawerContainerColor = MaterialTheme.colorScheme.surface, modifier = Modifier.widthIn(max = 310.dp)) {
+        Column(Modifier.verticalScroll(rememberScrollState())) {
+            Row(Modifier.fillMaxWidth().background(headerBrush()).padding(18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                TeraLogo(48.dp)
+                Column {
+                    BrandName(MaterialTheme.typography.headlineSmall, slanted = true)
+                    Text(user.name, style = MaterialTheme.typography.bodySmall, color = Color.White)
+                }
+            }
+            Column(Modifier.padding(12.dp)) {
+                links.forEach { (route, label, icon) ->
+                    NavigationDrawerItem(
+                        label = { Text(label, style = MaterialTheme.typography.titleSmall) }, icon = { Icon(icon, contentDescription = null) },
+                        selected = route == current, onClick = { onOpen(route) }, shape = MaterialTheme.shapes.medium
+                    )
                 }
             }
         }
@@ -525,39 +624,46 @@ private fun NavGraphBuilder.officerRoutes(
     user: UserProfile,
     vm: SipantauSessionViewModel,
     nav: NavHostController,
-    openInbox: () -> Unit,
     openTab: (String) -> Unit
 ) {
     val back: () -> Unit = { nav.popBackStack() }
     composable(Routes.HOME) {
         val attendance by vm.attendanceState.collectAsStateWithLifecycle()
         val tasks by vm.checkpointTasks.collectAsStateWithLifecycle()
-        val unread by vm.unreadBroadcastCount.collectAsStateWithLifecycle()
+        val logs by vm.executionLogs.collectAsStateWithLifecycle()
         val loading by vm.isLoading.collectAsStateWithLifecycle()
         val shifts by vm.shiftSchedules.collectAsStateWithLifecycle()
         OfficerHomeScreen(
-            user, attendance, tasks, unread, loading = loading, shift = shifts.firstOrNull { it.isToday },
+            user, attendance, tasks, loading = loading, shift = shifts.firstOrNull { it.isToday },
+            photos = remember(tasks, logs) { placePhotos(tasks, logs) },
+            onScan = { openTab(Routes.SCAN) },
             onOpenGuests = { openTab(Routes.GUESTS) },
             onOpenSchedule = { nav.navigate(Routes.SCHEDULE) },
-            onOpenPerformance = { nav.navigate(Routes.PERFORMANCE) },
-            onOpenNotifications = openInbox,
+            onOpenPhotos = { nav.navigate(Routes.PHOTOS) },
+            onOpenPerformance = { openTab(Routes.HISTORY) },
             onOpenCheckIn = { nav.navigate(Routes.CHECK_IN) },
             onOpenCheckOut = { nav.navigate(Routes.CHECK_OUT) },
             onOpenTask = { nav.navigate("task/${it.id}") },
-            onOpenTasks = { openTab(Routes.TASKS) },
+            onOpenTasks = { if (user.division == Division.SECURITY) nav.navigate(Routes.TASKS) else openTab(Routes.TASKS) },
             onReportIncident = { nav.navigate(Routes.REPORT_INCIDENT) }
         )
     }
     composable(Routes.TASKS) {
         val tasks by vm.checkpointTasks.collectAsStateWithLifecycle()
         val loading by vm.isLoading.collectAsStateWithLifecycle()
-        TaskListScreen(tasks, loading) { nav.navigate("task/${it.id}") }
+        val logs by vm.executionLogs.collectAsStateWithLifecycle()
+        val shifts by vm.shiftSchedules.collectAsStateWithLifecycle()
+        TaskListScreen(
+            tasks, loading, user, shifts.firstOrNull { it.isToday }, remember(tasks, logs) { placePhotos(tasks, logs) },
+            onBack = if (user.division == Division.SECURITY) back else null
+        ) { nav.navigate("task/${it.id}") }
     }
     composable(Routes.TASK) { entry ->
         val id = entry.arguments?.getString("id").orEmpty()
         val tasks by vm.checkpointTasks.collectAsStateWithLifecycle()
         val drafts by vm.drafts.collectAsStateWithLifecycle()
         val progress by vm.uploadProgress.collectAsStateWithLifecycle()
+        val logs by vm.executionLogs.collectAsStateWithLifecycle()
         val task = tasks.firstOrNull { it.id == id }
         if (task == null) {
             Page {
@@ -573,7 +679,10 @@ private fun NavGraphBuilder.officerRoutes(
                 onToggleItem = { vm.toggleChecklistItem(id, it) },
                 onPhoto = { before, file -> vm.saveTaskPhoto(task, before, file) },
                 onSubmit = { vm.submitTask(id, it) },
-                onBack = back
+                onBack = back,
+                officer = "${user.name} (${user.nip})",
+                scannedAt = drafts[id]?.scannedAtMillis,
+                log = logs.firstOrNull { it.checkpointId == id }
             )
         }
     }
@@ -600,9 +709,8 @@ private fun NavGraphBuilder.officerRoutes(
     composable(Routes.CHECK_OUT) {
         val gps by vm.liveGpsReading.collectAsStateWithLifecycle()
         val progress by vm.uploadProgress.collectAsStateWithLifecycle()
-        val attendance by vm.attendanceState.collectAsStateWithLifecycle()
+        val shifts by vm.shiftSchedules.collectAsStateWithLifecycle()
         val tasks by vm.checkpointTasks.collectAsStateWithLifecycle()
-        val (done, remaining) = tasks.partition { it.status == TaskStatus.DONE }
         CheckInScreen(
             gps, progress,
             onRefreshGps = { vm.refreshLiveGps() },
@@ -610,33 +718,45 @@ private fun NavGraphBuilder.officerRoutes(
             onSubmit = vm::checkOut,
             onError = vm::showMessage,
             onBack = back,
-            leaving = DaySummary(attendance.checkInTime.orEmpty(), done.size, tasks.size, remaining.map { it.title })
+            leaving = DaySummary("${user.name} (${user.nip})", shifts.firstOrNull { it.isToday }?.let { "${it.shiftName} (${it.timeRange.removeSuffix(" WIB")})" }.orEmpty(), tasks)
         )
     }
-    composable(Routes.PERFORMANCE) {
-        val records by vm.workRecords.collectAsStateWithLifecycle()
-        PerformanceScreen(records, back)
+    composable(Routes.PHOTOS) {
+        val logs by vm.executionLogs.collectAsStateWithLifecycle()
+        PhotoProofScreen(logs, back)
     }
     composable(Routes.GUESTS) {
         val guests by vm.guestLogs.collectAsStateWithLifecycle()
-        GuestListScreen(guests, onAdd = { nav.navigate(Routes.ADD_GUEST) }, onCheckOut = vm::checkOutGuest)
+        GuestListScreen(guests, onAdd = { nav.navigate(Routes.ADD_GUEST) }, onCheckOut = vm::checkOutGuest, onScanId = { nav.navigate(Routes.ADD_GUEST_PHOTO) })
     }
-    composable(Routes.ADD_GUEST) {
-        val progress by vm.uploadProgress.collectAsStateWithLifecycle()
-        AddGuestScreen(progress, { name, file -> vm.watermark("TAMU", name.ifBlank { "Tamu" }, "KTP", file) }, vm::addGuest, back)
+    listOf(Routes.ADD_GUEST, Routes.ADD_GUEST_PHOTO).forEach { target ->
+        composable(target) {
+            val progress by vm.uploadProgress.collectAsStateWithLifecycle()
+            AddGuestScreen(
+                progress, { name, file -> vm.watermark("TAMU", name.ifBlank { "Tamu" }, "KTP", file) }, vm::addGuest, back,
+                photoFirst = target == Routes.ADD_GUEST_PHOTO
+            )
+        }
     }
     composable(Routes.HISTORY) {
-        val logs by vm.executionLogs.collectAsStateWithLifecycle()
-        HistoryScreen(logs, onBack = if (user.division == Division.SECURITY) back else null)
+        val records by vm.workRecords.collectAsStateWithLifecycle()
+        HistoryScreen(records)
     }
     composable(Routes.REPORT_INCIDENT) {
         val tickets by vm.incidentTickets.collectAsStateWithLifecycle()
         val progress by vm.uploadProgress.collectAsStateWithLifecycle()
-        ReportIncidentScreen(tickets, progress, { title, file -> vm.watermark("KEJADIAN", title, "LAPORAN", file) }, vm::reportIncident, back)
+        val tasks by vm.checkpointTasks.collectAsStateWithLifecycle()
+        val gps by vm.liveGpsReading.collectAsStateWithLifecycle()
+        LaunchedEffect(Unit) { vm.refreshLiveGps() }
+        ReportIncidentScreen(
+            tickets, progress, { title, file -> vm.watermark("KEJADIAN", title, "LAPORAN", file) }, vm::reportIncident, back,
+            places = tasks.sortedBy { it.routeOrder }.map { it.title }.distinct(), gps = gps
+        )
     }
     composable(Routes.SCHEDULE) {
         val shifts by vm.shiftSchedules.collectAsStateWithLifecycle()
-        ScheduleScreen(user, shifts, back)
+        val tasks by vm.checkpointTasks.collectAsStateWithLifecycle()
+        ScheduleScreen(user, shifts, back, tasks) { nav.navigate("task/${it.id}") }
     }
 }
 
@@ -645,7 +765,6 @@ private fun NavGraphBuilder.staffRoutes(
     vm: SipantauSessionViewModel,
     staff: MonitorViewModel,
     nav: NavHostController,
-    openInbox: () -> Unit,
     openTab: (String) -> Unit,
     pendingReportId: String?,
     onRequestOpenReport: (String) -> Unit,
@@ -658,11 +777,9 @@ private fun NavGraphBuilder.staffRoutes(
         val reports by staff.reports.collectAsStateWithLifecycle()
         val incidents by staff.incidents.collectAsStateWithLifecycle()
         val others by staff.otherAccounts.collectAsStateWithLifecycle()
-        val unread by vm.unreadBroadcastCount.collectAsStateWithLifecycle()
         StaffHomeScreen(
             user, people, progress, reports, incidents,
-            waitingAccounts = others.count { it.isPending }, unread = unread,
-            onOpenNotifications = openInbox,
+            waitingAccounts = others.count { it.isPending },
             onOpenReports = { openTab(Routes.REPORTS) },
             onOpenPeople = { openTab(Routes.PEOPLE) },
             onOpenIncidents = { openTab(Routes.INCIDENTS) },
@@ -705,4 +822,10 @@ private fun NavGraphBuilder.staffRoutes(
     composable(Routes.ADD_CHECKPOINT) {
         AddCheckpointScreen(vm::refreshLiveGps, staff::addCheckpoint, onSaved = { vm.showMessage("Titik QR disimpan"); back() }, onBack = back)
     }
+}
+
+/** Foto tiap titik: hasil kerja terakhir di sana. */
+private fun placePhotos(tasks: List<CheckpointTask>, logs: List<ExecutionLogItem>): Map<String, String> {
+    val latest = logs.filter { !it.afterPhotoPath.isNullOrBlank() }.groupBy { it.checkpointId }.mapValues { (_, l) -> l.first().afterPhotoPath!! }
+    return tasks.mapNotNull { t -> (t.afterPhotoPath ?: latest[t.id])?.let { t.id to it } }.toMap()
 }

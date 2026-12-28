@@ -15,7 +15,8 @@ import com.example.data.BroadcastNotification
 import com.example.data.OfficeConfig
 import com.example.data.ThemePreferences
 import com.example.data.firebase.AuthHelper
-import com.example.ui.components.BroadcastInboxSheet
+import com.example.data.buildNotices
+import com.example.ui.screens.NotificationScreen
 import com.example.ui.theme.SipantauTheme
 import com.example.ui.theme.ThemeMode
 import com.example.utils.BroadcastNotificationHelper
@@ -126,7 +127,7 @@ class CrashReproductionRobolectricTest {
     }
 
     @Test
-    fun `broadcast inbox sheet handles duplicate and blank ids safely`() {
+    fun `notification screen handles duplicate and blank ids safely`() {
         val dupAndBlank = sampleBroadcasts + listOf(
             sampleBroadcasts.first(),
             BroadcastNotification("", "Tanpa ID", "Isi pesan", "ALL", "NORMAL", "Admin", "SUPERVISOR", 0L, "Baru saja"),
@@ -134,12 +135,7 @@ class CrashReproductionRobolectricTest {
         )
         composeRule.setContent {
             SipantauTheme(themeMode = ThemeMode.LIGHT) {
-                BroadcastInboxSheet(
-                    notifications = dupAndBlank,
-                    notificationsEnabled = false,
-                    onOpenNotificationSettings = {},
-                    onDismiss = {}
-                )
+                NotificationScreen(buildNotices(dupAndBlank, emptyList(), null), enabled = false, onEnable = {}, onBack = {})
             }
         }
         composeRule.waitForIdle()

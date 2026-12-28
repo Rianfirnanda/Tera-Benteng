@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.QrCodeScanner
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -107,7 +109,7 @@ fun ScanScreen(
     }
 
     Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        ScreenTitle("Scan QR")
+        ScreenTitle("Scan QR", icon = Icons.Rounded.QrCodeScanner)
         Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
             if (hasCamera) {
                 LiveQrScannerView(

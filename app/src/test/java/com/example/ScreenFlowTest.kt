@@ -1,5 +1,15 @@
 package com.example
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import java.io.ByteArrayOutputStream
+import org.junit.Before
+import com.example.data.GuestLogEntry
+import com.example.data.GuestStatus
+import com.example.data.Notice
+import com.example.data.NoticeKind
+import com.example.ui.screens.GuestListScreen
+import com.example.ui.screens.NotificationScreen
 import androidx.compose.ui.test.onNodeWithContentDescription
 import com.example.data.LiveGpsReading
 import com.example.data.ShiftScheduleItem
@@ -60,6 +70,13 @@ class ScreenFlowTest {
     @get:Rule
     val rule = createComposeRule()
 
+    /** Pustaka gambar Robolectric harus dimuat dari jalur utama sebelum peta dan foto memakainya di latar. */
+    @Before
+    fun loadGraphics() {
+        val png = ByteArrayOutputStream().also { Bitmap.createBitmap(1, 1, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it) }
+        BitmapFactory.decodeByteArray(png.toByteArray(), 0, png.size())
+    }
+
     private fun show(content: @Composable () -> Unit) =
         rule.setContent { SipantauTheme { Surface(color = MaterialTheme.colorScheme.background, content = content) } }
 
@@ -82,7 +99,7 @@ class ScreenFlowTest {
         var checkOut = 0
         var attendance by mutableStateOf(AttendanceState())
         show {
-            OfficerHomeScreen(user(Division.SECURITY), attendance, listOf(task(Division.SECURITY)), 0, {}, { checkIn++ }, { checkOut++ }, {}, {}, {})
+            OfficerHomeScreen(user(Division.SECURITY), attendance, listOf(task(Division.SECURITY)), { checkIn++ }, { checkOut++ }, {}, {}, {})
         }
         rule.onNodeWithTag("check_in").performClick()
         assertEquals(1, checkIn)
@@ -95,9 +112,9 @@ class ScreenFlowTest {
     fun `absen pulang mengingatkan tugas yang belum selesai dan butuh swafoto`() {
         val gps = LiveGpsReading(-3.7, 102.3, 12, true, false, true, "", true, 5f)
         show {
-            CheckInScreen(gps, null, {}, { null }, { Result.success(Unit) }, {}, {}, DaySummary("06.50 WIB", 1, 2, listOf("Lobby")))
+            CheckInScreen(gps, null, {}, { null }, { Result.success(Unit) }, {}, {}, DaySummary("Budi (CS-1)", "Shift Pagi", listOf(task(), task().copy(id = "t2", status = TaskStatus.DONE))))
         }
-        rule.onNodeWithText("1 dari 2").assertExists()
+        rule.onNodeWithText("1 dari 2 tugas").assertExists()
         rule.onNodeWithText("Belum selesai: Lobby").assertExists()
         rule.onNodeWithTag("submit").assertIsNotEnabled()
     }
@@ -233,8 +250,6 @@ class ScreenFlowTest {
                 reports = listOf(log),
                 incidents = emptyList(),
                 waitingAccounts = 0,
-                unread = 0,
-                onOpenNotifications = {},
                 onOpenReports = {},
                 onOpenPeople = {},
                 onOpenIncidents = {},
@@ -286,11 +301,10 @@ class ScreenFlowTest {
     }
 
     @Test
-    fun `beranda petugas menampilkan tanggal tanpa sapaan`() {
+    fun `beranda petugas tanpa sapaan`() {
         show {
-            OfficerHomeScreen(user(), AttendanceState(), listOf(task()), 0, {}, {}, {}, {}, {}, {})
+            OfficerHomeScreen(user(), AttendanceState(), listOf(task()), {}, {}, {}, {}, {})
         }
-        rule.onNodeWithText(WorkTime.longDate()).assertExists()
         rule.onNodeWithText("Selamat pagi", substring = true).assertDoesNotExist()
         rule.onNodeWithText("Selamat siang", substring = true).assertDoesNotExist()
         rule.onNodeWithText("Selamat sore", substring = true).assertDoesNotExist()
@@ -300,7 +314,7 @@ class ScreenFlowTest {
     @Test
     fun `selama memuat beranda tidak menulis belum absen`() {
         var loading by mutableStateOf(true)
-        show { OfficerHomeScreen(user(), AttendanceState(), emptyList(), 0, {}, {}, {}, {}, {}, {}, loading = loading) }
+        show { OfficerHomeScreen(user(), AttendanceState(), emptyList(), {}, {}, {}, {}, {}, loading = loading) }
         rule.onNodeWithTag("check_in").assertDoesNotExist()
         rule.onNodeWithText("Belum ada tugas").assertDoesNotExist()
         loading = false
@@ -321,13 +335,49 @@ class ScreenFlowTest {
     fun `cleaning dan security sama-sama melihat perannya dan bisa melaporkan kejadian`() {
         var division by mutableStateOf(Division.CLEANING)
         var reported = 0
-        show { OfficerHomeScreen(user(division), AttendanceState(), listOf(task(division)), 0, {}, {}, {}, {}, {}, { reported++ }) }
-        listOf(Division.CLEANING to "Petugas Cleaning Service", Division.SECURITY to "Petugas Security").forEachIndexed { i, (d, role) ->
+        show { OfficerHomeScreen(user(division), AttendanceState(), listOf(task(division)), {}, {}, {}, {}, { reported++ }) }
+        listOf(Division.CLEANING to "Cleaning Service", Division.SECURITY to "Security").forEachIndexed { i, (d, role) ->
             division = d
             rule.waitForIdle()
             rule.onNodeWithText(role).assertExists()
             rule.onNodeWithTag("report_incident").performClick()
             assertEquals(i + 1, reported)
         }
+    }
+
+    @Test
+    fun `logbook menyaring menurut tanggal, nama, dan status`() {
+        val now = System.currentTimeMillis()
+        val guests = listOf(
+            GuestLogEntry("1", "Andi", "Dinas Kominfo", "T1", "09.10 WIB", null, GuestStatus.INSIDE, createdAtMillis = now),
+            GuestLogEntry("2", "Rina", "BPS Provinsi", "T2", "08.05 WIB", "10.20 WIB", GuestStatus.OUT, createdAtMillis = now),
+            GuestLogEntry("3", "Dedi", "Mitra", "T3", "08.00 WIB", null, GuestStatus.INSIDE, createdAtMillis = now - 2 * 86_400_000L)
+        )
+        var out: String? = null
+        show { GuestListScreen(guests, {}, { out = it.id }) }
+        rule.onNodeWithText("Andi").assertExists()
+        rule.onNodeWithText("Dedi").assertDoesNotExist()
+        rule.onNodeWithText("1 tamu dari hari sebelumnya belum dicatat keluar").performClick()
+        rule.onNodeWithText("Dedi").assertExists()
+        rule.onNodeWithText("Rina").assertDoesNotExist()
+        rule.onNode(hasSetTextAction()).performTextInput("kominfo")
+        rule.onNodeWithText("Dedi").assertDoesNotExist()
+        rule.onNodeWithText("Andi").performClick()
+        rule.onNodeWithTag("guest_out").performClick()
+        assertEquals("1", out)
+    }
+
+    @Test
+    fun `notifikasi dipilah per jenis dan membuka tugasnya`() {
+        var opened: Notice? = null
+        val notices = listOf(
+            Notice("a", NoticeKind.APPROVED, "Pekerjaan Disetujui", "Lobby", 1, "t1"),
+            Notice("b", NoticeKind.ANNOUNCEMENT, "Rapat", "Kumpul di lobi", 2)
+        )
+        show { NotificationScreen(notices, true, {}, {}, { opened = it }) }
+        rule.onNodeWithText("Verifikasi (1)").performClick()
+        rule.onNodeWithText("Rapat").assertDoesNotExist()
+        rule.onNodeWithText("Pekerjaan Disetujui").performClick()
+        assertEquals("t1", opened?.target)
     }
 }

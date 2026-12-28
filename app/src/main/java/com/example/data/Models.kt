@@ -178,7 +178,8 @@ data class GuestLogEntry(
     val checkInTime: String,
     val checkOutTime: String? = null,
     val status: GuestStatus,
-    val idCardPhotoPath: String? = null
+    val idCardPhotoPath: String? = null,
+    val createdAtMillis: Long = 0L
 )
 
 data class IncidentTicket(
@@ -191,8 +192,12 @@ data class IncidentTicket(
     val isResolved: Boolean = false,
     val photoPath: String? = null,
     val reporterName: String = "",
-    val gpsLabel: String? = null
-)
+    val gpsLabel: String? = null,
+    val secondPhotoPath: String? = null,
+    val createdAtMillis: Long = 0L
+) {
+    val photos: List<String> get() = listOfNotNull(photoPath, secondPhotoPath).filter { it.isNotBlank() }
+}
 
 data class ShiftScheduleItem(
     val id: String = "",

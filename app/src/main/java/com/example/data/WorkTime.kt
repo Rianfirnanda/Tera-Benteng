@@ -26,6 +26,16 @@ object WorkTime {
     fun dateTime(millis: Long): String = if (millis <= 0L) "Baru saja" else format("d MMM, HH.mm", millis)
     fun daysAgoKey(days: Int): String = dateKey(System.currentTimeMillis() - days * 24 * HOUR)
 
+    /** Waktu verifikasi dari web berbentuk "2026-12-28T00:28:00.000Z", dari aplikasi berbentuk "07.28 WIB". */
+    fun millisOfIso(text: String?): Long? {
+        val s = text?.takeIf { it.length >= 19 && it[10] == 'T' } ?: return null
+        return runCatching {
+            SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }.parse(s.take(19))!!.time
+        }.getOrNull()
+    }
+
+    fun fullDate(millis: Long = System.currentTimeMillis()): String = format("EEEE, d MMM yyyy", millis)
+
     private val monthStart: (String) -> Calendar = { month ->
         Calendar.getInstance(zone).apply {
             clear()
@@ -36,6 +46,8 @@ object WorkTime {
     /** Bulan "yyyy-MM" digeser [by] bulan. */
     fun shiftMonth(month: String, by: Int): String = dateKey(monthStart(month).apply { add(Calendar.MONTH, by) }.timeInMillis).take(7)
     fun monthLabel(month: String): String = format("MMMM yyyy", monthStart(month).timeInMillis)
+
+    fun shortMonth(month: String): String = format("MMM yyyy", monthStart(month).timeInMillis)
 
     /** Semua tanggal dalam satu bulan, "yyyy-MM-dd". */
     fun monthDays(month: String): List<String> =

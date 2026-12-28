@@ -292,7 +292,8 @@ data class GuestLogDoc(
         checkInTime = checkInTime,
         checkOutTime = checkOutTime,
         status = if (status == "OUT") GuestStatus.OUT else GuestStatus.INSIDE,
-        idCardPhotoPath = idCardPhotoRef
+        idCardPhotoPath = idCardPhotoRef,
+        createdAtMillis = createdAt?.toDate()?.time ?: 0L
     )
 }
 
@@ -309,6 +310,7 @@ data class IncidentTicketDoc(
     val reportedAt: String = "",
     val resolved: Boolean = false,
     val photoRef: String? = null,
+    val photoRef2: String? = null,
     val gpsLabel: String? = null,
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
@@ -325,7 +327,9 @@ data class IncidentTicketDoc(
             isResolved = resolved,
             photoPath = photoRef,
             reporterName = pelaporNama,
-            gpsLabel = gpsLabel
+            gpsLabel = gpsLabel,
+            secondPhotoPath = photoRef2,
+            createdAtMillis = createdAt?.toDate()?.time ?: 0L
         )
     }
 }

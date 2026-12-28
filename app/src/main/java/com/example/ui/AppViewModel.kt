@@ -214,8 +214,11 @@ class SipantauSessionViewModel(
             .map { it.copy(dayLabel = WorkTime.labelForKey(it.dateKey)) }
     }.state(emptyList())
 
-    val workRecords: StateFlow<WorkRecords> = combine(rawAttendance, shiftSchedules, executionLogs) { days, shifts, reports ->
-        WorkRecords(days.mapTo(mutableSetOf()) { it.dateKey }, shifts, reports)
+    /** Swafoto absen terbaru, dipakai sebagai foto petugas. */
+    val avatar: StateFlow<String?> = rawAttendance.map { days -> days.firstNotNullOfOrNull { it.selfieRef?.ifBlank { null } } }.state(null)
+
+    val workRecords: StateFlow<WorkRecords> = combine(rawAttendance, shiftSchedules, executionLogs, incidentTickets) { days, shifts, reports, incidents ->
+        WorkRecords(days.mapTo(mutableSetOf()) { it.dateKey }, shifts, reports, incidents)
     }.state(WorkRecords())
 
     val broadcastNotifications: StateFlow<List<BroadcastNotification>> = access.flatMapLatest { a ->
@@ -449,16 +452,18 @@ class SipantauSessionViewModel(
     }
 
     suspend fun reportIncident(
-        title: String, location: String, priority: IncidentPriority, description: String, photo: String?
+        title: String, location: String, priority: IncidentPriority, description: String, photos: List<String>
     ): Result<Unit> = submit("Laporan kejadian terkirim") { user ->
         refreshLiveGps()
         // Keadaan darurat tidak boleh gagal hanya karena fotonya gagal terunggah.
-        val photoRef = try {
-            upload(StorageUploadHelper.Folder.INCIDENTS, photo)
-        } catch (e: UploadFailed) {
-            if (priority == IncidentPriority.SOS) null else throw e
+        val refs = photos.mapIndexedNotNull { i, photo ->
+            try {
+                upload(StorageUploadHelper.Folder.INCIDENTS, photo, i.toFloat() / photos.size, (i + 1f) / photos.size)
+            } catch (e: UploadFailed) {
+                if (priority == IncidentPriority.SOS) null else throw e
+            }
         }
-        repository.submitIncident(currentUserId, user.name, title, location, priority, description, photoRef, gpsLabel())
+        repository.submitIncident(currentUserId, user.name, title, location, priority, description, refs, gpsLabel())
     }
 
     companion object {

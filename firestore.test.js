@@ -196,6 +196,7 @@ test('buku tamu dipakai bersama petugas Security', async () => {
 test('kejadian hanya bisa ditutup pengawas', async () => {
   await seedPeople();
   await assertSucceeds(as('sec1').doc('incident_tickets/t').set(incident('sec1')));
+  await assertSucceeds(as('sec1').doc('incident_tickets/dua').set(incident('sec1', { photoRef: 'incidents/sec1/a.jpg', photoRef2: 'incidents/sec1/b.jpg' })));
   await assertFails(as('sec1').doc('incident_tickets/t2').set(incident('sec1', { resolved: true })));
   await assertFails(as('sec2').doc('incident_tickets/t').get());
   await assertFails(as('sec1').doc('incident_tickets/t').update({ resolved: true, updatedAt: now() }));
