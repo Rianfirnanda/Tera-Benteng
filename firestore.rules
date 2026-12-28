@@ -138,6 +138,12 @@ service cloud.firestore {
         ));
     }
 
+    function isValidPhotoRef(d, userId) {
+      return !('photoRef' in d) || d.photoRef == ''
+        || (d.photoRef is string && d.photoRef.size() <= 300
+          && d.photoRef.split('/')[0] == 'profiles' && d.photoRef.split('/')[1] == userId);
+    }
+
     function isValidUserProfile(d, userId) {
       return d.keys().hasAll([
           'userId', 'nip', 'nama', 'email', 'divisi', 'role', 'jabatan',
@@ -149,7 +155,7 @@ service cloud.firestore {
           'siteId', 'siteName', 'shiftCode', 'shiftTimeRange', 'zoneName',
           'supervisorName', 'deviceId', 'status', 'photoRef', 'createdAt', 'updatedAt'
         ])
-        && (!('photoRef' in d) || d.photoRef == '' || (d.photoRef is string && d.photoRef.size() <= 300 && d.photoRef.split('/')[0] == 'profiles' && d.photoRef.split('/')[1] == userId))
+        && isValidPhotoRef(d, userId)
         && d.userId == userId
         && d.nip is string && d.nip.size() >= 2 && d.nip.size() <= 40
         && d.nama is string && d.nama.size() >= 2 && d.nama.size() <= 100
@@ -401,21 +407,27 @@ service cloud.firestore {
           )
           || isManager()
         );
+      // Milik sendiri: yang diperiksa hanya isian yang berubah, supaya akun lama yang datanya
+      // pernah diubah langsung di Firebase tidak ikut tertolak.
+      allow update: if isOwner(userId) && incoming().updatedAt == request.time
+        && (
+          (
+            // Petugas hanya boleh mengikat HP saat belum terikat; ganti HP harus direset Admin.
+            existing().get('deviceId', '') in ['', 'ANDROID']
+            && incoming().diff(existing()).affectedKeys().hasOnly(['deviceId', 'updatedAt'])
+            && incoming().deviceId is string && incoming().deviceId.size() <= 80
+          )
+          || (
+            existing().status == 'ACTIVE'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['photoRef', 'updatedAt'])
+            && isValidPhotoRef(incoming(), userId)
+          )
+        );
       allow update: if incoming().userId == existing().userId
         && incoming().createdAt == existing().createdAt
         && isValidUserProfile(incoming(), userId)
         && (
           (
-            // Petugas hanya boleh mengikat HP saat belum terikat; ganti HP harus direset Admin.
-            isOwner(userId)
-            && existing().deviceId in ['', 'ANDROID']
-            && incoming().diff(existing()).affectedKeys().hasOnly(['deviceId', 'updatedAt'])
-          )
-          || (
-            isOwner(userId) && existing().status == 'ACTIVE'
-            && incoming().diff(existing()).affectedKeys().hasOnly(['photoRef', 'updatedAt'])
-          )
-          || (
             // Pengelola petugas tidak bisa mengubah peran, menyentuh akun Admin, atau akunnya sendiri.
             can('people') && !isOwner(userId) && existing().role != 'MANAGER'
             && incoming().diff(existing()).affectedKeys().hasOnly([

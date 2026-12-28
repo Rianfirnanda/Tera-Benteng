@@ -55,23 +55,22 @@ import java.io.InputStream
 /** Foto profil dengan tombol kamera kecil; mengetuknya membuka pilihan ambil, pilih, atau hapus. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ProfilePhotoEditor(user: UserProfile, onSave: suspend (String) -> Result<Unit>, onRemove: suspend () -> Result<Unit>) {
+fun ProfilePhotoEditor(user: UserProfile, onSave: suspend (String) -> Result<Unit>, onRemove: suspend () -> Result<Unit>, onError: (String?) -> Unit = {}) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var choosing by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
 
     fun save(open: () -> InputStream?) = scope.launch {
         busy = true
-        error = null
+        onError(null)
         val file = withContext(Dispatchers.IO) { runCatching { squarePhoto(context, open) }.getOrNull() }
-        if (file == null) error = "Gambar ini tidak bisa dibuka"
-        else onSave(file.absolutePath).onFailure { error = it.message }
+        if (file == null) onError("Gambar ini tidak bisa dibuka")
+        else onSave(file.absolutePath).onFailure { onError(it.message) }
         file?.delete()
         busy = false
     }
-    val camera = rememberCamera("profil", selfie = true, onError = { error = it }) { shot -> save { shot.inputStream() } }
+    val camera = rememberCamera("profil", selfie = true, onError = { onError(it) }) { shot -> save { shot.inputStream() } }
     val gallery = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
         if (uri != null) save { context.contentResolver.openInputStream(uri) }
     }
@@ -88,7 +87,6 @@ fun ProfilePhotoEditor(user: UserProfile, onSave: suspend (String) -> Result<Uni
             ) { Icon(Icons.Rounded.CameraAlt, contentDescription = "Ganti foto profil", tint = Color.White, modifier = Modifier.size(18.dp)) }
             if (busy) Box(Modifier.matchParentSize().background(Color.Black.copy(alpha = 0.45f)), contentAlignment = Alignment.Center) { FortLoader(size = 40.dp, color = Color.White) }
         }
-        error?.let { Text(it, Modifier.padding(top = 4.dp).size(width = 100.dp, height = 48.dp), style = MaterialTheme.typography.labelSmall, color = SipantauThemeTokens.status.dangerText) }
     }
 
     if (choosing) ModalBottomSheet(onDismissRequest = { choosing = false }, containerColor = MaterialTheme.colorScheme.surface) {
@@ -97,7 +95,7 @@ fun ProfilePhotoEditor(user: UserProfile, onSave: suspend (String) -> Result<Uni
                 Triple("Ambil foto", Icons.Rounded.CameraAlt, camera),
                 Triple("Pilih dari galeri", Icons.Rounded.PhotoLibrary) { gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
                 if (user.photoRef == null) null else Triple("Hapus foto", Icons.Rounded.Delete) {
-                    scope.launch { busy = true; onRemove().onFailure { error = it.message }; busy = false }
+                    scope.launch { busy = true; onRemove().onFailure { onError(it.message) }; busy = false }
                 }
             )
             options.forEachIndexed { i, (label, icon, act) ->

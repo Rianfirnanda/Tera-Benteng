@@ -348,3 +348,18 @@ test('SOS dari petugas diterima, dan hanya pengawas yang bisa mencatat penangana
   await assertFails(as('alice').doc('incident_tickets/s').update(taken));
   await assertSucceeds(as('spv').doc('incident_tickets/s').update(taken));
 });
+
+test('akun lama yang isiannya tidak lengkap tetap bisa memasang foto dan mendaftarkan HP', async () => {
+  await seedPeople();
+  // Diubah langsung di Firebase: ada isian tambahan, ada yang kosong, dan tanpa tanggal dibuat.
+  const { createdAt, ...old } = user('lama', { role: 'MANAGER', supervisorName: '', catatan: 'admin pertama', deviceId: '' });
+  await seed('users/lama', old);
+  const mine = as('lama').doc('users/lama');
+  await assertSucceeds(mine.update({ photoRef: 'profiles/lama/1.jpg', updatedAt: now() }));
+  await assertSucceeds(mine.update({ photoRef: '', updatedAt: now() }));
+  await assertSucceeds(mine.update({ deviceId: 'HP-BARU', updatedAt: now() }));
+  await assertFails(mine.update({ photoRef: 'profiles/alice/1.jpg', updatedAt: now() }));
+  await assertFails(mine.update({ photoRef: 5, updatedAt: now() }));
+  await assertFails(as('off').doc('users/off').update({ photoRef: 'profiles/off/1.jpg', updatedAt: now() }));
+  await assertFails(as('alice').doc('users/alice').update({ photoRef: 'profiles/alice/1.jpg', role: 'MANAGER', updatedAt: now() }));
+});

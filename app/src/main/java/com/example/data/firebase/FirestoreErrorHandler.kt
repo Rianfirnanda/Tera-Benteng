@@ -53,7 +53,7 @@ object FirestoreErrorHandler {
         val msg = exception.message.orEmpty()
         return when {
             msg.contains("PERMISSION_DENIED", ignoreCase = true) ->
-                "Ditolak server. Pastikan jam HP benar dan akun Anda aktif, lalu coba lagi."
+                "Server menolak perubahan ini. Coba lagi, atau hubungi Admin."
             msg.contains("UNAVAILABLE", ignoreCase = true) ->
                 "Tidak ada internet. Coba lagi setelah tersambung."
             exception is IllegalStateException || exception is IllegalArgumentException -> msg

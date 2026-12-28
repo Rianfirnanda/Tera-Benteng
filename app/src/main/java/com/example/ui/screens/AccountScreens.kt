@@ -352,6 +352,7 @@ fun ProfileScreen(
 ) {
     var confirm by remember { mutableStateOf(false) }
     var editing by rememberSaveable { mutableStateOf(false) }
+    var photoError by remember { mutableStateOf<String?>(null) }
     var bigCode by remember { mutableStateOf(false) }
     if (editing && privateInfo != null) {
         EditPrivateScreen(privateInfo, onSavePrivate) { editing = false }
@@ -370,7 +371,7 @@ fun ProfileScreen(
         item {
             FlatCard {
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    ProfilePhotoEditor(user, onSavePhoto, onRemovePhoto)
+                    ProfilePhotoEditor(user, onSavePhoto, onRemovePhoto) { photoError = it }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text(user.name, style = MaterialTheme.typography.headlineSmall)
                         Text(user.title, style = MaterialTheme.typography.bodyMedium)
@@ -381,6 +382,7 @@ fun ProfileScreen(
                     val code = remember(user.nip, user.name) { PersonCode.qr(PersonCode.of(user.nip, user.name, user.roleName)).asImageBitmap() }
                     Image(code, contentDescription = "Kode QR kartu petugas, ketuk untuk memperbesar", Modifier.size(64.dp).clip(RoundedCornerShape(8.dp)).clickable { bigCode = true })
                 }
+                photoError?.let { Text(it, Modifier.padding(top = 10.dp), style = MaterialTheme.typography.bodyMedium, color = SipantauThemeTokens.status.dangerText) }
             }
         }
         if (privateInfo != null) item {
