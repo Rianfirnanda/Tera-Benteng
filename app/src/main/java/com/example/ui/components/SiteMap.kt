@@ -1,5 +1,7 @@
 package com.example.ui.components
 
+import com.example.data.OfficeConfig
+import androidx.compose.material.icons.rounded.Business
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material.icons.rounded.MyLocation
@@ -188,12 +190,12 @@ fun SiteMap(
                 drawCircle(Color.White, r * 0.38f, head)
             }
         }
-        if (route.isEmpty()) Row(
+        if (route.isEmpty() && controls) Row(
             Modifier.align(Alignment.TopCenter).padding(top = 8.dp).background(Color.White, RoundedCornerShape(10.dp)).padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            BpsLogo(heightDp = 20)
-            if (controls) Text("BPS Bengkulu Tengah", style = MaterialTheme.typography.labelSmall, color = Color(0xFF14263D), maxLines = 1)
+            Icon(Icons.Rounded.Business, contentDescription = null, tint = Color(0xFF193F70), modifier = Modifier.size(18.dp))
+            Text(OfficeConfig.activeOfficeName, style = MaterialTheme.typography.labelSmall, color = Color(0xFF14263D), maxLines = 1)
         }
         if (controls) Surface(
             Modifier.align(Alignment.CenterStart).padding(8.dp), shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.surface, shadowElevation = 2.dp

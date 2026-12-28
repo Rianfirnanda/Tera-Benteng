@@ -55,7 +55,7 @@ import java.util.concurrent.Executors
 
 /**
  * Pemindai QR/barcode langsung menggunakan CameraX + ML Kit (offline di perangkat).
- * Membaca payload QR yang dibuat di Dashboard Web Tera Benteng maupun stiker barcode standar.
+ * Membaca payload QR yang dibuat di Dashboard Web AKUSO maupun stiker barcode standar.
  */
 @OptIn(ExperimentalGetImage::class)
 @Composable

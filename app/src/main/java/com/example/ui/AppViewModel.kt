@@ -250,9 +250,8 @@ class SipantauSessionViewModel(
     val broadcastNotifications: StateFlow<List<BroadcastNotification>> = access.flatMapLatest { a ->
         if (a == null) flowOf(emptyList())
         else repository.observeBroadcastNotifications().map { docs ->
-            docs.filter { it.senderUid != currentUserId }
-                .mapNotNull { doc -> runCatching { doc.toDomain() }.getOrNull() }
-                .filter { it.matchesDivision(a.division) }
+            // Pengirim ikut menerima pengumumannya sendiri, walau ditujukan ke unit lain.
+            docs.mapNotNull { doc -> runCatching { doc.toDomain() }.getOrNull()?.takeIf { doc.senderUid == currentUserId || it.matchesDivision(a.division) } }
                 .take(50)
         }.orEmptyOnError("pengumuman")
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())

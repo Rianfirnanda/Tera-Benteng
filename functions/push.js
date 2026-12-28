@@ -5,8 +5,9 @@ const clip = (value, max) => String(value ?? "").slice(0, max);
 
 function broadcastPush(id, d) {
   return {
+    // Pengirim ikut menerima di HP-nya sendiri, walau ditujukan ke unit lain.
     to: (u) =>
-      u.uid !== d.senderUid && (d.targetDivision === "ALL" || u.divisi === d.targetDivision),
+      u.uid === d.senderUid || d.targetDivision === "ALL" || u.divisi === d.targetDivision,
     data: {
       type: "broadcast",
       id,

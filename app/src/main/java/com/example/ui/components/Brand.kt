@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
@@ -57,14 +58,9 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.offset
@@ -92,24 +88,16 @@ fun headerBrush(): Brush {
     return Brush.horizontalGradient(listOf(lerp(brand, Color.Black, 0.22f), brand, Color(0xFF1C5F83)))
 }
 
-/** Perisai TERA. Ukuran paling kecil 32 dp menurut pedoman merek. */
+/** Perisai AKUSO. Ukuran paling kecil 32 dp. */
 @Composable
-fun TeraLogo(size: Dp, modifier: Modifier = Modifier) {
-    Image(painterResource(R.drawable.logo_tera), contentDescription = null, modifier = modifier.size(size))
+fun AppLogo(size: Dp, modifier: Modifier = Modifier) {
+    Image(painterResource(R.drawable.logo_akuso), contentDescription = null, modifier = modifier.size(size))
 }
 
-/** Nama aplikasi untuk bidang navy: TERA putih, Benteng emas. */
+/** Tulisan AKUSO persis seperti di logo, untuk bidang navy. */
 @Composable
-fun BrandName(style: TextStyle, modifier: Modifier = Modifier, slanted: Boolean = false) {
-    val gold = SipantauThemeTokens.status.gold
-    Text(
-        buildAnnotatedString {
-            append("TERA ")
-            withStyle(SpanStyle(color = gold)) { append("Benteng") }
-        },
-        modifier = modifier, color = Color.White, maxLines = 1,
-        style = style.copy(fontWeight = FontWeight.Bold, fontStyle = if (slanted) FontStyle.Italic else FontStyle.Normal)
-    )
+fun BrandName(height: Dp, modifier: Modifier = Modifier) {
+    Image(painterResource(R.drawable.nama_akuso), contentDescription = "AKUSO", modifier = modifier.height(height), contentScale = ContentScale.FillHeight)
 }
 
 /** Melebar sampai tepi layar walau daftar pembungkusnya berjarak 16 dp di kiri dan kanan. */
@@ -119,7 +107,7 @@ fun Modifier.fullBleed(edge: Dp = 16.dp): Modifier = layout { measurable, constr
     layout(constraints.maxWidth, placeable.height) { placeable.place(-px, 0) }
 }
 
-/** Baris merek paling atas. [home] menaruh lambang BPS di samping perisai, dipisah garis tipis. */
+/** Baris merek paling atas. [home] sedikit lebih besar. */
 @Composable
 fun BrandBar(onBack: (() -> Unit)? = null, home: Boolean = false) {
     val chrome = LocalChrome.current
@@ -138,15 +126,11 @@ fun BrandBar(onBack: (() -> Unit)? = null, home: Boolean = false) {
                 Modifier.weight(1f).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
             ) {
-                if (home) {
-                    BpsLogo(heightDp = 30)
-                    Box(Modifier.width(1.dp).height(32.dp).background(Color.White.copy(alpha = 0.45f)))
-                }
-                TeraLogo(44.dp)
-                Column {
-                    BrandName(MaterialTheme.typography.headlineMedium.copy(fontSize = if (home) 20.sp else 22.sp, lineHeight = 26.sp), slanted = true)
+                AppLogo(if (home) 52.dp else 46.dp)
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    BrandName(if (home) 30.dp else 27.dp)
                     Text(
-                        "Aplikasi Monitoring Alih Daya", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Normal, fontSize = if (home) 11.sp else 13.sp),
+                        "Monitor • Verify • Perform", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Normal, fontSize = if (home) 13.sp else 12.sp),
                         maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis
                     )
                 }

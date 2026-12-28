@@ -10,11 +10,11 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * Konfigurasi koordinat kantor BPS Kabupaten Bengkulu Tengah.
- * Ubah konstanta OFFICE_LAT dan OFFICE_LNG sesuai titik pusat gedung kantor Anda.
+ * Konfigurasi lokasi kerja. Nama, titik, dan radius sebenarnya diatur Manajer di web, menu Pengaturan;
+ * nilai di bawah hanya dipakai sebelum pengaturan itu termuat.
  */
 object OfficeConfig {
-    const val OFFICE_NAME = "BPS Kabupaten Bengkulu Tengah"
+    const val OFFICE_NAME = "Kantor Utama"
 
     // Koordinat & radius bawaan (fallback sebelum tersinkron dari Firestore app_config/office_geofence)
     const val OFFICE_LAT = -3.719684

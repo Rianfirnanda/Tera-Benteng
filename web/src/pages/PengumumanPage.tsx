@@ -108,7 +108,7 @@ export default function PengumumanPage() {
         targetDivision: target,
         priority: urgent ? "URGENT" : "NORMAL",
         senderUid: firebaseUser.uid,
-        senderName: (name.length >= 2 ? name : "Admin BPS").slice(0, 100),
+        senderName: (name.length >= 2 ? name : "Admin").slice(0, 100),
         senderRole: role,
         createdAt: serverTimestamp(),
       });

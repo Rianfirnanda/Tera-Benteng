@@ -45,10 +45,10 @@ async function recipients(message) {
   return m.calls.flatMap((c) => c.tokens).sort();
 }
 
-test("broadcast ke satu unit, tidak ke pengirimnya", async () => {
+test("broadcast ke satu unit dan ke HP pengirimnya sendiri", async () => {
   const d = { title: "Apel", body: "07.30", targetDivision: "CLEANING", senderUid: "mgr", senderName: "Kepala" };
-  assert.deepEqual(await recipients(push.broadcastPush("b", d)), ["t_cs", "t_spv"]);
-  assert.deepEqual(await recipients(push.broadcastPush("b", { ...d, targetDivision: "ALL" })), ["t_cs", "t_sec", "t_spv"]);
+  assert.deepEqual(await recipients(push.broadcastPush("b", d)), ["t_cs", "t_mgr", "t_spv"]);
+  assert.deepEqual(await recipients(push.broadcastPush("b", { ...d, targetDivision: "ALL" })), ["t_cs", "t_mgr", "t_sec", "t_spv"]);
 });
 
 test("kejadian ke semua pengawas", async () => {

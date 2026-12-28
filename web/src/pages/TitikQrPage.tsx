@@ -575,7 +575,7 @@ export default function TitikQrPage() {
             <div className="flex items-center justify-between bg-shell px-4 py-2.5 text-white">
               <h2 className="flex items-center gap-2 !text-[15px] !text-white">
                 <Icon name="pin" size={17} />
-                Peta Titik QR (Area Kantor BPS)
+                Peta Titik QR (Area Kantor)
               </h2>
               {mapMarkers.length === 0 && <SimBadge />}
             </div>
@@ -626,7 +626,7 @@ export default function TitikQrPage() {
               <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-muted">
                 <span className="flex items-center gap-1.5">
                   <span className="h-2.5 w-2.5 rounded-full bg-danger" />
-                  Lokasi Kantor BPS
+                  Lokasi Kantor
                 </span>
                 <span className="flex items-center gap-1.5">
                   <span className="h-2.5 w-2.5 rounded-full bg-success" />

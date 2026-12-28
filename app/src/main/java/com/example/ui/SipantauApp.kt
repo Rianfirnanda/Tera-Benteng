@@ -35,7 +35,7 @@ import com.example.data.buildNotices
 import com.example.ui.components.BrandName
 import com.example.ui.components.Chrome
 import com.example.ui.components.LocalChrome
-import com.example.ui.components.TeraLogo
+import com.example.ui.components.AppLogo
 import com.example.ui.components.headerBrush
 import com.example.ui.components.sheen
 import com.example.ui.screens.NotificationScreen
@@ -627,9 +627,9 @@ private fun DrawerMenu(user: UserProfile, vm: SipantauSessionViewModel, current:
     ModalDrawerSheet(drawerContainerColor = MaterialTheme.colorScheme.surface, modifier = Modifier.widthIn(max = 310.dp)) {
         Column(Modifier.verticalScroll(rememberScrollState())) {
             Row(Modifier.fillMaxWidth().background(headerBrush()).padding(18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                TeraLogo(48.dp)
+                AppLogo(48.dp)
                 Column {
-                    BrandName(MaterialTheme.typography.headlineSmall, slanted = true)
+                    BrandName(26.dp)
                     Text(user.name, style = MaterialTheme.typography.bodySmall, color = Color.White)
                 }
             }

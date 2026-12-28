@@ -15,7 +15,7 @@ export interface NavItem {
 
 const BOTH: DashboardRole[] = ["SUPERVISOR", "MANAGER"];
 
-/** 9 menu resmi (Brand Guideline TERA Benteng) + 2 sub-menu di bawah Pengaturan. Path/routing lama tidak diubah. */
+/** 9 menu resmi (Brand Guideline AKUSO) + 2 sub-menu di bawah Pengaturan. Path/routing lama tidak diubah. */
 export const NAV_ITEMS: NavItem[] = [
   { path: "/beranda", label: "Dashboard", short: "Dashboard", icon: "home", roles: BOTH, group: "Harian" },
   { path: "/monitoring-tugas", label: "Monitoring Tugas", short: "Monitoring", icon: "clipboard", roles: BOTH, group: "Harian" },

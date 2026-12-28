@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
@@ -18,7 +19,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -43,23 +43,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.ui.theme.SipantauThemeTokens
 
-/** Satu pojok diputar empat kali menjadi denah benteng utuh; bentuknya sama dengan tema Tera di web. */
-private fun fort(vararg corner: Pair<Float, Float>): Path = Path().apply {
-    repeat(4) { turn ->
-        corner.forEach { (x, y) ->
-            val (px, py) = when (turn) {
-                0 -> x to y
-                1 -> -y to x
-                2 -> -x to -y
-                else -> y to -x
-            }
-            if (isEmpty) moveTo(px, py) else lineTo(px, py)
-        }
-    }
-    close()
-}
-
-private val FortPath = fort(30f to -56f, 40f to -78f, 100f to -100f, 78f to -40f, 56f to -30f)
+private val Ring = Path().apply { addOval(Rect(Offset.Zero, 92f)) }
 private val Gold = Color(0xFFF5BD4D)
 
 /** Menggambar dalam satuan denah: pusat di [center], pojok terjauh berjarak 100 x [scale]. */
@@ -69,12 +53,12 @@ private inline fun DrawScope.plan(center: Offset, scale: Float, draw: DrawScope.
         scale(scale, scale, Offset.Zero)
     }) { draw() }
 
-/** Garis denah benteng di sisi kanan bidang biru. Hanya hiasan, jadi dibuat samar. */
+/** Garis lingkaran di sisi kanan bidang biru. Hanya hiasan, jadi dibuat samar. */
 fun Modifier.fortBackdrop(color: Color = Color.White.copy(alpha = 0.08f)): Modifier = clipToBounds().drawBehind {
     val center = Offset(size.width * 0.94f, size.height * 0.46f)
     val unit = 1.15.dp.toPx()
     listOf(0.5f, 1f, 1.32f, 1.72f).forEach { ring ->
-        plan(center, unit * ring) { drawPath(FortPath, color, style = Stroke(1.2f / ring, join = StrokeJoin.Miter)) }
+        plan(center, unit * ring) { drawPath(Ring, color, style = Stroke(1.2f / ring)) }
     }
 }
 
@@ -91,7 +75,7 @@ private fun DrawScope.part(path: Path, from: Float, to: Float, color: Color, wid
     if (to <= 1f) add(from, to) else { add(from, 1f); add(0f, to - 1f) }
 }
 
-/** Tanda memuat: satu garis berjalan mengelilingi denah benteng. */
+/** Tanda memuat: satu garis berjalan berputar. */
 @Composable
 fun FortLoader(modifier: Modifier = Modifier, size: Dp = 56.dp, color: Color = MaterialTheme.colorScheme.primary) {
     val turn by rememberInfiniteTransition(label = "memuat").animateFloat(
@@ -99,8 +83,8 @@ fun FortLoader(modifier: Modifier = Modifier, size: Dp = 56.dp, color: Color = M
     )
     Canvas(modifier.size(size).semantics { contentDescription = "Memuat" }) {
         plan(center, this.size.minDimension / 224f) {
-            drawPath(FortPath, color.copy(alpha = 0.18f), style = Stroke(9f, join = StrokeJoin.Round))
-            part(FortPath, turn, turn + 0.28f, color, 10f)
+            drawPath(Ring, color.copy(alpha = 0.18f), style = Stroke(9f, join = StrokeJoin.Round))
+            part(Ring, turn, turn + 0.28f, color, 10f)
         }
     }
 }
@@ -112,8 +96,8 @@ fun LoadingBlock() {
 }
 
 /**
- * Layar navy berlogo perisai. [draw] 0..1 menggambar tembok, [stamp] 0..1 memunculkan perisai.
- * Selama [busy], garis emas terus berjalan mengelilingi tembok.
+ * Layar navy berlogo perisai. [draw] 0..1 menggambar lingkaran, [stamp] 0..1 memunculkan perisai.
+ * Selama [busy], garis emas terus berputar.
  */
 @Composable
 private fun BrandScreen(draw: Float, stamp: Float, busy: Boolean, modifier: Modifier = Modifier) {
@@ -122,7 +106,7 @@ private fun BrandScreen(draw: Float, stamp: Float, busy: Boolean, modifier: Modi
     )
     Box(
         modifier.fillMaxSize().background(SipantauThemeTokens.status.brand)
-            .semantics { contentDescription = "Memuat TERA Benteng" },
+            .semantics { contentDescription = "Memuat AKUSO" },
         contentAlignment = Alignment.Center
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(24.dp)) {
@@ -130,15 +114,15 @@ private fun BrandScreen(draw: Float, stamp: Float, busy: Boolean, modifier: Modi
             Canvas(Modifier.matchParentSize()) {
                 val unit = size.minDimension / 212f
                 plan(center, unit) {
-                    part(FortPath, 0f, draw, Color.White.copy(alpha = 0.38f), 2.4f)
-                    if (busy) part(FortPath, turn, turn + 0.24f, Gold, 4f)
+                    part(Ring, 0f, draw, Color.White.copy(alpha = 0.38f), 2.4f)
+                    if (busy) part(Ring, turn, turn + 0.24f, Gold, 4f)
                 }
             }
                 // Perisai ditekan: mulai sedikit lebih besar, lalu pas di tempatnya.
                 val press = 1.25f - 0.25f * stamp
-                TeraLogo(92.dp, Modifier.graphicsLayer { alpha = stamp; scaleX = press; scaleY = press })
+                AppLogo(112.dp, Modifier.graphicsLayer { alpha = stamp; scaleX = press; scaleY = press })
             }
-            BrandName(MaterialTheme.typography.displaySmall, Modifier.alpha(stamp))
+            BrandName(46.dp, Modifier.alpha(stamp))
         }
     }
 }

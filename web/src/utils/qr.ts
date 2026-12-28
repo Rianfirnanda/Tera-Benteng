@@ -24,7 +24,7 @@ export function chunkArray<T>(items: T[], size: number): T[][] {
 
 /**
  * Buat kode QR unik otomatis dari divisi, nama ruangan, dan nomor urut.
- * Contoh: "Lobby Utama PST" (CLEANING, #1) -> "BPS-CLN-LOBBY-UTAMA-01".
+ * Contoh: "Lobby Utama" (CLEANING, #1) -> "AKS-CLN-LOBBY-UTAMA-01".
  */
 export function buildAutoQrCode(
   division: "CLEANING" | "SECURITY",
@@ -44,7 +44,7 @@ export function buildAutoQrCode(
     .join("-")
     .slice(0, 24);
   const seq = String(Math.max(1, Math.min(999, Math.round(routeOrder) || 1))).padStart(2, "0");
-  const base = `BPS-${divCode}-${slug || "RUANG"}-${seq}`.slice(0, 56);
+  const base = `AKS-${divCode}-${slug || "RUANG"}-${seq}`.slice(0, 56);
 
   const taken = new Set(Array.from(existingCodes, (c) => c.trim().toUpperCase()));
   if (!taken.has(base)) return base;

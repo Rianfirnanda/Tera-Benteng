@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { CheckpointDoc, WithId } from "../lib/types";
 import { chunkArray, generateQrDataUrl } from "../utils/qr";
-import { BpsLogo, PageHeader } from "./ui";
+import { AppLogo, AppName, PageHeader } from "./ui";
 
 export function QrCodeImg({ value, size = 180 }: { value: string; size?: number }) {
   const [src, setSrc] = useState<string | null>(null);
@@ -76,13 +76,13 @@ export function SingleRoomQrPrintView({ checkpoint, onBack }: { checkpoint: With
       </div>
       <div className="print-sheet mx-auto max-w-[165mm] border-2 border-bps bg-white p-10 text-center">
         <div className="flex items-center justify-center gap-3">
-          <BpsLogo size={36} />
-          <span className="font-bold text-bps">BPS Kabupaten Bengkulu Tengah</span>
+          <AppLogo size={44} />
+          <AppName height={28} />
         </div>
         <div className="mt-8 text-4xl font-bold leading-tight">{checkpoint.title}</div>
         <div className="mt-1 text-lg text-muted">{checkpoint.area}</div>
         <div className="my-8 flex justify-center"><QrCodeImg value={checkpoint.qrCode} size={300} /></div>
-        <p className="text-lg font-semibold">Pindai dengan aplikasi Tera Benteng</p>
+        <p className="text-lg font-semibold">Pindai dengan aplikasi AKUSO</p>
         <p className="mt-1 text-sm text-muted">{checkpoint.qrCode}</p>
       </div>
     </div>

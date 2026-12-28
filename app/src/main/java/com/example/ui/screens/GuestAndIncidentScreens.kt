@@ -278,7 +278,7 @@ fun guestLogPdf(rows: List<GuestLogEntry>, out: OutputStream) {
     pages.forEachIndexed { index, part ->
         val page = document.startPage(PdfDocument.PageInfo.Builder(w, h, index + 1).create())
         val c = page.canvas
-        c.drawText("Logbook Pengunjung, BPS Kabupaten Bengkulu Tengah", margin.toFloat(), margin + 6f, android.graphics.Paint(bold).apply { textSize = 14f })
+        c.drawText("Logbook Pengunjung, ${com.example.data.OfficeConfig.activeOfficeName}", margin.toFloat(), margin + 6f, android.graphics.Paint(bold).apply { textSize = 14f })
         c.drawText("Dicetak ${WorkTime.fullDate()}, halaman ${index + 1} dari ${pages.size}", margin.toFloat(), margin + 22f, text)
         fun row(top: Float, cells: List<String>, paint: android.graphics.Paint) {
             var x = margin.toFloat()

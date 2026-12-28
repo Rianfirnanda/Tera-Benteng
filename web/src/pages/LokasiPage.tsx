@@ -280,7 +280,7 @@ export default function LokasiPage() {
         <div className="min-w-0">
           <h1>Pengaturan Sistem</h1>
           <p className="mt-0.5 text-sm text-muted">
-            Konfigurasi aplikasi, pengguna, peran, KPI, dan preferensi operasional TERA Benteng
+            Konfigurasi aplikasi, pengguna, peran, KPI, dan preferensi operasional AKUSO
           </p>
         </div>
       </div>

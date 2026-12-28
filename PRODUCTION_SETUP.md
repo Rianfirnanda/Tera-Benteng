@@ -1,4 +1,4 @@
-# Panduan Aktivasi Produksi — Tera Benteng
+# Panduan Aktivasi Produksi — AKUSO
 
 ## 0. Memperbarui ke versi 10.x
 
@@ -13,7 +13,7 @@ Di Windows cukup klik dua kali `deploy-web.bat` (langkah 1 dan 2 sekaligus). Car
    firebase deploy --project tera-benteng --only firestore:rules,firestore:indexes,storage,functions
    ```
 2. Deploy web (bagian 3).
-3. Pasang APK 15.0 di semua HP. Buka aplikasi sekali dan izinkan notifikasi supaya HP terdaftar menerima push.
+3. Pasang APK 16.0 di semua HP. Buka aplikasi sekali dan izinkan notifikasi supaya HP terdaftar menerima push.
 
 ### Notifikasi push
 Dikirim oleh Cloud Functions di folder `functions/` untuk pengumuman, kejadian, laporan yang diminta ulang, dan pendaftar baru.
@@ -29,7 +29,7 @@ Setiap push ke `main` memasang aturan database, aturan foto, notifikasi, dan web
 `FIREBASE_SERVICE_ACCOUNT_TERA_BENTENG` (biasanya `firebase-adminsdk-...`) perlu tiga peran di IAM Google Cloud:
 *Firebase Admin*, *Service Account User*, dan *Cloud Scheduler Admin*. Hasil tiap bagian tertulis di ringkasan Actions.
 
-Push tidak sampai kalau aplikasi dimatikan lewat **Paksa berhenti**. Pada HP Xiaomi, Oppo, Vivo, dan Realme, nyalakan **Mulai otomatis** untuk Tera Benteng.
+Push tidak sampai kalau aplikasi dimatikan lewat **Paksa berhenti**. Pada HP Xiaomi, Oppo, Vivo, dan Realme, nyalakan **Mulai otomatis** untuk AKUSO.
 
 Seluruh kode Android, Dashboard Web, pemindai QR kamera (ML Kit), unggah foto ke Firebase Storage, indeks Firestore, aturan keamanan, dan alur otomatis GitHub Actions **sudah siap di repositori ini**. Aturan Firestore (`firestore.rules`) juga sudah di-deploy ke proyek `tera-benteng`.
 

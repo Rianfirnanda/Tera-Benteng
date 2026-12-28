@@ -40,7 +40,6 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -76,13 +75,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.example.R
 import com.example.data.TaskStatus
 import com.example.data.VerificationStatus
 import com.example.ui.theme.SipantauThemeTokens
@@ -194,16 +190,6 @@ fun TaskMark(status: TaskStatus, size: Dp = 32.dp, contentDescription: String? =
     }
 }
 
-/** Garis tiga warna logo BPS: biru, hijau, oranye. */
-@Composable
-fun BpsTricolorBar(modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth().height(4.dp)) {
-        Box(Modifier.weight(1f).fillMaxHeight().background(Color(0xFF0093DD)))
-        Box(Modifier.weight(1f).fillMaxHeight().background(Color(0xFF68B92E)))
-        Box(Modifier.weight(1f).fillMaxHeight().background(Color(0xFFEB891B)))
-    }
-}
-
 @Composable
 fun PrimaryFlatButton(
     text: String,
@@ -297,16 +283,6 @@ fun FlatProgressBar(
                 .background(indicatorColor)
         )
     }
-}
-
-@Composable
-fun BpsLogo(modifier: Modifier = Modifier, heightDp: Int = 32) {
-    Image(
-        painter = painterResource(id = R.drawable.logo_bps),
-        contentDescription = "Logo Badan Pusat Statistik",
-        contentScale = ContentScale.Fit,
-        modifier = modifier.height(heightDp.dp)
-    )
 }
 
 @Composable

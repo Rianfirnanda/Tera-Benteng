@@ -306,7 +306,7 @@ export function Photo({ path, alt, className = "h-64", hug = false }: { path?: s
   );
 }
 
-/** Logo 3D Master TERA Benteng — ukuran minimum digital 32px, object-contain, ruang bebas opsional 1/4 lebar. */
+/** Logo AKUSO — ukuran minimum digital 32px, object-contain, ruang bebas opsional 1/4 lebar. */
 export function AppLogo({ size = 36, clearSpace = false }: { size?: number; clearSpace?: boolean }) {
   const safeSize = Math.max(size, 32);
   const pad = clearSpace ? Math.round(safeSize * 0.25) : 0;
@@ -316,8 +316,8 @@ export function AppLogo({ size = 36, clearSpace = false }: { size?: number; clea
       style={pad > 0 ? { padding: pad } : undefined}
     >
       <img
-        src="/logo-tera-3d.png"
-        alt="Logo TERA Benteng"
+        src="/logo-akuso.png"
+        alt="Logo AKUSO"
         style={{ height: safeSize, width: safeSize }}
         className="shrink-0 object-contain"
       />
@@ -325,53 +325,8 @@ export function AppLogo({ size = 36, clearSpace = false }: { size?: number; clea
   );
 }
 
-/** Logo resmi Badan Pusat Statistik (BPS) — transparan SVG, object-contain. */
-export function BpsLogo({ size = 36, clearSpace = false }: { size?: number; clearSpace?: boolean }) {
-  const safeSize = Math.max(size, 32);
-  const pad = clearSpace ? Math.round(safeSize * 0.25) : 0;
-  return (
-    <span
-      className="inline-flex shrink-0 items-center justify-center"
-      style={pad > 0 ? { padding: pad } : undefined}
-    >
-      <img
-        src="/bps-logo.svg"
-        alt="Logo BPS Kabupaten Bengkulu Tengah"
-        style={{ height: safeSize, width: "auto" }}
-        className="shrink-0 object-contain"
-      />
-    </span>
-  );
-}
-
-/** Pasangan Co-Branding resmi: Logo BPS Kab. Bengkulu Tengah berdampingan Logo 3D TERA Benteng. */
-export function CoBrandLogos({ size = 34, darkBg = false }: { size?: number; darkBg?: boolean }) {
-  const safeSize = Math.max(size, 32);
-  const pad = Math.round(safeSize * 0.25);
-  return (
-    <span
-      className={`inline-flex shrink-0 items-center rounded-md ${
-        darkBg ? "bg-white/95 shadow-sm" : "bg-surface"
-      }`}
-      style={{ padding: `${Math.max(4, Math.round(pad * 0.65))}px ${pad}px`, gap: pad }}
-    >
-      <img
-        src="/bps-logo.svg"
-        alt="Logo BPS Kabupaten Bengkulu Tengah"
-        style={{ height: safeSize, width: "auto" }}
-        className="shrink-0 object-contain"
-      />
-      <span
-        aria-hidden="true"
-        className="h-6 w-px shrink-0 bg-outline"
-      />
-      <img
-        src="/logo-tera-3d.png"
-        alt="Logo TERA Benteng"
-        style={{ height: safeSize, width: safeSize }}
-        className="shrink-0 object-contain"
-      />
-    </span>
-  );
-}
+/** Tulisan AKUSO persis seperti di logo. */
+export const AppName = ({ height = 28 }: { height?: number }) => (
+  <img src="/nama-akuso.png" alt="AKUSO" style={{ height, width: "auto" }} className="block max-w-full shrink-0 object-contain object-left" />
+);
 

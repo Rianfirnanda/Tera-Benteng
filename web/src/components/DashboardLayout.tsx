@@ -77,7 +77,7 @@ export default function DashboardLayout() {
   // Sinkronkan judul tab browser dengan halaman aktif dan jumlah notifikasi
   useEffect(() => {
     const pageTitle = NAV_ITEMS.find((i) => i.path === pathname)?.label;
-    const base = pageTitle ? `${pageTitle} — Tera Benteng` : "Tera Benteng";
+    const base = pageTitle ? `${pageTitle} — AKUSO` : "AKUSO";
     document.title = totalNotifCount > 0 ? `(${totalNotifCount}) ${base}` : base;
   }, [pathname, totalNotifCount]);
 

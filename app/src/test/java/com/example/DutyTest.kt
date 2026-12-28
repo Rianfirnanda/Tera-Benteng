@@ -69,7 +69,7 @@ class DutyTest {
 
     @Test
     fun `kode qr tamu`() {
-        assertEquals("Budi Santoso" to "BPS Bengkulu Tengah, Security", PersonCode.parse(PersonCode.of("S-1", "Budi Santoso", "Security")))
+        assertEquals("Budi Santoso" to "Kantor Utama, Security", PersonCode.parse(PersonCode.of("S-1", "Budi Santoso", "Security")))
         assertEquals("Rina Wulandari" to "BPS Provinsi", PersonCode.parse("BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Rina Wulandari\r\nORG:BPS Provinsi\r\nEND:VCARD"))
         assertEquals("Dedi" to "Mitra", PersonCode.parse("MECARD:N:Dedi;ORG:Mitra;;"))
         assertEquals("Agus Mulyadi" to "", PersonCode.parse("Agus Mulyadi"))

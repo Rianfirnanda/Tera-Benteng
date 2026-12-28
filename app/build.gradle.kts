@@ -16,8 +16,8 @@ android {
     applicationId = "com.aistudio.sipantaubps.bengkulu"
     minSdk = 24
     targetSdk = 37
-    versionCode = 19
-    versionName = "15.0"
+    versionCode = 20
+    versionName = "16.0"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }

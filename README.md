@@ -1,38 +1,36 @@
-# TERA Benteng
+# AKUSO
 
-**Terpadu, Evaluatif, Responsif, Akuntabel.** Sistem monitoring kerja Cleaning Service dan Security BPS Kabupaten Bengkulu Tengah.
+**Smart Workforce & Operational Management.** Sistem monitoring kerja Cleaning Service dan Security.
 
 Petugas bekerja lewat aplikasi Android. Supervisor dan Manajer memantau lewat aplikasi yang sama atau lewat dashboard web. Keduanya memakai satu basis data Firebase.
 
 **Dashboard web:** https://tera-benteng.web.app (masuk dengan akun Google)
 
-**Versi 15.0**
+**Versi 16.0**
 
 ## Tampilan
 
 Gambar memakai data contoh.
 
-### Dashboard web, tema Tera
+### Dashboard web, tema AKUSO
 
-Tampilan bawaan. Garis waktu menunjukkan jam tiap titik dikunjungi: hijau diterima, kuning perlu dicek, merah diminta ulang.
+Tampilan bawaan. Tema diganti lewat menu akun; di HP lewat menu Lainnya.
 
-![Beranda tema Tera](docs/web-tera.png)
+![Beranda tema AKUSO](docs/web-tera.png)
 
-### Dashboard web, tema BPS
+### Dashboard web, tema Biru
 
-Bergaya tabel publikasi statistik BPS. Tema diganti lewat menu akun; di HP lewat menu Lainnya.
-
-![Beranda tema BPS](docs/web-bps.png)
+![Beranda tema Biru](docs/web-bps.png)
 
 ### Dashboard web, tema Klasik
 
-Rancangan web awal oleh Imelda Cyntia: kartu angka, grafik, peta absen, dan aktivitas terbaru.
+Rancangan web awal oleh Imelda Cyntia.
 
 ![Beranda tema Klasik](docs/web-klasik.png)
 
 ### Aplikasi Android
 
-Masuk, beranda Cleaning Service, beranda Security, hasil scan patroli, jadwal shift, serta riwayat dan KPI.
+Masuk, beranda Cleaning Service, beranda Security, absensi, jadwal shift, serta riwayat dan KPI.
 
 ![Layar aplikasi Android](docs/aplikasi.png)
 
@@ -79,7 +77,7 @@ Buka http://localhost:5173. Penjelasan variabel dan emulator ada di [web/README.
 
 ## Membangun aplikasi Android
 
-APK di halaman Releases belum diperbarui ke versi 15.0, jadi bangun sendiri.
+APK di halaman Releases belum diperbarui ke versi 16.0, jadi bangun sendiri.
 
 Perlu JDK 21, Android SDK 37, dan berkas `app/google-services.json` dari Firebase Console (tidak disimpan di repositori).
 

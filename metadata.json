@@ -1,6 +1,6 @@
 {
-  "name": "Tera Benteng",
-  "description": "Terpadu, Evaluatif, Responsif, Akuntabel — Sistem Monitoring Cleaning Service & Security BPS Kabupaten Bengkulu Tengah",
+  "name": "AKUSO",
+  "description": "Smart Workforce & Operational Management: monitoring Cleaning Service & Security",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

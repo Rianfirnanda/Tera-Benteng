@@ -4,7 +4,7 @@ import type { NavItem } from "../nav";
 import { useTheme } from "../lib/theme";
 import { useDemoMode } from "../lib/demoMode";
 import Icon from "./Icon";
-import { AppLogo, BpsLogo, ConfirmDialog, Tricolor } from "./ui";
+import { AppLogo, AppName, ConfirmDialog, Tricolor } from "./ui";
 
 export interface NavProps {
   items: NavItem[];
@@ -53,7 +53,7 @@ function ThemeSwitch() {
   const [theme, setTheme] = useTheme();
   return (
     <div className="theme-switch" role="group" aria-label="Tampilan">
-      {([["tera", "Tera"], ["bps", "BPS"], ["klasik", "Klasik"]] as const).map(([value, label]) => (
+      {([["tera", "AKUSO"], ["bps", "Biru"], ["klasik", "Klasik"]] as const).map(([value, label]) => (
         <button key={value} type="button" aria-pressed={value === theme} onClick={() => setTheme(value)}>{label}</button>
       ))}
     </div>
@@ -166,16 +166,16 @@ function PhoneNav({ items, badges, ...account }: NavProps) {
 }
 
 const BpsBrand = ({ compact = false }: { compact?: boolean }) => (
-  <Link to="/beranda" aria-label="Tera Benteng, Beranda" className={`flex items-center gap-3 focus-visible:outline-white ${compact ? "justify-center lg:justify-start" : ""}`}>
-    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-sm bg-white"><BpsLogo size={28} /></span>
+  <Link to="/beranda" aria-label="AKUSO, Beranda" className={`flex items-center gap-3 focus-visible:outline-white ${compact ? "justify-center lg:justify-start" : ""}`}>
+    <AppLogo size={42} />
     <span className={`leading-tight ${compact ? "hidden lg:block" : ""}`}>
-      <span className="block text-lg font-bold [font-stretch:112%]">Tera Benteng</span>
-      <span className="block text-[13px] text-shell-muted">BPS Bengkulu Tengah</span>
+      <AppName height={24} />
+      <span className="block text-[13px] text-shell-muted">Monitor &bull; Verify &bull; Perform</span>
     </span>
   </Link>
 );
 
-/** Tema BPS: rel biru tua; ringkas di tablet, lengkap di laptop. */
+/** Tema Biru: rel biru tua; ringkas di tablet, lengkap di laptop. */
 export function BpsBars(props: NavProps) {
   const { items, badges, name, role } = props;
   const [open, setOpen, openerRef] = useOpenMenu<"account">();
@@ -244,7 +244,7 @@ export function BpsBars(props: NavProps) {
 
 const initials = (name: string) => name.split(/\s+/).slice(0, 2).map((w) => w[0] ?? "").join("").toUpperCase();
 
-/** Tema Klasik: kepala biru BPS di atas, menu biru tua di samping. */
+/** Tema Klasik: kepala biru di atas, menu biru tua di samping. */
 export function KlasikBars(props: NavProps) {
   const { items, badges, name, role } = props;
   const [open, setOpen, openerRef] = useOpenMenu<"account" | "waiting">();
@@ -259,13 +259,13 @@ export function KlasikBars(props: NavProps) {
   return (
     <>
       <header className="no-print relative z-20 flex shrink-0 items-center justify-between gap-4 bg-bps px-4 py-2 pt-[max(8px,env(safe-area-inset-top))] text-white md:col-span-2 md:min-h-[60px]">
-        <Link to="/beranda" aria-label="Tera Benteng, Beranda" className="flex min-h-[44px] min-w-0 items-center gap-3 focus-visible:outline-white">
-          <span className="flex shrink-0 items-center gap-2 rounded bg-white px-2 py-1.5"><BpsLogo size={24} /><AppLogo size={24} /></span>
+        <Link to="/beranda" aria-label="AKUSO, Beranda" className="flex min-h-[44px] min-w-0 items-center gap-3 focus-visible:outline-white">
+          <AppLogo size={40} />
           <span className="min-w-0 leading-tight">
-            <span className="block truncate text-base font-bold lg:hidden">Tera Benteng</span>
-            <span className="hidden truncate text-base font-bold lg:block">Badan Pusat Statistik Kabupaten Bengkulu Tengah</span>
-            <span className="block truncate text-[13px] text-shell-muted lg:hidden">BPS Bengkulu Tengah</span>
-            <span className="hidden truncate text-[13px] text-shell-muted lg:block">Tera Benteng, monitoring Cleaning Service dan Security</span>
+            <span className="block lg:hidden"><AppName height={22} /></span>
+            <span className="hidden truncate text-base font-bold lg:block">AKUSO</span>
+            <span className="block truncate text-[13px] text-shell-muted lg:hidden">Monitor &bull; Verify &bull; Perform</span>
+            <span className="hidden truncate text-[13px] text-shell-muted lg:block">AKUSO, monitoring Cleaning Service dan Security</span>
           </span>
         </Link>
         <div className="hidden shrink-0 items-center gap-3 md:flex">
@@ -331,26 +331,7 @@ export function KlasikBars(props: NavProps) {
   );
 }
 
-/** Dekorasi bawah sidebar: foto gedung BPS Kab. Bengkulu Tengah (/bps-building.png) dengan transisi gradasi lembut dari navy sidebar. */
-function SidebarBuildingCard() {
-  return (
-    <div className="relative mt-auto hidden shrink-0 overflow-hidden lg:block">
-      <div className="relative h-[156px] w-full overflow-hidden bg-[#0B2A52]">
-        <img
-          src="/bps-building.png"
-          alt="Gedung Kantor BPS Kabupaten Bengkulu Tengah"
-          className="h-full w-full object-cover object-center"
-        />
-        <div className="pointer-events-none absolute inset-x-0 top-0 h-12 bg-gradient-to-b from-[#0B2A52] via-[#0B2A52]/45 to-transparent" />
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#092347]/80 via-[#092347]/25 to-transparent px-3 pb-2 pt-5">
-          <p className="text-[11px] font-semibold leading-tight text-white drop-shadow-sm">BPS Kabupaten Bengkulu Tengah</p>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/** Tema Tera (utama): header gradasi navy-teal + sidebar navy 9 menu + gedung BPS di bawah. */
+/** Tema Tera (utama): header gradasi navy-teal + sidebar navy 9 menu. */
 export function TeraBars(props: NavProps) {
   const { items, badges, name, role } = props;
   const [open, setOpen] = useState<"waiting" | "help" | "account" | null>(null);
@@ -445,33 +426,18 @@ export function TeraBars(props: NavProps) {
           <path d="M480,68 Q780,32 1020,56 T1200,48 L1200,68 Z" fill="url(#hdrWave)" />
         </svg>
 
-        {/* Identitas instansi (BPS) */}
-        <div className="relative z-10 hidden shrink-0 items-center gap-2.5 lg:flex">
-          <span className="inline-flex items-center drop-shadow-[0_1px_4px_rgba(0,0,0,0.45)]">
-            <BpsLogo size={36} />
-          </span>
-          <span className="leading-tight">
-            <span className="block text-[14px] font-bold tracking-tight text-white">Badan Pusat Statistik</span>
-            <span className="block text-[13px] font-medium text-white/90">Kabupaten Bengkulu Tengah</span>
-          </span>
-        </div>
-        <span aria-hidden="true" className="relative z-10 hidden h-9 w-px shrink-0 bg-white/35 lg:block" />
-
-        {/* Identitas produk (TERA Benteng) */}
-        <Link to="/beranda" aria-label="TERA Benteng, Dashboard" className="relative z-10 flex min-h-[44px] min-w-0 items-center gap-2.5 focus-visible:outline-white">
-          <AppLogo size={38} clearSpace />
+        {/* Identitas produk (AKUSO) */}
+        <Link to="/beranda" aria-label="AKUSO, Dashboard" className="relative z-10 flex min-h-[44px] min-w-0 items-center gap-2.5 focus-visible:outline-white">
+          <AppLogo size={46} />
           <span className="min-w-0 leading-tight">
-            <span className="block truncate font-head text-[21px] font-bold italic tracking-tight">
-              <span className="text-white">TERA </span>
-              <span className="text-gold">Benteng</span>
-            </span>
-            <span className="hidden truncate text-[12px] text-white/90 sm:block">Aplikasi Monitoring Alih Daya</span>
+            <AppName height={28} />
+            <span className="mt-0.5 hidden truncate text-[13px] text-white/90 sm:block">Monitor &bull; Verify &bull; Perform</span>
           </span>
         </Link>
 
         {/* Tagline tengah */}
         <p className="relative z-10 mx-auto hidden border-l border-white/35 pl-4 text-[13.5px] italic tracking-wide text-white/95 xl:block">
-          Terpadu &bull; Evaluatif &bull; Responsif &bull; Akuntabel
+          Smart Workforce &amp; Operational Management
         </p>
 
         {/* Kanan: Toggle Mode Demo, Notifikasi, Bantuan, Profil */}
@@ -524,8 +490,8 @@ export function TeraBars(props: NavProps) {
             {open === "help" && (
               <Popover className="right-0 top-[calc(100%+6px)]" onClose={close}>
                 <div className="space-y-1 px-4 py-3 text-sm">
-                  <p className="font-semibold">Bantuan TERA Benteng</p>
-                  <p className="text-muted">Hubungi Administrator TERA Benteng di BPS Kabupaten Bengkulu Tengah bila ada kendala akun atau data.</p>
+                  <p className="font-semibold">Bantuan AKUSO</p>
+                  <p className="text-muted">Hubungi Administrator bila ada kendala akun atau data.</p>
                 </div>
               </Popover>
             )}
@@ -566,7 +532,6 @@ export function TeraBars(props: NavProps) {
             </div>
           )}
         </nav>
-        <SidebarBuildingCard />
       </aside>
 
       <PhoneNav {...props} />

@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import com.example.ui.components.fortBackdrop
+import com.example.ui.components.headerBrush
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.text.KeyboardOptions
@@ -36,7 +38,6 @@ import com.example.utils.PersonCode
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.rounded.Apartment
 import androidx.compose.material.icons.rounded.BarChart
@@ -46,8 +47,6 @@ import androidx.compose.material.icons.rounded.LocationOn
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Work
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.font.FontStyle
 import com.example.data.Performance
 import com.example.data.WorkTime
 import com.example.ui.components.InfoRow
@@ -58,7 +57,7 @@ import androidx.compose.material.icons.Icons
 import com.example.data.ShiftScheduleItem
 import com.example.ui.components.BrandName
 import com.example.ui.components.SectionPanel
-import com.example.ui.components.TeraLogo
+import com.example.ui.components.AppLogo
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -98,7 +97,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.ui.semantics.Role
 import com.example.ui.theme.SipantauThemeTokens
@@ -114,7 +112,6 @@ import com.example.R
 import com.example.data.Division
 import com.example.data.UserProfile
 import com.example.data.firebase.AuthHelper
-import com.example.ui.components.BpsLogo
 import com.example.ui.components.Choices
 import com.example.ui.components.FlatCard
 import com.example.ui.components.FormField
@@ -163,9 +160,9 @@ fun LoginScreen(
     Box(Modifier.fillMaxSize().background(status.brand)) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
             LoginHero()
-            Text("Aplikasi Monitoring Alih Daya", style = MaterialTheme.typography.titleMedium, color = Color.White)
+            Text("Smart Workforce & Operational Management", style = MaterialTheme.typography.titleMedium, color = Color.White)
             Text(
-                "Terpadu • Evaluatif • Responsif • Akuntabel", Modifier.padding(top = 6.dp),
+                "Monitor • Verify • Perform", Modifier.padding(top = 6.dp),
                 style = MaterialTheme.typography.bodySmall, color = Color.White, textAlign = TextAlign.Center
             )
         Column(
@@ -245,11 +242,7 @@ fun LoginScreen(
             }
             LastCrashDiagnosticCard()
         }
-            WaveFooter(Modifier.padding(top = 10.dp).height(84.dp))
-            Text(
-                "\u201CDipantau dengan Cermat,\nDilaporkan secara Akuntabel.\u201D", Modifier.navigationBarsPadding().padding(top = 4.dp, bottom = 20.dp),
-                style = MaterialTheme.typography.titleMedium.copy(fontStyle = FontStyle.Italic), color = Color.White, textAlign = TextAlign.Center
-            )
+            WaveFooter(Modifier.padding(top = 10.dp).height(96.dp))
         }
     }
 }
@@ -272,45 +265,25 @@ private fun LoginField(
     )
 }
 
-/** Gedung kantor di bawah lengkung navy, dengan perisai dan nama aplikasi di tepi bawahnya. */
+/** Logo besar di atas halaman masuk. Bidangnya sama dengan kepala halaman lain, dengan lengkung teal di bawahnya. */
 @Composable
 private fun LoginHero() {
     val brand = SipantauThemeTokens.status.brand
-    Box(Modifier.fillMaxWidth()) {
-        Image(
-            painterResource(R.drawable.gedung_bps), contentDescription = "Kantor BPS Kabupaten Bengkulu Tengah",
-            contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().statusBarsPadding().aspectRatio(1080f / 848f)
-        )
+    Box(Modifier.fillMaxWidth().background(headerBrush()).fortBackdrop(), contentAlignment = Alignment.Center) {
         Canvas(Modifier.matchParentSize()) {
             val w = size.width
             val h = size.height
-            fun arc(drop: Float) = Path().apply {
-                moveTo(0f, 0f); lineTo(0f, h * (0.12f + drop))
-                cubicTo(w * 0.2f, h * (0.34f + drop), w * 0.34f, h * (0.31f + drop), w * 0.55f, h * (0.31f + drop))
-                cubicTo(w * 0.8f, h * (0.3f + drop), w * 0.9f, h * (0.37f + drop), w, h * (0.42f + drop))
-                lineTo(w, 0f); close()
-            }
-            drawPath(arc(0.018f), Color(0xFF217B91))
-            drawPath(arc(0f), brand)
-            drawPath(Path().apply {
-                moveTo(0f, h); lineTo(0f, h * 0.99f)
-                cubicTo(w * 0.2f, h * 0.84f, w * 0.7f, h * 0.84f, w, h * 0.93f)
+            fun wave(lift: Float) = Path().apply {
+                moveTo(0f, h); lineTo(0f, h * (0.86f - lift))
+                cubicTo(w * 0.3f, h * (1.0f - lift), w * 0.7f, h * (0.98f - lift), w, h * (0.8f - lift))
                 lineTo(w, h); close()
-            }, brand)
-        }
-        Row(
-            Modifier.align(Alignment.TopCenter).statusBarsPadding().padding(top = 14.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            BpsLogo(heightDp = 40)
-            Column {
-                Text("Badan Pusat Statistik", style = MaterialTheme.typography.titleSmall, color = Color.White)
-                Text("Kabupaten Bengkulu Tengah", style = MaterialTheme.typography.titleSmall, color = Color.White)
             }
+            drawPath(wave(0.03f), Color(0xFF217B91))
+            drawPath(wave(0f), brand)
         }
-        TeraLogo(178.dp, Modifier.align(Alignment.BottomCenter).padding(bottom = 2.dp))
+        AppLogo(196.dp, Modifier.statusBarsPadding().padding(top = 28.dp, bottom = 20.dp))
     }
-    BrandName(MaterialTheme.typography.displaySmall)
+    BrandName(54.dp, Modifier.padding(top = 4.dp, bottom = 10.dp))
 }
 
 @Composable
@@ -346,7 +319,7 @@ fun RegisterScreen(
 @Composable
 fun BlockedScreen(title: String, message: String, onSignOut: () -> Unit) {
     CenteredPage {
-        TeraLogo(96.dp)
+        AppLogo(96.dp)
         Text(title, style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
         Text(
             message,
@@ -418,7 +391,7 @@ fun ProfileScreen(
         }
         item {
             SectionPanel("Informasi Penugasan", Icons.Rounded.Work, contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp)) {
-                InfoRow(Icons.Rounded.Apartment, "Unit Kerja", "BPS Kab. Bengkulu Tengah")
+                InfoRow(Icons.Rounded.Apartment, "Unit Kerja", com.example.data.OfficeConfig.activeOfficeName)
                 if (!user.isStaff) {
                     InfoRow(Icons.Rounded.CleaningServices, "Jenis Layanan", user.division.label)
                     if (user.zoneName.isNotBlank()) InfoRow(Icons.Rounded.LocationOn, "Area Tugas", user.zoneName)

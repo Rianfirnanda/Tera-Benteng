@@ -6,7 +6,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
-// Warna merek TERA Benteng: navy 193F70, teal 217B91, hijau 39AD82, emas F5BD4D.
+// Warna merek AKUSO: navy 193F70, teal 217B91, hijau 39AD82, emas F5BD4D.
 // Teal = tindakan, emas = absen dan scan, hijau = selesai, oranye = menunggu, merah = masalah.
 val LightColors = lightColorScheme(
     primary = Color(0xFF1F7489),

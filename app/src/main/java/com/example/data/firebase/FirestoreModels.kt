@@ -61,8 +61,8 @@ data class UserProfileDoc(
             siteName = siteName.ifBlank { OfficeConfig.OFFICE_NAME },
             shiftCode = shiftCode,
             shiftTimeRange = shiftTimeRange,
-            zoneName = zoneName.ifBlank { "Area Kantor BPS" },
-            supervisorName = supervisorName.ifBlank { "Supervisor BPS" },
+            zoneName = zoneName.ifBlank { "Area Kantor" },
+            supervisorName = supervisorName.ifBlank { "Supervisor" },
             statusLabel = when (status) {
                 "ACTIVE" -> "Aktif"
                 "PENDING" -> "Menunggu persetujuan"

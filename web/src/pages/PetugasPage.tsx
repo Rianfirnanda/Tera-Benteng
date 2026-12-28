@@ -1084,10 +1084,10 @@ export default function PetugasPage() {
         <Modal title="Tambah Petugas Baru" onClose={() => setAddOpen(false)}>
           <div className="space-y-3 text-sm leading-relaxed text-ink">
             <p>
-              Pendaftaran akun petugas terhubung langsung dengan autentikasi Google di aplikasi Android <strong>TERA Benteng</strong>:
+              Pendaftaran akun petugas terhubung langsung dengan autentikasi Google di aplikasi Android <strong>AKUSO</strong>:
             </p>
             <ol className="list-decimal space-y-1.5 pl-5 text-muted">
-              <li>Minta petugas baru masuk menggunakan akun Google mereka di aplikasi Android TERA Benteng.</li>
+              <li>Minta petugas baru masuk menggunakan akun Google mereka di aplikasi Android AKUSO.</li>
               <li>Akun otomatis muncul di tabel ini dengan status <strong className="text-warning-text">Menunggu Persetujuan</strong>.</li>
               <li>Klik tombol <strong>Ubah (ikon pensil)</strong> untuk melengkapi NIP, Unit, Shift, dan Area Tugas, lalu klik <strong>Setujui Petugas</strong>.</li>
             </ol>

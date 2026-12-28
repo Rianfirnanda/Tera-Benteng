@@ -15,7 +15,7 @@ object PersonCode {
     /** Nama dan instansi dari kartu petugas, kartu nama digital, atau teks biasa. Alamat situs bukan nama orang. */
     fun parse(raw: String): Pair<String, String>? {
         val text = raw.trim()
-        if (text.startsWith("$PREFIX|")) return text.split("|").let { it.getOrElse(2) { "" } to "BPS Bengkulu Tengah, ${it.getOrElse(3) { "" }}".trimEnd(',', ' ') }
+        if (text.startsWith("$PREFIX|")) return text.split("|").let { it.getOrElse(2) { "" } to "${com.example.data.OfficeConfig.activeOfficeName}, ${it.getOrElse(3) { "" }}".trimEnd(',', ' ') }
         fun field(vararg keys: String) = keys.firstNotNullOfOrNull { k ->
             Regex("(?im)(?:^|;|MECARD:)$k(?:;[^:\\r\\n]*)?:([^;\\r\\n]+)").find(text)?.groupValues?.get(1)?.trim()?.ifBlank { null }
         }

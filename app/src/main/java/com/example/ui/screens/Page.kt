@@ -61,7 +61,7 @@ fun Page(content: LazyListScope.() -> Unit) {
     )
 }
 
-/** Kepala Beranda: merek dan BPS di bidang navy, lalu kartu pengguna yang menumpang di tepinya. */
+/** Kepala Beranda: merek di bidang navy, lalu kartu pengguna yang menumpang di tepinya. */
 @Composable
 fun HomeHeader(user: UserProfile, shift: ShiftScheduleItem? = null, onShift: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit = {}) {
     Box(Modifier.fullBleed()) {

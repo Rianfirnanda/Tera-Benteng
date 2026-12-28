@@ -136,7 +136,7 @@ export default function BukuTamuPage() {
       });
       await addDoc(collection(db, COLLECTIONS.guestLogs), {
         createdByUid: firebaseUser.uid,
-        officerName: profile?.nama || firebaseUser.displayName || "Admin BPS",
+        officerName: profile?.nama || firebaseUser.displayName || "Admin",
         visitorName: visitorName.trim(),
         originAndPurpose: originAndPurpose.trim(),
         badgeNumber: badgeNumber.trim() || "-",
@@ -168,7 +168,7 @@ export default function BukuTamuPage() {
           <div className="min-w-0">
             <h1>Buku Tamu</h1>
             <p className="mt-0.5 text-sm text-muted">
-              Pencatatan kunjungan, identitas, dan waktu keluar-masuk tamu kantor BPS
+              Pencatatan kunjungan, identitas, dan waktu keluar-masuk tamu kantor
             </p>
           </div>
         </div>
@@ -315,7 +315,7 @@ export default function BukuTamuPage() {
         ) : (
           <div className="overflow-x-auto">
             <table className="table-flat !text-[13.5px]">
-              <caption className="sr-only">Daftar buku tamu kantor BPS</caption>
+              <caption className="sr-only">Daftar buku tamu kantor</caption>
               <thead>
                 <tr className={theme === "tera" ? "bg-shell text-white [&>th]:!border-b-0 [&>th]:!py-3 [&>th]:!font-semibold [&>th]:!text-white" : ""}>
                   <th scope="col" className="w-12 text-center">No</th>

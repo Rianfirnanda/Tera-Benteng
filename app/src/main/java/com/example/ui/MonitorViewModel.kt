@@ -166,7 +166,7 @@ class MonitorViewModel(
     companion object {
         fun autoQrCode(division: Division, title: String, existing: List<String>): String {
             val name = title.uppercase().replace(Regex("[^A-Z0-9]+"), "-").trim('-').take(24).ifBlank { "TITIK" }
-            val base = "BPS-${if (division == Division.SECURITY) "SEC" else "CLN"}-$name"
+            val base = "AKS-${if (division == Division.SECURITY) "SEC" else "CLN"}-$name"
             return generateSequence(1) { it + 1 }.map { "$base-%02d".format(it) }.first { it !in existing }
         }
     }

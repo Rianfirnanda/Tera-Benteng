@@ -142,7 +142,7 @@ class WorkRulesTest {
     @Test
     fun `kode qr otomatis selalu unik`() {
         val first = MonitorViewModel.autoQrCode(Division.CLEANING, "Ruang Rapat 2", emptyList())
-        assertEquals("BPS-CLN-RUANG-RAPAT-2-01", first)
-        assertEquals("BPS-CLN-RUANG-RAPAT-2-02", MonitorViewModel.autoQrCode(Division.CLEANING, "Ruang Rapat 2", listOf(first)))
+        assertEquals("AKS-CLN-RUANG-RAPAT-2-01", first)
+        assertEquals("AKS-CLN-RUANG-RAPAT-2-02", MonitorViewModel.autoQrCode(Division.CLEANING, "Ruang Rapat 2", listOf(first)))
     }
 }

@@ -4,14 +4,14 @@
  */
 export const OFFICE_CONFIG = {
   siteId: "bps-bengkulu-tengah",
-  siteName: "BPS Kabupaten Bengkulu Tengah",
+  siteName: "Kantor Utama",
   lat: -3.719684,
   lng: 102.317756,
   geofenceRadiusMeters: 50,
   defaultShiftCode: "Pagi",
   defaultShiftTimeRange: "07.00 - 15.00 WIB",
-  defaultZoneName: "Area Kantor BPS",
-  defaultSupervisorName: "Supervisor BPS",
+  defaultZoneName: "Area Kantor",
+  defaultSupervisorName: "Supervisor",
 } as const;
 
 export function formatCoordinates(lat: number, lng: number): string {

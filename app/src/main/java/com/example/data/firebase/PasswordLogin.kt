@@ -149,7 +149,7 @@ object PasswordLogin {
             val key = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }.getKey(KEY_ALIAS, null) as SecretKey
             val iv = Base64.decode(p.getString("iv", ""), Base64.NO_WRAP)
             val c = cipher().apply { init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, iv)) }
-            prompt(activity, "Masuk ke TERA Benteng", c, onError) { open ->
+            prompt(activity, "Masuk ke AKUSO", c, onError) { open ->
                 onUnlocked(p.getString("email", "").orEmpty(), String(open.doFinal(Base64.decode(p.getString("secret", ""), Base64.NO_WRAP))))
             }
         } catch (_: KeyPermanentlyInvalidatedException) {

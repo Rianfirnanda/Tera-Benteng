@@ -3,8 +3,7 @@ import { Navigate } from "react-router-dom";
 import { useTheme } from "../lib/theme";
 import { useAuth } from "../lib/AuthContext";
 import { isFirebaseConfigured } from "../lib/firebase";
-import { FortPlan } from "../components/Fort";
-import { AppLogo, BpsLogo, CoBrandLogos, Notice, Tricolor } from "../components/ui";
+import { AppLogo, AppName, Notice } from "../components/ui";
 
 function GoogleG() {
   return (
@@ -25,7 +24,7 @@ export default function LoginPage() {
   const [launching, setLaunching] = useState(false);
 
   useEffect(() => {
-    document.title = "Masuk — Tera Benteng";
+    document.title = "Masuk — AKUSO";
   }, []);
 
   if (!loading && firebaseUser && role) return <Navigate to="/beranda" replace />;
@@ -55,12 +54,11 @@ export default function LoginPage() {
   if (theme === "bps") {
     return (
       <div className="grid min-h-[100dvh] md:grid-cols-[minmax(0,5fr)_minmax(0,4fr)]">
-        <div className="flex flex-col justify-between gap-10 bg-shell p-6 text-white md:p-12">
-          <span className="grid h-16 w-16 place-items-center rounded bg-white"><BpsLogo size={40} /></span>
+        <div className="flex flex-col justify-end gap-10 bg-shell p-6 pt-10 text-white md:p-12">
           <div>
-            <h1 className="!text-[40px] !leading-[1.05] md:!text-[64px]">Tera Benteng</h1>
-            <p className="mt-3 text-lg text-shell-muted md:text-xl">BPS Kabupaten Bengkulu Tengah</p>
-            <Tricolor className="mt-8 max-w-[280px]" />
+            <AppLogo size={128} />
+            <h1 className="mt-5"><AppName height={64} /></h1>
+            <p className="mt-3 text-lg text-shell-muted md:text-xl">Smart Workforce &amp; Operational Management</p>
           </div>
         </div>
         <div className="flex items-start p-6 md:items-center md:p-12">
@@ -75,9 +73,9 @@ export default function LoginPage() {
       <div className="grid min-h-[100dvh] place-items-center bg-canvas p-6">
         <div className="w-full max-w-[440px]">
           <div className="flex flex-col items-center text-center">
-            <div className="flex items-center gap-3"><BpsLogo size={52} /><AppLogo size={56} /></div>
-            <h1 className="mt-4">Tera Benteng</h1>
-            <p className="mt-1 text-muted">BPS Kabupaten Bengkulu Tengah</p>
+            <AppLogo size={104} />
+            <h1 className="mt-4"><AppName height={48} /></h1>
+            <p className="mt-1 text-muted">Smart Workforce &amp; Operational Management</p>
           </div>
           <div className="box mt-8">
             <h2 className="mb-1">Masuk</h2>
@@ -91,19 +89,16 @@ export default function LoginPage() {
 
   return (
     <div className="grid min-h-[100dvh] grid-rows-[minmax(200px,38vh)_1fr] bg-surface md:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] md:grid-rows-1">
-      <div className="relative isolate overflow-hidden bg-shell md:order-2">
-        <FortPlan className="absolute left-1/2 top-1/2 w-[max(560px,130%)] -translate-x-1/2 -translate-y-1/2 rotate-[14deg] text-shell-muted/55" />
+      <div className="grid place-items-center bg-shell p-6 md:order-2">
+        <img src="/logo-akuso.png" alt="Logo AKUSO" className="h-full max-h-[190px] w-auto object-contain md:max-h-[340px]" />
       </div>
       <div className="flex flex-col justify-between gap-10 p-6 md:p-12 xl:p-16">
-        <div className="flex items-center gap-3">
-          <CoBrandLogos size={40} />
-        </div>
+        <span className="hidden md:block" />
         <div className="w-full max-w-[420px]">
-          <h1 className="!text-[36px] !leading-[1.08] !tracking-[-0.025em] text-shell xl:!text-[48px]">TERA Benteng</h1>
-          <p className="mt-2 text-sm font-semibold tracking-wide text-primary">
-            Terpadu &bull; Evaluatif &bull; Responsif &bull; Akuntabel
+          <h1><AppName height={64} /></h1>
+          <p className="mb-8 mt-2 text-sm font-semibold text-primary">
+            Smart Workforce &amp; Operational Management
           </p>
-          <p className="mb-8 mt-2 text-base text-muted">BPS Kabupaten Bengkulu Tengah</p>
           {actions}
         </div>
         <span className="hidden md:block" />

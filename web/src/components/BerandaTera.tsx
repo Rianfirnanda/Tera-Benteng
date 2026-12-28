@@ -161,7 +161,7 @@ export default function BerandaTera({ date, onDateChange, onRefresh, updatedAt, 
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h1>Dashboard Operasional</h1>
-          <p className="mt-0.5 text-sm text-muted">Monitoring Cleaning Service &amp; Security BPS Kabupaten Bengkulu Tengah</p>
+          <p className="mt-0.5 text-sm text-muted">Monitoring Cleaning Service &amp; Security</p>
         </div>
         <div className="no-print flex flex-wrap items-center gap-2">
           <label className="flex min-h-[48px] cursor-pointer items-center gap-2 rounded-lg border border-outline bg-surface px-3 hover:bg-surface-2">
