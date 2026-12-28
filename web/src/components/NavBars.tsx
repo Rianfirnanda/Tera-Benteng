@@ -313,26 +313,17 @@ export function KlasikBars(props: NavProps) {
   );
 }
 
-/** Dekorasi bawah sidebar: aksen lengkung kuning-emas tipis + foto gedung BPS Kab. Bengkulu Tengah (/bps-building.png). */
+/** Dekorasi bawah sidebar: foto gedung BPS Kab. Bengkulu Tengah (/bps-building.png) dengan transisi gradasi lembut dari navy sidebar. */
 function SidebarBuildingCard() {
   return (
-    <div className="relative mt-auto hidden shrink-0 overflow-hidden pt-4 lg:block">
-      {/* Aksen lengkung kuning-emas tipis di batas atas gambar gedung */}
-      <svg
-        viewBox="0 0 240 34"
-        preserveAspectRatio="none"
-        aria-hidden="true"
-        className="pointer-events-none relative z-10 -mb-5 block h-8 w-full"
-      >
-        <path d="M0,26 Q105,2 240,14 L240,34 L0,34 Z" fill="#F5BD4D" />
-        <path d="M0,31 Q105,8 240,19 L240,34 L0,34 Z" fill="#0B2A52" />
-      </svg>
-      <div className="relative h-[148px] w-full overflow-hidden bg-[#0B2A52]">
+    <div className="relative mt-auto hidden shrink-0 overflow-hidden lg:block">
+      <div className="relative h-[156px] w-full overflow-hidden bg-[#0B2A52]">
         <img
           src="/bps-building.png"
           alt="Gedung Kantor BPS Kabupaten Bengkulu Tengah"
           className="h-full w-full object-cover object-center"
         />
+        <div className="pointer-events-none absolute inset-x-0 top-0 h-12 bg-gradient-to-b from-[#0B2A52] via-[#0B2A52]/45 to-transparent" />
         <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#092347]/80 via-[#092347]/25 to-transparent px-3 pb-2 pt-5">
           <p className="text-[11px] font-semibold leading-tight text-white drop-shadow-sm">BPS Kabupaten Bengkulu Tengah</p>
         </div>
