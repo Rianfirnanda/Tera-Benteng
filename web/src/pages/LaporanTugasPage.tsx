@@ -4,6 +4,8 @@ import { collection, deleteField, doc, query, serverTimestamp, updateDoc, where 
 import { db } from "../lib/firebase";
 import { useAuth } from "../lib/AuthContext";
 import { useTheme } from "../lib/theme";
+import { useDemoMode } from "../lib/demoMode";
+import { getDemoData } from "../data/dummyData";
 import { useCollection } from "../lib/hooks/useCollection";
 import { useStorageUrl } from "../lib/hooks/useStorageUrl";
 import {
@@ -90,6 +92,8 @@ function StatusBadge({ status }: { status: VerificationStatus }) {
 export default function LaporanTugasPage() {
   const { firebaseUser } = useAuth();
   const [theme] = useTheme();
+  const [demoMode] = useDemoMode();
+  const demo = useMemo(() => (demoMode ? getDemoData() : null), [demoMode]);
   const [params, setParams] = useSearchParams();
   const since = daysAgoKey(30);
 
@@ -120,21 +124,22 @@ export default function LaporanTugasPage() {
   const detailRef = useRef<HTMLElement | null>(null);
 
   const all = useMemo(() => {
+    if (demo) return demo.executions;
     const map = new Map([...recent.data, ...pending.data].map((r) => [r.id, r]));
     return [...map.values()].sort((a, b) => millis(b.createdAt) - millis(a.createdAt));
-  }, [recent.data, pending.data]);
+  }, [recent.data, pending.data, demo]);
 
   const cpMap = useMemo(() => {
     const m = new Map<string, WithId<CheckpointDoc>>();
-    for (const c of checkpoints.data) m.set(c.id, c);
+    for (const c of demo ? demo.checkpoints : checkpoints.data) m.set(c.id, c);
     return m;
-  }, [checkpoints.data]);
+  }, [checkpoints.data, demo]);
 
   const userMap = useMemo(() => {
     const m = new Map<string, WithId<UserProfileDoc>>();
-    for (const u of users.data) m.set(u.id, u);
+    for (const u of demo ? demo.users : users.data) m.set(u.id, u);
     return m;
-  }, [users.data]);
+  }, [users.data, demo]);
 
   // Filter dasar (periode + unit) untuk ringkasan & daftar
   const scoped = useMemo(() => {
@@ -186,6 +191,10 @@ export default function LaporanTugasPage() {
 
   async function decide(decision: "APPROVED" | "REJECTED") {
     if (!current || !firebaseUser || saving) return;
+    if (demoMode) {
+      setError("Mode Demo aktif — perubahan validasi tidak ditulis ke Firestore. Matikan Mode Demo untuk memvalidasi data live.");
+      return;
+    }
     const note = reason.trim();
     if (decision === "REJECTED" && note.length < 3) {
       setReasonError("Tulis alasan penolakan / hal yang perlu diperbaiki (minimal 3 karakter).");
@@ -213,7 +222,7 @@ export default function LaporanTugasPage() {
     }
   }
 
-  const loading = pending.loading || recent.loading;
+  const loading = demo ? false : pending.loading || recent.loading;
   const totalSent = scoped.length;
   const approvedCount = scoped.filter((r) => r.verificationStatus === "APPROVED").length;
   const pendingCount = scoped.filter((r) => r.verificationStatus === "PENDING").length;

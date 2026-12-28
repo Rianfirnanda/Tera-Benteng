@@ -4,6 +4,7 @@ import { collection, query, where } from "firebase/firestore";
 import { db } from "../lib/firebase";
 import { useAuth } from "../lib/AuthContext";
 import { useTheme } from "../lib/theme";
+import { useDemoMode } from "../lib/demoMode";
 import { useCollection } from "../lib/hooks/useCollection";
 import { COLLECTIONS, type ExecutionLogDoc, type IncidentTicketDoc } from "../lib/types";
 import { NAV_ITEMS } from "../nav";
@@ -112,8 +113,11 @@ export default function DashboardLayout() {
   };
 
   const [theme] = useTheme();
+  const [demoMode, setDemoMode] = useDemoMode();
   const { Bars, className } = FRAME[theme];
-  const badges: Record<string, number> = { "/kejadian": incidentCount, "/laporan-tugas": pendingCount };
+  const badges: Record<string, number> = demoMode
+    ? { "/kejadian": 2, "/laporan-tugas": 3 }
+    : { "/kejadian": incidentCount, "/laporan-tugas": pendingCount };
 
   return (
     <div className={`print-unclip flex h-[100dvh] flex-col overflow-hidden bg-canvas ${className}`}>
@@ -123,6 +127,26 @@ export default function DashboardLayout() {
       {/* Tata letak halaman mengikuti lebar ruang isi (@container), bukan lebar layar. */}
       <main id="main-content" tabIndex={-1} className="print-unclip min-h-0 min-w-0 flex-1 overflow-y-auto overflow-x-hidden p-4 focus:outline-none md:p-6 xl:px-8">
         <div className="mx-auto w-full max-w-[1680px] @container print:max-w-none">
+          {demoMode && (
+            <div
+              role="status"
+              className="no-print mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#F5DDA7] bg-[#FFF8E6] px-4 py-2 text-[13px] text-[#7A4E04]"
+            >
+              <span className="flex flex-wrap items-center gap-2">
+                <span className="rounded bg-warning px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-shell">
+                  DATA SIMULASI
+                </span>
+                <span>Mode Demo aktif — seluruh metrik, grafik, peta, dan tabel menampilkan data contoh (client-side, tidak mengubah Firestore).</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => setDemoMode(false)}
+                className="cursor-pointer rounded-md bg-shell px-3 py-1 text-xs font-semibold text-white hover:bg-primary"
+              >
+                Kembali ke Data Live
+              </button>
+            </div>
+          )}
           {notifPerm === "default" && !asked && (
             <div className="panel no-print mb-4 flex flex-wrap items-center justify-between gap-x-4 rounded-md bg-surface py-1 pl-4 pr-1 text-sm">
               <span className="py-2">Beri tahu di perangkat ini saat ada kejadian?</span>

@@ -2,6 +2,8 @@ import { useMemo, useState, type FormEvent } from "react";
 import { addDoc, collection, doc, limit, orderBy, query, serverTimestamp, updateDoc } from "firebase/firestore";
 import { db } from "../lib/firebase";
 import { useAuth } from "../lib/AuthContext";
+import { useDemoMode } from "../lib/demoMode";
+import { getDemoData } from "../data/dummyData";
 import { useCollection } from "../lib/hooks/useCollection";
 import {
   COLLECTIONS,
@@ -141,7 +143,9 @@ function StatusPill({ v }: { v: IncidentView }) {
 
 export default function KejadianPage() {
   const { firebaseUser, profile } = useAuth();
+  const [demoMode] = useDemoMode();
   const today = toDateKey();
+  const demo = useMemo(() => (demoMode ? getDemoData(today) : null), [demoMode, today]);
   const [month, setMonth] = useState(() => today.slice(0, 7));
   const [statusFilter, setStatusFilter] = useState<StatusKey>("ALL");
   const [showSim, setShowSim] = useState(false);
@@ -166,23 +170,26 @@ export default function KejadianPage() {
   );
   const users = useCollection<UserProfileDoc>(() => collection(db, COLLECTIONS.users), []);
 
+  const rawTickets = demo ? demo.incidents : tickets.data;
+  const rawUsers = demo ? demo.users : users.data;
+
   const picOptions = useMemo(() => {
-    const names = users.data
+    const names = rawUsers
       .filter((u) => u.status === "ACTIVE")
       .map((u) => `${u.nama} (${u.role === "OFFICER" ? (u.divisi === "SECURITY" ? "Security" : "Cleaning") : u.role})`);
     return names;
-  }, [users.data]);
+  }, [rawUsers]);
 
   const liveViews = useMemo<IncidentView[]>(() => {
-    return tickets.data.map((t, idx) => {
+    return rawTickets.map((t, idx) => {
       const assigned = t.picName ?? "";
       const timeStr = t.createdAt?.toDate
         ? t.createdAt.toDate().toLocaleTimeString("en-GB", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit", hour12: false })
         : "--:--";
       return {
         id: t.id,
-        ticket: t,
-        code: `#INS-${t.createdAt?.toDate ? t.createdAt.toDate().getFullYear() : "2026"}-${String(tickets.data.length - idx).padStart(3, "0")}`,
+        ticket: demo ? undefined : t,
+        code: `#INS-${t.createdAt?.toDate ? t.createdAt.toDate().getFullYear() : "2026"}-${String(rawTickets.length - idx).padStart(3, "0")}`,
         title: t.title,
         location: t.location,
         pelaporNama: t.pelaporNama,
@@ -196,11 +203,12 @@ export default function KejadianPage() {
         timeShort: timeStr,
         photoRef: t.photoRef,
         gpsLabel: t.gpsLabel,
+        isSim: Boolean(demo),
       };
     });
-  }, [tickets.data]);
+  }, [rawTickets, demo]);
 
-  const usingSim = !tickets.loading && liveViews.length === 0 && showSim;
+  const usingSim = !demo && !tickets.loading && liveViews.length === 0 && showSim;
   const activeViews = usingSim ? SIM_INCIDENTS : liveViews;
 
   const filteredViews = useMemo(() => {
@@ -217,7 +225,7 @@ export default function KejadianPage() {
   const inProgCount = activeViews.filter((v) => !v.resolved && v.inProgress).length;
   const openCount = activeViews.filter((v) => !v.resolved && !v.inProgress).length;
 
-  const respon = averageMinutes(tickets.data.map((t) => [t.createdAt, t.assignedAt] as const));
+  const respon = averageMinutes(rawTickets.map((t) => [t.createdAt, t.assignedAt] as const));
 
   async function assign(t: Ticket, picName: string) {
     if (!picName) return;
@@ -255,6 +263,10 @@ export default function KejadianPage() {
   async function handleCreateIncident(e: FormEvent) {
     e.preventDefault();
     if (!firebaseUser || creating) return;
+    if (demoMode) {
+      setFailed("Mode Demo aktif. Matikan dulu untuk menyimpan data.");
+      return;
+    }
     if (newTitle.trim().length < 3 || newLocation.trim().length < 2) {
       setFailed("Judul minimal 3 karakter dan lokasi wajib diisi.");
       return;
@@ -376,7 +388,7 @@ export default function KejadianPage() {
       <div className="grid items-start gap-4 @5xl:grid-cols-[minmax(0,1.55fr)_minmax(310px,1fr)]">
         {/* Kiri: Daftar Kartu Detail Insiden */}
         <div className="space-y-4">
-          {tickets.loading ? (
+          {!demo && tickets.loading ? (
             <div className="panel rounded-lg"><SkeletonRows rows={4} /></div>
           ) : filteredViews.length === 0 ? (
             <div className="panel rounded-lg">

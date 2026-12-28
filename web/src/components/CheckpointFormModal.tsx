@@ -7,6 +7,7 @@ import {
   serverTimestamp,
   updateDoc,
 } from "firebase/firestore";
+import { getDemoMode } from "../lib/demoMode";
 import { db } from "../lib/firebase";
 import {
   COLLECTIONS,
@@ -179,6 +180,10 @@ export default function CheckpointFormModal({
   async function submitForm(e: FormEvent | null, printAfterSave: boolean) {
     if (e) e.preventDefault();
     if (saving) return;
+    if (getDemoMode()) {
+      setFormError("Mode Demo aktif. Matikan dulu untuk menyimpan data.");
+      return;
+    }
 
     const cleanTitle = title.trim();
     const cleanArea = area.trim();

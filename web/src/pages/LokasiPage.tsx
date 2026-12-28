@@ -7,6 +7,8 @@ import { useAuth } from "../lib/AuthContext";
 import { useCollection } from "../lib/hooks/useCollection";
 import { useOfficeConfig } from "../lib/hooks/useOfficeConfig";
 import { useTheme } from "../lib/theme";
+import { useDemoMode } from "../lib/demoMode";
+import { getDemoData } from "../data/dummyData";
 import { COLLECTIONS, type UserProfileDoc, type UserRole } from "../lib/types";
 import { OFFICE_CONFIG, isValidLatLng, parseCoordPair } from "../utils/office";
 import { errorText } from "../lib/errors";
@@ -93,6 +95,8 @@ export default function LokasiPage() {
   const { firebaseUser, role } = useAuth();
   const isManager = role === "MANAGER";
   const [theme] = useTheme();
+  const [demoMode] = useDemoMode();
+  const demo = useMemo(() => (demoMode ? getDemoData() : null), [demoMode]);
   const pinColor = theme === "tera" ? "#193F70" : "#0B5C9E";
   const live = useOfficeConfig();
   const [layerMode, setLayerMode] = useMapLayerMode();
@@ -135,10 +139,11 @@ export default function LokasiPage() {
 
   const filteredUsers = useMemo(() => {
     const q = userSearch.trim().toLowerCase();
-    return users.data
+    const list = demo ? demo.users : users.data;
+    return list
       .filter((u) => !q || `${u.nama} ${u.nip} ${u.email} ${u.role}`.toLowerCase().includes(q))
       .slice(0, 8);
-  }, [users.data, userSearch]);
+  }, [users.data, userSearch, demo]);
 
   function clearField(key: keyof LokasiFieldErrors) {
     setFieldErrors((prev) => (prev[key] ? { ...prev, [key]: undefined } : prev));
@@ -203,6 +208,10 @@ export default function LokasiPage() {
   async function handleSave(e: FormEvent) {
     e.preventDefault();
     if (!isManager || !firebaseUser || saving) return;
+    if (demoMode) {
+      setError("Mode Demo aktif. Matikan dulu untuk menyimpan data.");
+      return;
+    }
 
     const cleanSiteId = siteId.trim();
     const cleanSiteName = siteName.trim();

@@ -1,7 +1,9 @@
 import { useMemo, useState } from "react";
 import { collection, query, where } from "firebase/firestore";
 import { db } from "../lib/firebase";
+import { useDemoMode } from "../lib/demoMode";
 import { useCollection } from "../lib/hooks/useCollection";
+import { getDemoData } from "../data/dummyData";
 import {
   COLLECTIONS,
   type AttendanceLogDoc,
@@ -41,6 +43,8 @@ const TREND_SERIES = [
 
 export default function RekapPage() {
   const today = toDateKey();
+  const [demoMode] = useDemoMode();
+  const demo = useMemo(() => (demoMode ? getDemoData(today) : null), [demoMode, today]);
   const [month, setMonth] = useState(today.slice(0, 7));
   const [division, setDivision] = useState<"ALL" | Division>("ALL");
   const [nonce, setNonce] = useState(0);
@@ -69,28 +73,34 @@ export default function RekapPage() {
   );
 
   const all = [officers, attendance, executions, shifts, incidents];
-  const loading = all.some((c) => c.loading);
+  const loading = demo ? false : all.some((c) => c.loading);
+
+  const srcOfficers = demo ? demo.users.filter((u) => u.role === "OFFICER" && u.status === "ACTIVE") : officers.data;
+  const srcAttendance = demo ? demo.attendance : attendance.data;
+  const srcExecutions = demo ? demo.executions : executions.data;
+  const srcShifts = demo ? demo.shifts : shifts.data;
+  const srcIncidents = demo ? demo.incidents : incidents.data;
 
   const rows = useMemo(
     () =>
       officerRows({
-        officers: officers.data.filter((o) => division === "ALL" || o.divisi === division),
-        attendance: attendance.data,
-        executions: executions.data,
-        incidents: incidents.data,
-        shifts: shifts.data,
+        officers: srcOfficers.filter((o) => division === "ALL" || o.divisi === division),
+        attendance: srcAttendance,
+        executions: srcExecutions,
+        incidents: srcIncidents,
+        shifts: srcShifts,
         start,
         end,
       }),
-    [officers.data, attendance.data, executions.data, incidents.data, shifts.data, division, start, end],
+    [srcOfficers, srcAttendance, srcExecutions, srcIncidents, srcShifts, division, start, end],
   );
 
   const scopedExecs = useMemo(
-    () => executions.data.filter((e) => division === "ALL" || e.division === division).sort((a, b) => millis(b.createdAt) - millis(a.createdAt)),
-    [executions.data, division],
+    () => srcExecutions.filter((e) => division === "ALL" || e.division === division).sort((a, b) => millis(b.createdAt) - millis(a.createdAt)),
+    [srcExecutions, division],
   );
 
-  const hasLiveData = rows.length > 0 && (scopedExecs.length > 0 || attendance.data.length > 0);
+  const hasLiveData = !demo && rows.length > 0 && (scopedExecs.length > 0 || attendance.data.length > 0);
 
   // Hitung 4 komponen KPI (Kehadiran 25%, Kepatuhan SOP 35%, Kualitas 25%, Respons 15%)
   const totPresent = rows.reduce((s, r) => s + r.present, 0);
@@ -107,8 +117,8 @@ export default function RekapPage() {
   const decidedExec = approvedExec + rejectedExec;
   const qualScore = hasLiveData ? (decidedExec > 0 ? Math.round(pct(approvedExec, decidedExec)) : 100) : 92;
 
-  const resolvedInc = incidents.data.filter((i) => i.resolved).length;
-  const respScore = hasLiveData ? (incidents.data.length > 0 ? Math.round(pct(resolvedInc, incidents.data.length)) : 100) : 85;
+  const resolvedInc = srcIncidents.filter((i) => i.resolved).length;
+  const respScore = hasLiveData ? (srcIncidents.length > 0 ? Math.round(pct(resolvedInc, srcIncidents.length)) : 100) : 85;
 
   const kpiWeighted = Number((attScore * 0.25 + sopScore * 0.35 + qualScore * 0.25 + respScore * 0.15).toFixed(2));
 
@@ -239,7 +249,7 @@ export default function RekapPage() {
           <div className="text-[12.5px] font-semibold text-white/90">Kecepatan Respons</div>
           <div className="mt-1 font-head text-[28px] font-bold leading-8 tabular-nums">{respScore}%</div>
           <div className="mt-2 text-[11.5px] tabular-nums text-white/90">
-            {incidents.data.length > 0 ? `${resolvedInc} / ${incidents.data.length} insiden selesai` : "Tidak ada insiden · Bobot 15%"}
+            {srcIncidents.length > 0 ? `${resolvedInc} / ${srcIncidents.length} insiden selesai` : "Tidak ada insiden · Bobot 15%"}
           </div>
         </div>
       </div>
@@ -442,8 +452,8 @@ export default function RekapPage() {
             <tbody className="tabular-nums">
               {[
                 { name: "Verifikasi Laporan", t: "≤ 30 menit", max: 30, avg: averageMinutes(scopedExecs.map((e) => [e.createdAt, e.verifiedAt] as const)) },
-                { name: "Respons Insiden", t: "≤ 15 menit", max: 15, avg: averageMinutes(incidents.data.map((i) => [i.createdAt, i.assignedAt] as const)) },
-                { name: "Penyelesaian Insiden", t: "≤ 4 jam", max: 240, avg: averageMinutes(incidents.data.map((i) => [i.createdAt, i.resolvedAt] as const)) },
+                { name: "Respons Insiden", t: "≤ 15 menit", max: 15, avg: averageMinutes(srcIncidents.map((i) => [i.createdAt, i.assignedAt] as const)) },
+                { name: "Penyelesaian Insiden", t: "≤ 4 jam", max: 240, avg: averageMinutes(srcIncidents.map((i) => [i.createdAt, i.resolvedAt] as const)) },
               ].map((s) => (
                 <tr key={s.name}>
                   <th scope="row" className="!font-semibold">{s.name}</th>
