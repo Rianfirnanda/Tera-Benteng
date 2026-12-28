@@ -139,9 +139,23 @@ test('absensi: sekali sehari, tanggal server, jarak dihitung ulang', async () =>
   await assertFails(as('sec1').doc(today.path).get());
   await assertSucceeds(as('spv').doc(today.path).get());
   const out = { checkOutTimeLabel: '15.02 WIB', status: 'CHECKED_OUT', updatedAt: now() };
+  const proof = { checkOutSelfieRef: 'attendance/alice/x/y.jpg', checkOutDistanceMeters: 5 };
+  await assertFails(today.update({ ...out, ...proof }));
+  await assertFails(today.update({ ...out, ...proof, checkOutLatitude: 0, checkOutLongitude: 0 }));
   await assertSucceeds(today.update(out));
   await assertFails(today.update({ ...out, checkOutTimeLabel: '17.00 WIB' }));
   await assertFails(today.delete());
+});
+
+test('absen pulang dengan swafoto dari kantor', async () => {
+  await seedPeople();
+  const today = as('alice').doc(`attendance_logs/alice_${wibKey()}`);
+  await assertSucceeds(today.set(attendance('alice')));
+  const { latitude, longitude } = attendance('alice');
+  await assertSucceeds(today.update({
+    checkOutTimeLabel: '15.02 WIB', status: 'CHECKED_OUT', updatedAt: now(), checkOutSelfieRef: 'attendance/alice/x/y.jpg',
+    checkOutDistanceMeters: 5, checkOutLatitude: latitude, checkOutLongitude: longitude,
+  }));
 });
 
 test('absensi mengikuti lokasi kantor yang diatur Manajer', async () => {
@@ -173,6 +187,7 @@ test('buku tamu dipakai bersama petugas Security', async () => {
   await seedPeople();
   await assertFails(as('alice').doc('guest_logs/g').set(guest('alice')));
   await assertSucceeds(as('sec1').doc('guest_logs/g').set(guest('sec1')));
+  await assertSucceeds(as('spv').doc('guest_logs/web').set(guest('spv')));
   await assertFails(as('alice').doc('guest_logs/g').get());
   await assertSucceeds(as('sec2').collection('guest_logs').orderBy('createdAt', 'desc').limit(100).get());
   await assertSucceeds(as('sec2').doc('guest_logs/g').update({ checkOutTime: '10.30 WIB', status: 'OUT', updatedAt: now() }));
@@ -184,7 +199,10 @@ test('kejadian hanya bisa ditutup pengawas', async () => {
   await assertFails(as('sec1').doc('incident_tickets/t2').set(incident('sec1', { resolved: true })));
   await assertFails(as('sec2').doc('incident_tickets/t').get());
   await assertFails(as('sec1').doc('incident_tickets/t').update({ resolved: true, updatedAt: now() }));
-  await assertSucceeds(as('spv').doc('incident_tickets/t').update({ resolved: true, updatedAt: now() }));
+  await assertFails(as('sec1').doc('incident_tickets/t').update({ picName: 'Budi', assignedAt: now(), updatedAt: now() }));
+  await assertSucceeds(as('spv').doc('incident_tickets/t').update({ picName: 'Budi', assignedAt: now(), updatedAt: now() }));
+  await assertSucceeds(as('spv').doc('incident_tickets/t').update({ resolved: true, resolvedAt: now(), updatedAt: now() }));
+  await assertFails(as('spv').doc('incident_tickets/t').update({ resolved: false, updatedAt: now() }));
 });
 
 test('jadwal hanya diatur Manajer', async () => {

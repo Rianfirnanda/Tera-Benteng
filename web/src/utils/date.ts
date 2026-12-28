@@ -53,3 +53,20 @@ export function millis(t?: { toMillis?: () => number } | null): number {
 
 /** "07.10 WIB" menjadi "07.10"; semua jam di aplikasi ini WIB. */
 export const clock = (label?: string | null) => label?.replace(/\s*WIB$/, "") ?? "–";
+
+type Stamp = { toMillis?: () => number } | string | null | undefined;
+const toMs = (t: Stamp) => (typeof t === "string" ? Date.parse(t) : t?.toMillis?.() ?? NaN);
+
+/** Rata-rata selisih waktu dalam menit; null kalau belum ada pasangan waktu yang lengkap. */
+export function averageMinutes(pairs: readonly (readonly [Stamp, Stamp])[]): number | null {
+  const gaps = pairs.map(([from, to]) => (toMs(to) - toMs(from)) / 60_000).filter((m) => Number.isFinite(m) && m >= 0);
+  return gaps.length ? gaps.reduce((a, b) => a + b, 0) / gaps.length : null;
+}
+
+/** 18 menit, 3,2 jam, 2 hari; tanda pisah kalau belum ada data. */
+export function durationLabel(minutes: number | null): string {
+  if (minutes == null) return "–";
+  if (minutes < 60) return `${Math.max(1, Math.round(minutes))} menit`;
+  const [value, unit] = minutes < 48 * 60 ? [minutes / 60, "jam"] : [minutes / 1440, "hari"];
+  return `${value.toLocaleString("id-ID", { maximumFractionDigits: 1 })} ${unit}`;
+}

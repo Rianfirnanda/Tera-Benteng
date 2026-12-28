@@ -12,7 +12,7 @@ import {
   type UserProfileDoc,
 } from "../lib/types";
 import { downloadCsv } from "../utils/csv";
-import { addDaysKey, clock, formatDateKey, millis, toDateKey } from "../utils/date";
+import { addDaysKey, averageMinutes, durationLabel, clock, formatDateKey, millis, toDateKey } from "../utils/date";
 import { officerRows } from "../utils/sla";
 import Icon from "../components/Icon";
 import { Empty, Notice, SkeletonRows, divisionLabel } from "../components/ui";
@@ -99,16 +99,16 @@ export default function RekapPage() {
 
   const chkDone = scopedExecs.reduce((s, e) => s + e.checklistDone, 0);
   const chkTotal = scopedExecs.reduce((s, e) => s + e.checklistTotal, 0);
-  const sopScore = hasLiveData && chkTotal > 0 ? Math.round(pct(chkDone, chkTotal)) : 88;
+  const sopScore = hasLiveData ? Math.round(pct(chkDone, chkTotal)) : 88;
 
   const approvedExec = scopedExecs.filter((e) => e.verificationStatus === "APPROVED").length;
   const pendingExec = scopedExecs.filter((e) => e.verificationStatus === "PENDING").length;
   const rejectedExec = scopedExecs.filter((e) => e.verificationStatus === "REJECTED").length;
   const decidedExec = approvedExec + rejectedExec;
-  const qualScore = hasLiveData && decidedExec > 0 ? Math.round(pct(approvedExec, decidedExec)) : 92;
+  const qualScore = hasLiveData ? (decidedExec > 0 ? Math.round(pct(approvedExec, decidedExec)) : 100) : 92;
 
   const resolvedInc = incidents.data.filter((i) => i.resolved).length;
-  const respScore = hasLiveData && incidents.data.length > 0 ? Math.round(pct(resolvedInc, incidents.data.length)) : 85;
+  const respScore = hasLiveData ? (incidents.data.length > 0 ? Math.round(pct(resolvedInc, incidents.data.length)) : 100) : 85;
 
   const kpiWeighted = Number((attScore * 0.25 + sopScore * 0.35 + qualScore * 0.25 + respScore * 0.15).toFixed(2));
 
@@ -207,7 +207,6 @@ export default function RekapPage() {
           <div className="text-[12.5px] font-semibold text-white/85">KPI Total (Berbobot)</div>
           <div className="mt-1 flex items-baseline gap-2 tabular-nums">
             <span className="font-head text-[28px] font-bold leading-8">{fmtNum(kpiWeighted)}%</span>
-            <span className="rounded bg-success/90 px-1.5 py-0.5 text-[11px] font-bold">▲ +2,8%</span>
           </div>
           <div className="mt-2 text-[11.5px] text-white/80">Target minimal: 85,00%</div>
         </div>
@@ -240,7 +239,7 @@ export default function RekapPage() {
           <div className="text-[12.5px] font-semibold text-white/90">Kecepatan Respons</div>
           <div className="mt-1 font-head text-[28px] font-bold leading-8 tabular-nums">{respScore}%</div>
           <div className="mt-2 text-[11.5px] tabular-nums text-white/90">
-            {hasLiveData && incidents.data.length > 0 ? `${resolvedInc} / ${incidents.data.length} insiden selesai` : "Rata-rata 8,5 menit · Bobot 15%"}
+            {incidents.data.length > 0 ? `${resolvedInc} / ${incidents.data.length} insiden selesai` : "Tidak ada insiden · Bobot 15%"}
           </div>
         </div>
       </div>
@@ -284,7 +283,7 @@ export default function RekapPage() {
             </div>
 
             <div className="overflow-x-auto">
-              <table className="table-flat !text-[12.5px]">
+              <table className="[&_td]:!px-1.5 [&_th]:!px-1.5 table-flat !text-[12.5px]">
                 <thead>
                   <tr>
                     <th scope="col">Indikator</th>
@@ -435,7 +434,6 @@ export default function RekapPage() {
         <section className="panel rounded-xl p-4 @3xl:col-span-2 @6xl:col-span-1">
           <div className="mb-2.5 flex items-center justify-between">
             <h2 className="text-[15px]">SLA Layanan</h2>
-            <SimBadge />
           </div>
           <table className="table-flat !text-[12.5px]">
             <thead>
@@ -443,15 +441,19 @@ export default function RekapPage() {
             </thead>
             <tbody className="tabular-nums">
               {[
-                { name: "Verifikasi Laporan", t: "≤ 30 menit", r: "18 menit" },
-                { name: "Respons Insiden", t: "≤ 15 menit", r: "8,5 menit" },
-                { name: "Penyelesaian Insiden", t: "≤ 4 jam", r: "3,2 jam" },
+                { name: "Verifikasi Laporan", t: "≤ 30 menit", max: 30, avg: averageMinutes(scopedExecs.map((e) => [e.createdAt, e.verifiedAt] as const)) },
+                { name: "Respons Insiden", t: "≤ 15 menit", max: 15, avg: averageMinutes(incidents.data.map((i) => [i.createdAt, i.assignedAt] as const)) },
+                { name: "Penyelesaian Insiden", t: "≤ 4 jam", max: 240, avg: averageMinutes(incidents.data.map((i) => [i.createdAt, i.resolvedAt] as const)) },
               ].map((s) => (
                 <tr key={s.name}>
                   <th scope="row" className="!font-semibold">{s.name}</th>
                   <td>{s.t}</td>
-                  <td className="font-semibold text-shell">{s.r}</td>
-                  <td><span className="inline-flex items-center gap-1 rounded-full bg-success-container px-2 py-0.5 text-[11.5px] font-semibold text-success-text"><Icon name="tick" size={12} />Sesuai</span></td>
+                  <td className="font-semibold text-shell">{durationLabel(s.avg)}</td>
+                  <td>
+                    {s.avg == null ? <span className="text-muted">Belum ada data</span>
+                      : s.avg <= s.max ? <span className="inline-flex items-center gap-1 rounded-full bg-success-container px-2 py-0.5 text-[11.5px] font-semibold text-success-text"><Icon name="tick" size={12} />Sesuai</span>
+                      : <span className="inline-flex items-center gap-1 rounded-full bg-danger-container px-2 py-0.5 text-[11.5px] font-semibold text-danger-text"><Icon name="error" size={12} />Terlambat</span>}
+                  </td>
                 </tr>
               ))}
             </tbody>

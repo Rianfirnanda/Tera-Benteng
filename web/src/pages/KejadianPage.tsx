@@ -11,7 +11,7 @@ import {
   type WithId,
 } from "../lib/types";
 import { errorText } from "../lib/errors";
-import { formatDateTime, toDateKey } from "../utils/date";
+import { averageMinutes, durationLabel, formatDateTime, toDateKey } from "../utils/date";
 import { googleMapsUrl, parseCoordPair } from "../utils/office";
 import Icon, { type IconName } from "../components/Icon";
 import { ConfirmDialog, Empty, Modal, Notice, Photo, SkeletonRows } from "../components/ui";
@@ -146,8 +146,6 @@ export default function KejadianPage() {
   const [statusFilter, setStatusFilter] = useState<StatusKey>("ALL");
   const [showSim, setShowSim] = useState(false);
 
-  // State lokal PIC penugasan per insiden (non-destruktif terhadap schema Firestore)
-  const [picAssign, setPicAssign] = useState<Record<string, string>>({});
   const [noteTarget, setNoteTarget] = useState<IncidentView | null>(null);
   const [confirming, setConfirming] = useState<Ticket | null>(null);
   const [createOpen, setCreateOpen] = useState(false);
@@ -172,12 +170,12 @@ export default function KejadianPage() {
     const names = users.data
       .filter((u) => u.status === "ACTIVE")
       .map((u) => `${u.nama} (${u.role === "OFFICER" ? (u.divisi === "SECURITY" ? "Security" : "Cleaning") : u.role})`);
-    return names.length > 0 ? names : ["Budi Santoso (Teknisi)", "Andi Saputra (Security)", "Siti Rahmawati (Cleaning)"];
+    return names;
   }, [users.data]);
 
   const liveViews = useMemo<IncidentView[]>(() => {
     return tickets.data.map((t, idx) => {
-      const assigned = picAssign[t.id] ?? "";
+      const assigned = t.picName ?? "";
       const timeStr = t.createdAt?.toDate
         ? t.createdAt.toDate().toLocaleTimeString("en-GB", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit", hour12: false })
         : "--:--";
@@ -200,7 +198,7 @@ export default function KejadianPage() {
         gpsLabel: t.gpsLabel,
       };
     });
-  }, [tickets.data, picAssign]);
+  }, [tickets.data]);
 
   const usingSim = !tickets.loading && liveViews.length === 0 && showSim;
   const activeViews = usingSim ? SIM_INCIDENTS : liveViews;
@@ -219,12 +217,31 @@ export default function KejadianPage() {
   const inProgCount = activeViews.filter((v) => !v.resolved && v.inProgress).length;
   const openCount = activeViews.filter((v) => !v.resolved && !v.inProgress).length;
 
+  const respon = averageMinutes(tickets.data.map((t) => [t.createdAt, t.assignedAt] as const));
+
+  async function assign(t: Ticket, picName: string) {
+    if (!picName) return;
+    setBusy(t.id);
+    setFailed(null);
+    setNotice(null);
+    try {
+      await updateDoc(doc(db, COLLECTIONS.incidentTickets, t.id), {
+        picName, ...(t.assignedAt ? {} : { assignedAt: serverTimestamp() }), updatedAt: serverTimestamp(),
+      });
+      setNotice(`${picName} ditugaskan untuk "${t.title}".`);
+    } catch (e) {
+      setFailed(errorText(e));
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function resolve(t: Ticket) {
     setBusy(t.id);
     setFailed(null);
     setNotice(null);
     try {
-      await updateDoc(doc(db, COLLECTIONS.incidentTickets, t.id), { resolved: true, updatedAt: serverTimestamp() });
+      await updateDoc(doc(db, COLLECTIONS.incidentTickets, t.id), { resolved: true, resolvedAt: serverTimestamp(), updatedAt: serverTimestamp() });
       setConfirming(null);
       setNotice(`Insiden "${t.title}" ditandai selesai.`);
     } catch (e) {
@@ -352,7 +369,7 @@ export default function KejadianPage() {
         <SummaryCard label="Insiden Aktif" value={`${openCount}`} icon="siren" iconColor="bg-danger" cardClass="border-[#F7C7C7] bg-gradient-to-br from-[#FFF5F5] to-[#FDE8E8]" />
         <SummaryCard label="Dalam Penanganan" value={`${inProgCount}`} icon="schedule" iconColor="bg-warning" cardClass="border-[#F5DDA7] bg-gradient-to-br from-[#FFFDF5] to-[#FEF3D8]" />
         <SummaryCard label="Selesai" value={`${doneCount}`} icon="tick" iconColor="bg-primary" cardClass="border-[#BEE6EE] bg-gradient-to-br from-[#F2FBFD] to-[#E0F4F8]" />
-        <SummaryCard label="Rata-rata Respon" value="18 menit" icon="schedule" iconColor="bg-[#DB2777]" cardClass="border-[#FBCFE8] bg-gradient-to-br from-[#FFF5FA] to-[#FCE7F3]" />
+        <SummaryCard label="Rata-rata Respon" value={durationLabel(respon)} icon="schedule" iconColor="bg-[#DB2777]" cardClass="border-[#FBCFE8] bg-gradient-to-br from-[#FFF5FA] to-[#FCE7F3]" />
       </div>
 
       {/* Area Utama: Kiri Kartu Insiden | Kanan Ringkasan & Donut */}
@@ -480,12 +497,13 @@ export default function KejadianPage() {
                         <span className="text-xs font-medium text-muted">PIC Penanganan</span>
                         <select
                           aria-label={`PIC Penanganan ${v.title}`}
-                          disabled={v.resolved}
+                          disabled={v.resolved || !v.ticket || busy === v.id}
                           value={v.picName}
-                          onChange={(e) => setPicAssign((prev) => ({ ...prev, [v.id]: e.target.value }))}
+                          onChange={(e) => v.ticket && assign(v.ticket, e.target.value)}
                           className="input !min-h-[34px] !w-auto py-0.5 text-[12.5px] font-semibold"
                         >
                           <option value="">Pilih Penanggung Jawab</option>
+                          {v.picName && !picOptions.includes(v.picName) && <option value={v.picName}>{v.picName}</option>}
                           {picOptions.map((p) => (
                             <option key={p} value={p}>{p}</option>
                           ))}
@@ -506,7 +524,6 @@ export default function KejadianPage() {
                         Catatan
                       </button>
                       {!v.resolved && (
-                        v.inProgress || !v.ticket ? (
                           <button
                             type="button"
                             disabled={!v.ticket || busy === v.id}
@@ -516,19 +533,6 @@ export default function KejadianPage() {
                             <Icon name="tick" size={16} />
                             {busy === v.id ? "Menyimpan..." : "Tandai Selesai"}
                           </button>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setPicAssign((prev) => ({ ...prev, [v.id]: picOptions[0]! }));
-                              setNotice(`PIC ditugaskan untuk "${v.title}".`);
-                            }}
-                            className="inline-flex min-h-[36px] cursor-pointer items-center gap-1.5 rounded-lg bg-[#1D63B8] px-3.5 text-[13px] font-semibold text-white hover:bg-shell"
-                          >
-                            <Icon name="people" size={16} />
-                            Tugaskan PIC
-                          </button>
-                        )
                       )}
                     </div>
                   </div>

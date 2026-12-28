@@ -88,6 +88,12 @@ service cloud.firestore {
         : here.distance(latlng.value(-3.719684, 102.317756)) <= 70;
     }
 
+    // Absen pulang dengan lokasi harus dari kantor juga. Aplikasi 11.2 ke bawah tidak mengirim lokasi pulang.
+    function isCheckOutNearOffice(d) {
+      return !d.keys().hasAny(['checkOutLatitude', 'checkOutLongitude', 'checkOutSelfieRef'])
+        || isNearOffice({'latitude': d.checkOutLatitude, 'longitude': d.checkOutLongitude});
+    }
+
     function matchesCheckpoint(d) {
       let path = /databases/$(database)/documents/checkpoints/$(d.checkpointId);
       return exists(path) && get(path).data.qrCode == d.qrCode && get(path).data.division == d.division;
@@ -208,7 +214,8 @@ service cloud.firestore {
           'userId', 'userName', 'nip', 'division', 'dateKey', 'dateLabel',
           'checkInTimeLabel', 'checkOutTimeLabel', 'gpsDistanceMeters',
           'insideGeofence', 'mockDetected', 'latitude', 'longitude',
-          'selfieRef', 'status', 'createdAt', 'updatedAt'
+          'selfieRef', 'status', 'createdAt', 'updatedAt',
+          'checkOutSelfieRef', 'checkOutLatitude', 'checkOutLongitude', 'checkOutDistanceMeters'
         ])
         && d.userId is string && d.userId.size() >= 1 && d.userId.size() <= 128
         && d.userName is string && d.userName.size() >= 2 && d.userName.size() <= 100
@@ -224,6 +231,8 @@ service cloud.firestore {
         && d.latitude is number && d.latitude >= -90 && d.latitude <= 90
         && d.longitude is number && d.longitude >= -180 && d.longitude <= 180
         && isOptionalString(d, 'selfieRef', 500)
+        && isOptionalString(d, 'checkOutSelfieRef', 500)
+        && (!('checkOutDistanceMeters' in d) || (d.checkOutDistanceMeters is int && d.checkOutDistanceMeters >= 0))
         && d.status in ['CHECKED_IN', 'CHECKED_OUT']
         && d.createdAt is timestamp && d.createdAt <= request.time
         && d.updatedAt is timestamp && d.updatedAt <= request.time;
@@ -300,7 +309,7 @@ service cloud.firestore {
         && d.keys().hasOnly([
           'pelaporUid', 'pelaporNama', 'title', 'location', 'priority',
           'description', 'reportedAt', 'resolved', 'photoRef', 'gpsLabel',
-          'createdAt', 'updatedAt'
+          'picName', 'assignedAt', 'resolvedAt', 'createdAt', 'updatedAt'
         ])
         && d.pelaporUid is string && d.pelaporUid.size() >= 1 && d.pelaporUid.size() <= 128
         && d.pelaporNama is string && d.pelaporNama.size() >= 2 && d.pelaporNama.size() <= 100
@@ -312,6 +321,9 @@ service cloud.firestore {
         && d.resolved is bool
         && isOptionalString(d, 'photoRef', 500)
         && isOptionalString(d, 'gpsLabel', 120)
+        && isOptionalString(d, 'picName', 140)
+        && (!('assignedAt' in d) || d.assignedAt is timestamp)
+        && (!('resolvedAt' in d) || d.resolvedAt is timestamp)
         && d.createdAt is timestamp && d.createdAt <= request.time
         && d.updatedAt is timestamp && d.updatedAt <= request.time;
     }
@@ -433,7 +445,11 @@ service cloud.firestore {
         && isValidAttendanceLog(incoming())
         && (
           (
-            incoming().diff(existing()).affectedKeys().hasOnly(['checkOutTimeLabel', 'status', 'updatedAt'])
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'checkOutTimeLabel', 'checkOutSelfieRef', 'checkOutLatitude', 'checkOutLongitude',
+              'checkOutDistanceMeters', 'status', 'updatedAt'
+            ])
+            && isCheckOutNearOffice(incoming())
             && existing().status == 'CHECKED_IN'
             && incoming().status == 'CHECKED_OUT'
             && incoming().updatedAt == request.time
@@ -485,7 +501,8 @@ service cloud.firestore {
     match /guest_logs/{guestId} {
       // Buku tamu dipakai bersama antar-shift Security, jadi penjaga berikutnya bisa mencatat tamu keluar.
       allow get, list: if isActiveSecurity() || isSupervisorOrManager();
-      allow create: if isActiveSecurity()
+      // Pengawas juga bisa mencatat tamu dari web.
+      allow create: if (isActiveSecurity() || isSupervisorOrManager())
         && isValidId(guestId)
         && incoming().createdByUid == request.auth.uid
         && incoming().status == 'INSIDE'
@@ -514,6 +531,7 @@ service cloud.firestore {
         && isValidId(ticketId)
         && incoming().pelaporUid == request.auth.uid
         && incoming().resolved == false
+        && !incoming().keys().hasAny(['picName', 'assignedAt', 'resolvedAt'])
         && isValidIncidentTicket(incoming());
       allow update: if incoming().pelaporUid == existing().pelaporUid
         && incoming().createdAt == existing().createdAt
@@ -527,8 +545,10 @@ service cloud.firestore {
           )
           || (
             isSupervisorOrManager()
-            && incoming().diff(existing()).affectedKeys().hasOnly(['resolved', 'updatedAt'])
-            && incoming().resolved == true
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'resolved', 'resolvedAt', 'picName', 'assignedAt', 'updatedAt'
+            ])
+            && existing().resolved == false
           )
         );
       allow delete: if false;

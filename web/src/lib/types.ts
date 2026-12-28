@@ -92,6 +92,10 @@ export interface AttendanceLogDoc {
   latitude: number;
   longitude: number;
   selfieRef?: string; // path Firebase Storage
+  checkOutSelfieRef?: string;
+  checkOutLatitude?: number;
+  checkOutLongitude?: number;
+  checkOutDistanceMeters?: number;
   status: AttendanceStatus;
   createdAt: Timestamp;
   updatedAt: Timestamp;
@@ -151,6 +155,10 @@ export interface IncidentTicketDoc {
   /** Di blueprint bertipe string. */
   reportedAt: string;
   resolved: boolean;
+  /** Penanggung jawab yang ditunjuk pengawas. */
+  picName?: string;
+  assignedAt?: Timestamp;
+  resolvedAt?: Timestamp;
   photoRef?: string;
   gpsLabel?: string;
   createdAt: Timestamp;

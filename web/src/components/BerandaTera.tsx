@@ -84,13 +84,6 @@ const UNITS: { key: Division; label: string; icon: IconName; bar: string }[] = [
   { key: "CLEANING", label: "Cleaning Service", icon: "sparkle", bar: "bg-primary" },
   { key: "SECURITY", label: "Security (Patrol)", icon: "shield", bar: "bg-shell" },
 ];
-const SIM_KPI: { label: string; value: number; delta: number; icon: IconName }[] = [
-  { label: "Kebersihan Area Kantor", value: 92, delta: 3, icon: "sparkle" },
-  { label: "Keamanan & Patroli", value: 90, delta: 2, icon: "shield" },
-  { label: "Ketepatan Waktu", value: 88, delta: 4, icon: "schedule" },
-  { label: "Kepatuhan SOP", value: 91, delta: 3, icon: "clipboard" },
-];
-
 /** Dashboard Operasional (tema Tera): mengikuti mockup Brand Guideline halaman 10. Data live dari Firestore; widget tanpa koleksi diberi label "Data Simulasi". */
 export default function BerandaTera({ date, onDateChange, onRefresh, updatedAt, loading, officers, points, reports, attendance, incidents, pendingCount, newOfficers = 0, alerts }: {
   date: string;
@@ -126,6 +119,18 @@ export default function BerandaTera({ date, onDateChange, onRefresh, updatedAt, 
   const none = total - done - proc;
   const sent = done + proc;
 
+  const unitDone = (d: Division) => {
+    const mine = state.filter((x) => x.p.division === d);
+    return mine.length ? pct(mine.filter((x) => x.s !== "none").length, mine.length) : null;
+  };
+  const decided = reports.filter((r) => r.verificationStatus !== "PENDING");
+  const results: { label: string; value: number | null; icon: IconName }[] = [
+    { label: "Kehadiran", value: officers.length ? pct(here, officers.length) : null, icon: "people" },
+    { label: "Kebersihan Area", value: unitDone("CLEANING"), icon: "sparkle" },
+    { label: "Keamanan & Patroli", value: unitDone("SECURITY"), icon: "shield" },
+    { label: "Laporan Disetujui", value: decided.length ? pct(decided.filter((r) => r.verificationStatus === "APPROVED").length, decided.length) : null, icon: "clipboard" },
+  ];
+
   const slices = [
     { label: "Selesai", n: done, dot: "bg-success", line: "text-success" },
     { label: "Proses", n: proc, dot: "bg-warning", line: "text-warning" },
@@ -147,7 +152,7 @@ export default function BerandaTera({ date, onDateChange, onRefresh, updatedAt, 
   const urgent = [...incidents]
     .sort((a, b) => Number(b.priority === "SOS") - Number(a.priority === "SOS") || millis(b.createdAt) - millis(a.createdAt))
     .slice(0, 5);
-  const month = formatDateKey(date, { weekday: undefined, day: undefined, month: "long", year: "numeric" });
+  const day = formatDateKey(date, { month: "long" });
   const sos = incidents.filter((i) => i.priority === "SOS").length;
 
   return (
@@ -393,16 +398,15 @@ export default function BerandaTera({ date, onDateChange, onRefresh, updatedAt, 
 
       {/* Baris 4 */}
       <div className="grid items-start gap-4 @5xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <Panel title={<>Pencapaian KPI Bulan Ini <span className="text-[13px] font-normal italic text-muted">({month})</span></>} icon="chart" right={<SimBadge />}>
+        <Panel title={<>Capaian Harian <span className="text-[13px] font-normal italic text-muted">({day})</span></>} icon="chart" right={<SeeAll to="/rekap" />}>
           <div className="grid grid-cols-2 gap-3 @3xl:grid-cols-4">
-            {SIM_KPI.map((k) => (
+            {results.map((k) => (
               <div key={k.label} className="rounded-lg border border-outline-variant bg-surface-2 p-3">
                 <div className="flex items-start gap-2 text-[13px] font-semibold leading-4 text-shell">
                   <Icon name={k.icon} size={18} className="mt-px text-primary" />{k.label}
                 </div>
                 <div className="mt-2 flex flex-wrap items-baseline gap-x-2 tabular-nums">
-                  <span className="font-head text-[26px] font-bold leading-8">{k.value}%</span>
-                  <span className="text-[13px] font-semibold text-success-text">▲ +{k.delta}%</span>
+                  <span className="font-head text-[26px] font-bold leading-8">{k.value == null ? "–" : fmtPct(k.value)}</span>
                 </div>
               </div>
             ))}
