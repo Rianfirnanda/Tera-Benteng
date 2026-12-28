@@ -49,6 +49,10 @@
     height: 100%;
     min-height: 100dvh;
   }
+  /* Bawaan browser membuat fieldset selebar isinya; nama panjang jadi keluar dari layar. */
+  fieldset {
+    min-width: 0;
+  }
   body {
     @apply bg-canvas font-sans text-base text-ink antialiased;
     overflow-x: hidden;

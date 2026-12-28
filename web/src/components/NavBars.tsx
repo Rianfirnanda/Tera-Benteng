@@ -352,7 +352,7 @@ export function TeraBars(props: NavProps) {
         </div>
       </header>
 
-      <aside className="no-print hidden w-[84px] shrink-0 flex-col overflow-y-auto bg-gradient-to-b from-[#0A264A] via-[#0E3361] to-[#0B2A52] text-white md:flex lg:w-[238px]">
+      <aside className="no-print hidden w-[96px] shrink-0 flex-col overflow-y-auto bg-gradient-to-b from-[#0A264A] via-[#0E3361] to-[#0B2A52] text-white md:flex lg:w-[238px]">
         <nav aria-label="Menu utama" className="flex-1 space-y-1 px-1.5 py-3 lg:px-3">
           {main.map((i) => link(i))}
           {subs.length > 0 && (

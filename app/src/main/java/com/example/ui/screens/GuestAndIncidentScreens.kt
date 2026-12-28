@@ -157,7 +157,7 @@ fun GuestListScreen(
         item {
             val tiny = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp, lineHeight = 15.sp)
             val plain = tiny.copy(fontWeight = FontWeight.Normal)
-            Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface, shadowElevation = 2.dp) {
+            FixedText { Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface, shadowElevation = 2.dp) {
                 Column {
                     GuestColumns(Modifier.background(headerBrush()).heightIn(min = 42.dp), listOf("No", "Nama Pengunjung", "Instansi / Keperluan", "Masuk", "Keluar", "Status").map { label -> { Text(label, style = tiny.copy(fontSize = 11.sp), color = Color.White) } })
                     if (rows.isEmpty()) Text("Tidak ada pengunjung", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -179,7 +179,7 @@ fun GuestListScreen(
                         if (i < rows.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     }
                 }
-            }
+            } }
         }
         item {
             SectionPanel(if (day == today) "Rekap Pengunjung Hari Ini" else "Rekap Pengunjung", Icons.Rounded.BarChart, contentPadding = PaddingValues(8.dp)) {

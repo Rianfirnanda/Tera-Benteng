@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import androidx.compose.ui.unit.Density
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
 import kotlinx.coroutines.launch
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -131,17 +134,28 @@ private val UserProfile.icon
 fun UserPhoto(user: UserProfile, modifier: Modifier = Modifier, shape: Shape = CircleShape) =
     PhotoThumb(LocalChrome.current.avatar, user.icon, modifier, shape, iconSize = 32.dp)
 
+/** Untuk kolom sempit yang berjajar: huruf tidak ikut membesar, supaya katanya tidak terpenggal. */
+@Composable
+fun FixedText(content: @Composable () -> Unit) =
+    CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1f), content = content)
+
+/** Nama berkata panjang atau huruf HP besar: isi di samping nama dipindah ke bawahnya supaya nama tidak terpenggal. */
+@Composable
+fun needsRoom(name: String): Boolean = LocalDensity.current.fontScale > 1.05f || name.split(' ').any { it.length > 9 }
+
 /** Foto, nama, peran, dan nomor petugas, dengan shift hari ini di kanan. */
 @Composable
 fun PersonRow(user: UserProfile, shift: ShiftScheduleItem?, modifier: Modifier = Modifier, onShift: (() -> Unit)? = null) {
+    val below = needsRoom(user.name)
     Row(modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         UserPhoto(user, Modifier.size(64.dp))
         Column(Modifier.weight(1f)) {
             Text(user.name.trim(), style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
             Text(user.title, style = MaterialTheme.typography.bodySmall)
             if (user.nip.isNotBlank()) Text("ID : ${user.nip}", style = MaterialTheme.typography.bodySmall)
+            if (shift != null && below) ShiftBadge(shift, onShift, Modifier.padding(top = 8.dp))
         }
-        if (shift != null) ShiftBadge(shift, onShift)
+        if (shift != null && !below) ShiftBadge(shift, onShift)
     }
 }
 
@@ -177,7 +191,7 @@ fun RowScope.QuickAction(label: String, icon: ImageVector, onClick: () -> Unit, 
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Icon(icon, contentDescription = null, tint = if (filled) Color.White else tint, modifier = Modifier.size(32.dp))
-            Text(label, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
+            FixedText { Text(label, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center) }
         }
     }
 }

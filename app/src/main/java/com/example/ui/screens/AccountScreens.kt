@@ -370,6 +370,11 @@ fun ProfileScreen(
         item { ScreenTitle(if (!user.isField) "Profil" else "Profil Petugas", icon = Icons.Rounded.Person) }
         item {
             FlatCard {
+                val code = remember(user.nip, user.name) { PersonCode.qr(PersonCode.of(user.nip, user.name, user.roleName)).asImageBitmap() }
+                val below = needsRoom(user.name)
+                val codeImage: @Composable () -> Unit = {
+                    Image(code, contentDescription = "Kode QR kartu petugas, ketuk untuk memperbesar", Modifier.size(64.dp).clip(RoundedCornerShape(8.dp)).clickable { bigCode = true })
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     ProfilePhotoEditor(user, onSavePhoto, onRemovePhoto) { photoError = it }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -378,9 +383,9 @@ fun ProfileScreen(
                         StatusPill(if (user.isActive) "Aktif" else user.statusLabel, if (user.isActive) StatusTone.SUCCESS else StatusTone.WARNING)
                         Text("ID : ${user.nip}", style = MaterialTheme.typography.bodySmall)
                         if (privateInfo?.vendor?.isNotBlank() == true) Text("Vendor : ${privateInfo.vendor}", style = MaterialTheme.typography.bodySmall)
+                        if (below) codeImage()
                     }
-                    val code = remember(user.nip, user.name) { PersonCode.qr(PersonCode.of(user.nip, user.name, user.roleName)).asImageBitmap() }
-                    Image(code, contentDescription = "Kode QR kartu petugas, ketuk untuk memperbesar", Modifier.size(64.dp).clip(RoundedCornerShape(8.dp)).clickable { bigCode = true })
+                    if (!below) codeImage()
                 }
                 photoError?.let { Text(it, Modifier.padding(top = 10.dp), style = MaterialTheme.typography.bodyMedium, color = SipantauThemeTokens.status.dangerText) }
             }

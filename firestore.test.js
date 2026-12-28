@@ -363,3 +363,17 @@ test('akun lama yang isiannya tidak lengkap tetap bisa memasang foto dan mendaft
   await assertFails(as('off').doc('users/off').update({ photoRef: 'profiles/off/1.jpg', updatedAt: now() }));
   await assertFails(as('alice').doc('users/alice').update({ photoRef: 'profiles/alice/1.jpg', role: 'MANAGER', updatedAt: now() }));
 });
+
+test('Admin bisa memberi peran dan melengkapi akun yang isiannya kurang, tetapi isian baru tetap diperiksa', async () => {
+  await seedPeople();
+  await seed('roles/developer', { name: 'Developer', permissions: ['monitor'], field: false });
+  await seed('users/kurang', { nama: 'Imelda', email: 'i@contoh.id', status: 'ACTIVE' });
+  const mgr = as('mgr').doc('users/kurang');
+  await assertSucceeds(mgr.update({ role: 'developer', jabatan: 'Developer', nip: 'DEV-001', divisi: 'CLEANING', zoneName: 'Area Kantor', updatedAt: now() }));
+  await assertSucceeds(mgr.update({ shiftCode: 'Shift Pagi', shiftTimeRange: '07.00 - 15.00 WIB', updatedAt: now() }));
+  await assertSucceeds(mgr.update({ status: 'INACTIVE', updatedAt: now() }));
+  for (const bad of [{ nip: 'x' }, { role: 'a b!' }, { status: 'APA' }, { divisi: 'LAIN' }, { userId: 'lain' }, { asing: 1 }, { shiftCode: '' }, { nama: 5 }])
+    await assertFails(mgr.update({ ...bad, updatedAt: now() }));
+  await assertFails(as('spv').doc('users/kurang').update({ role: 'MANAGER', updatedAt: now() }));
+  await assertFails(as('alice').doc('users/kurang').update({ nama: 'Diubah', updatedAt: now() }));
+});

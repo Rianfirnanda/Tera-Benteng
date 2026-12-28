@@ -175,6 +175,30 @@ service cloud.firestore {
         && d.updatedAt is timestamp && d.updatedAt <= request.time;
     }
 
+    function okText(d, changed, field, minLen, maxLen) {
+      return !(field in changed) || (d[field] is string && d[field].size() >= minLen && d[field].size() <= maxLen);
+    }
+
+    // Hanya isian yang diubah yang diperiksa, supaya akun yang datanya kurang tetap bisa dilengkapi.
+    function isValidProfileChange(d, changed, userId) {
+      return okText(d, changed, 'nip', 2, 40)
+        && okText(d, changed, 'nama', 2, 100)
+        && okText(d, changed, 'email', 3, 120)
+        && okText(d, changed, 'jabatan', 2, 80)
+        && okText(d, changed, 'siteId', 2, 60)
+        && okText(d, changed, 'siteName', 2, 120)
+        && okText(d, changed, 'shiftCode', 1, 30)
+        && okText(d, changed, 'shiftTimeRange', 3, 40)
+        && okText(d, changed, 'zoneName', 2, 100)
+        && okText(d, changed, 'supervisorName', 2, 100)
+        && okText(d, changed, 'deviceId', 0, 80)
+        && (!('divisi' in changed) || d.divisi in ['CLEANING', 'SECURITY'])
+        && (!('role' in changed) || (d.role is string && d.role.matches('^[A-Za-z0-9_-]{2,60}$')))
+        && (!('status' in changed) || d.status in ['PENDING', 'ACTIVE', 'INACTIVE'])
+        && (!('photoRef' in changed) || isValidPhotoRef(d, userId))
+        && d.updatedAt is timestamp && d.updatedAt <= request.time;
+    }
+
     function isValidCheckpoint(d) {
       return d.keys().hasAll([
           'qrCode', 'title', 'area', 'division', 'frequency', 'scheduleWindow',
@@ -423,13 +447,11 @@ service cloud.firestore {
             && isValidPhotoRef(incoming(), userId)
           )
         );
-      allow update: if incoming().userId == existing().userId
-        && incoming().createdAt == existing().createdAt
-        && isValidUserProfile(incoming(), userId)
+      allow update: if isValidProfileChange(incoming(), incoming().diff(existing()).affectedKeys(), userId)
         && (
           (
             // Pengelola petugas tidak bisa mengubah peran, menyentuh akun Admin, atau akunnya sendiri.
-            can('people') && !isOwner(userId) && existing().role != 'MANAGER'
+            can('people') && !isOwner(userId) && existing().get('role', '') != 'MANAGER'
             && incoming().diff(existing()).affectedKeys().hasOnly([
               'nip', 'nama', 'divisi', 'jabatan', 'shiftCode', 'shiftTimeRange',
               'zoneName', 'supervisorName', 'deviceId', 'status', 'photoRef', 'updatedAt'

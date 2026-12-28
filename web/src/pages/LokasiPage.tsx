@@ -17,6 +17,7 @@ import {
   MapSmoothCenter,
   useMapLayerMode,
 } from "../components/MapBase";
+import { useSearchParams } from "react-router-dom";
 import RolesPanel from "../components/RolesPanel";
 import ShiftTypesPanel from "../components/ShiftTypesPanel";
 import { FieldError, Notice, SkeletonRows } from "../components/ui";
@@ -42,7 +43,8 @@ export default function LokasiPage() {
   const live = useOfficeConfig();
   const [layerMode, setLayerMode] = useMapLayerMode();
 
-  const [tab, setTab] = useState<SettingTab>("umum");
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState<SettingTab>(params.get("bagian") === "peran" ? "peran" : "umum");
   const [siteId, setSiteId] = useState<string>(OFFICE_CONFIG.siteId);
   const [siteName, setSiteName] = useState<string>(OFFICE_CONFIG.siteName);
   const [latText, setLatText] = useState<string>(String(OFFICE_CONFIG.lat));

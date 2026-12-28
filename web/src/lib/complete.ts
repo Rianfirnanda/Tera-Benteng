@@ -12,7 +12,11 @@ const REQUIRED: Record<string, Record<string, unknown>> = {
   [COLLECTIONS.checkpoints]: { qrCode: "", title: "Tanpa nama", area: "", division: "CLEANING", frequency: "DAILY", scheduleWindow: "", routeOrder: 0, checklistItems: [] },
   [COLLECTIONS.shiftSchedules]: { userId: "", dateLabel: "", timeRange: "", shiftName: "", division: "CLEANING" },
   [COLLECTIONS.attendanceLogs]: { userId: "", userName: "", dateKey: "", checkInTimeLabel: "" },
-  [COLLECTIONS.executionLogs]: { userId: "", userName: "", checkpointId: "", dateKey: "", timeLabel: "", locationName: "", division: "CLEANING", summary: "", verificationStatus: "PENDING" },
+  [COLLECTIONS.executionLogs]: { userId: "", userName: "", checkpointId: "", dateKey: "", timeLabel: "", locationName: "", division: "CLEANING", summary: "", checklistDone: 0, checklistTotal: 0, verificationStatus: "PENDING" },
+  [COLLECTIONS.incidentTickets]: { pelaporUid: "", pelaporNama: "Tanpa nama", title: "Insiden", location: "Lokasi belum diisi", priority: "LOW", description: "", resolved: false },
+  [COLLECTIONS.guestLogs]: { officerName: "", visitorName: "Tanpa nama", originAndPurpose: "", badgeNumber: "-", checkInTime: "", status: "OUT" },
+  [COLLECTIONS.broadcastNotifications]: { title: "", body: "", targetDivision: "ALL", priority: "NORMAL", senderName: "", senderRole: "" },
+  [COLLECTIONS.shiftTypes]: { name: "Shift", timeRange: "", order: 0 },
 };
 
 export function complete<T>(collection: string, data: object): T {

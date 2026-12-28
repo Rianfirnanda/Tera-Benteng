@@ -1,5 +1,6 @@
 package com.example.ui.screens
 
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.material.icons.automirrored.rounded.TrendingUp
 import androidx.compose.material.icons.rounded.Check
@@ -287,10 +288,12 @@ fun HistoryScreen(records: WorkRecords, onBack: (() -> Unit)? = null, startTab: 
                 }
                 val rows = records.reports.filter { it.dateKey.startsWith(month) && (filter == null || it.verificationStatus == filter) && (place == null || it.locationName == place) }
                 item {
+                    // Huruf HP besar: status pindah ke bawah nama lokasi.
+                    val tight = LocalDensity.current.fontScale > 1.05f
                     Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface, shadowElevation = 2.dp) {
                     Column {
                         Row(Modifier.fillMaxWidth().background(headerBrush()).heightIn(min = 42.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            listOf("Tanggal" to Modifier.width(58.dp), "Tugas / Lokasi" to Modifier.weight(1f), "Status" to Modifier.width(110.dp), "Aksi" to Modifier.width(30.dp)).forEach { (label, m) ->
+                            listOfNotNull("Tanggal" to Modifier.width(if (tight) 64.dp else 58.dp), "Tugas / Lokasi" to Modifier.weight(1f), if (tight) null else "Status" to Modifier.width(110.dp), "Aksi" to Modifier.width(if (tight) 36.dp else 30.dp)).forEach { (label, m) ->
                                 Text(label, m, style = MaterialTheme.typography.labelSmall, color = Color.White)
                             }
                         }
@@ -298,16 +301,17 @@ fun HistoryScreen(records: WorkRecords, onBack: (() -> Unit)? = null, startTab: 
                         val visible = rows.take(shown)
                         visible.forEachIndexed { i, log ->
                             GroupRow(onClick = { selected = log }, showDivider = i < visible.lastIndex, showChevron = false, inset = 12.dp) {
-                                Column(Modifier.width(58.dp)) {
+                                Column(Modifier.width(if (tight) 64.dp else 58.dp)) {
                                     Text("${log.dateKey.takeLast(2).trimStart('0')} ${WorkTime.shortMonth(month).take(3)}", style = MaterialTheme.typography.labelMedium)
                                     Text(log.timeLabel.removeSuffix(" WIB"), style = MaterialTheme.typography.bodySmall)
                                 }
                                 Column(Modifier.weight(1f)) {
                                     Text(log.locationName, style = MaterialTheme.typography.titleSmall)
                                     Text("(${log.qrCode})", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    if (tight) Box(Modifier.padding(top = 4.dp)) { VerificationPill(log.verificationStatus) }
                                 }
-                                Box(Modifier.width(110.dp)) { VerificationPill(log.verificationStatus) }
-                                Icon(Icons.Rounded.Visibility, contentDescription = "Lihat laporan", tint = Color(0xFF1D63B8), modifier = Modifier.width(30.dp))
+                                if (!tight) Box(Modifier.width(110.dp)) { VerificationPill(log.verificationStatus) }
+                                Icon(Icons.Rounded.Visibility, contentDescription = "Lihat laporan", tint = Color(0xFF1D63B8), modifier = Modifier.width(if (tight) 36.dp else 30.dp))
                             }
                         }
                         if (rows.size > shown) TextButton(onClick = { shown += 30 }, modifier = Modifier.fillMaxWidth()) { Text("Tampilkan lagi") }
@@ -353,8 +357,10 @@ fun HistoryScreen(records: WorkRecords, onBack: (() -> Unit)? = null, startTab: 
 @Composable
 private fun KpiPanel(result: Performance, month: String, previous: Float?) {
     SectionPanel("Capaian KPI (${WorkTime.monthLabel(month)})", Icons.Rounded.BarChart, contentPadding = PaddingValues(14.dp)) {
+        val tight = LocalDensity.current.fontScale > 1.05f
+        if (tight) Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { ScoreRing(result.score, result.rating) }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            ScoreRing(result.score, result.rating)
+            if (!tight) ScoreRing(result.score, result.rating)
             Column(Modifier.weight(1f)) {
                 listOf(
                     Triple("Kehadiran", result.attendance, Icons.Rounded.CalendarMonth), Triple("Kepatuhan", result.sop, Icons.Rounded.VerifiedUser),

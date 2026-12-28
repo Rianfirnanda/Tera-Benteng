@@ -33,7 +33,6 @@ interface IncidentView {
   resolved: boolean;
   inProgress: boolean;
   picName: string;
-  targetLabel: string;
   createdLabel: string;
   timeShort: string;
   photoRef?: string;
@@ -126,7 +125,7 @@ export default function KejadianPage() {
     const names = rawUsers
       .filter((u) => u.status === "ACTIVE")
       .map((u) => `${u.nama} (${nameOfRole(u.role, u.divisi)})`);
-    return names;
+    return [...new Set(names)];
   }, [rawUsers]);
 
   const liveViews = useMemo<IncidentView[]>(() => {
@@ -147,7 +146,6 @@ export default function KejadianPage() {
         resolved: t.resolved,
         inProgress: !t.resolved && Boolean(assigned),
         picName: assigned,
-        targetLabel: "Hari ini (+4 jam SLA)",
         createdLabel: `${formatDateTime(t.createdAt)} WIB`,
         timeShort: timeStr,
         photoRef: t.photoRef,
@@ -417,7 +415,7 @@ export default function KejadianPage() {
                           <span className={`mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full text-white ${v.inProgress || v.resolved ? "bg-success" : "bg-warning"}`}>
                             <Icon name={v.inProgress || v.resolved ? "tick" : "schedule"} size={10} />
                           </span>
-                          <span>{v.inProgress || v.resolved ? `Ditugaskan: ${v.picName || "Teknisi"}` : "Belum ada penanggung jawab"}</span>
+                          <span>{v.picName ? `Ditangani: ${v.picName}` : v.resolved ? "Tanpa penanggung jawab" : "Belum ada penanggung jawab"}</span>
                         </li>
                         <li className="flex items-start gap-2">
                           <span className={`mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full text-white ${v.resolved ? "bg-success" : "bg-outline"}`}>
@@ -450,9 +448,6 @@ export default function KejadianPage() {
                           ))}
                         </select>
                       </label>
-                      <span className="hidden text-xs tabular-nums text-muted sm:inline">
-                        Target: <strong className="text-ink">{v.targetLabel}</strong>
-                      </span>
                     </div>
 
                     <div className="flex items-center gap-2">

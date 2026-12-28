@@ -1,5 +1,7 @@
 package com.example.ui.theme
 
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.platform.LocalDensity
 import android.app.Activity
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -26,6 +28,9 @@ val AppShapes = Shapes(
     extraLarge = RoundedCornerShape(24.dp)
 )
 
+/** Tabel dan kartu berjajar masih utuh sampai ukuran ini; di atasnya kata-kata terpenggal di HP kecil. */
+private const val MAX_FONT_SCALE = 1.15f
+
 @Composable
 fun SipantauTheme(
     themeMode: ThemeMode = ThemeMode.LIGHT,
@@ -46,7 +51,11 @@ fun SipantauTheme(
         onDispose {}
     }
 
-    CompositionLocalProvider(LocalStatusColors provides statusColors) {
+    val density = LocalDensity.current
+    CompositionLocalProvider(
+        LocalStatusColors provides statusColors,
+        LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(MAX_FONT_SCALE))
+    ) {
         MaterialTheme(
             colorScheme = colorScheme,
             typography = AppTypography,

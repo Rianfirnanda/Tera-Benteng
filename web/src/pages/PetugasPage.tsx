@@ -1,5 +1,5 @@
 import ContractForm from "../components/ContractForm";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { collection, doc, query, serverTimestamp, updateDoc, where } from "firebase/firestore";
 import { db } from "../lib/firebase";
@@ -187,8 +187,7 @@ function EditUser({
       zoneName,
       divisi: f.divisi,
       ...(isAdmin && !isSelf ? { role: f.role } : {}),
-      shiftCode: f.shiftCode,
-      shiftTimeRange: f.shiftTimeRange,
+      ...(f.shiftCode && f.shiftTimeRange ? { shiftCode: f.shiftCode, shiftTimeRange: f.shiftTimeRange } : {}),
       ...(f.role !== user.role || f.divisi !== user.divisi ? { jabatan: nameOfRole(f.role, f.divisi) } : {}),
       ...(isNew ? { status: "ACTIVE" as const } : {}),
     });
@@ -248,7 +247,7 @@ function EditUser({
                 if (t) setF({ ...f, shiftCode: t.name, shiftTimeRange: t.timeRange });
               }}
             >
-              {!known && <option value="">{shiftShort(f.shiftCode, f.shiftTimeRange)}</option>}
+              {!known && <option value="">{shiftShort(f.shiftCode, f.shiftTimeRange) || "Belum dipilih"}</option>}
               {shiftOptions.map((t) => <option key={t.id} value={t.id}>{t.name} ({shortRange(t.timeRange)})</option>)}
             </select>
           </div>
@@ -696,10 +695,16 @@ export default function PetugasPage() {
           </button>
         )}
 
+        {isAdmin && (
+          <Link to="/lokasi?bagian=peran" className="ml-auto inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-lg border border-outline bg-surface px-4 text-[14px] font-semibold text-shell hover:bg-surface-2">
+            <Icon name="settings" size={18} />
+            Atur Peran
+          </Link>
+        )}
         <button
           type="button"
           onClick={() => setAddOpen(true)}
-          className="ml-auto inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-success px-4 text-[14px] font-semibold text-white shadow-sm transition-colors hover:bg-success-text"
+          className="inline-flex min-h-[44px] cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-success px-4 text-[14px] font-semibold text-white shadow-sm transition-colors hover:bg-success-text"
         >
           <Icon name="plus" size={18} />
           <span>Tambah Petugas</span>
