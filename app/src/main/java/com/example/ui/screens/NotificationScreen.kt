@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.automirrored.rounded.Assignment
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.foundation.horizontalScroll
@@ -59,7 +61,7 @@ fun NotificationScreen(
     onOpen: ((Notice) -> Unit)? = null
 ) {
     var tab by rememberSaveable { mutableStateOf<String?>(null) }
-    val tabs = listOf<String?>(null) + notices.map { it.kind.tab }.distinct()
+    val tabs = listOf<String?>(null) + if (onOpen == null) listOf("Peringatan", "Sistem") else listOf("Penugasan", "Verifikasi", "Sistem")
     val shown = notices.filter { tab == null || it.kind.tab == tab }
     val status = SipantauThemeTokens.status
     Box(Modifier.fillMaxSize()) {
@@ -67,7 +69,7 @@ fun NotificationScreen(
         Page {
             item { ScreenTitle("Notifikasi", onBack, icon = Icons.Rounded.NotificationsActive, subtitle = "Informasi, penugasan, dan status pekerjaan") }
             if (!enabled) item { SecondaryFlatButton("Nyalakan notifikasi", onClick = onEnable, modifier = Modifier.testTag("enable_notifications_button")) }
-            if (tabs.size > 2) item {
+            item {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     tabs.forEach { t ->
                         val on = t == tab
@@ -77,8 +79,8 @@ fun NotificationScreen(
                             contentColor = if (on) Color.White else MaterialTheme.colorScheme.onSurface,
                             modifier = Modifier.semantics { selected = on }
                         ) {
-                            Box(Modifier.heightIn(min = 48.dp).padding(horizontal = 14.dp), contentAlignment = Alignment.Center) {
-                                Text("${t ?: "Semua"} (${notices.count { t == null || it.kind.tab == t }})", style = MaterialTheme.typography.labelMedium)
+                            Box(Modifier.heightIn(min = 48.dp).padding(horizontal = 10.dp), contentAlignment = Alignment.Center) {
+                                Text("${t ?: "Semua"} (${notices.count { t == null || it.kind.tab == t }})", style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp))
                             }
                         }
                     }
@@ -101,13 +103,10 @@ fun NotificationScreen(
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(n.title, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
-                                if (n.urgent) StatusPill("Penting", StatusTone.DANGER)
+                                Text(if (n.kind == NoticeKind.SHIFT) "Hari ini" else WorkTime.relative(n.millis), style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Normal))
                             }
                             Text(n.body, style = MaterialTheme.typography.bodyMedium)
-                            Text(
-                                if (n.kind == NoticeKind.SHIFT) "Hari ini" else WorkTime.dateTime(n.millis),
-                                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                            if (n.urgent) StatusPill("Penting", StatusTone.DANGER)
                         }
                         if (open != null) Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null)
                     }

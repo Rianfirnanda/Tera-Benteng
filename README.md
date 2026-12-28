@@ -6,7 +6,7 @@ Petugas bekerja lewat aplikasi Android. Supervisor dan Manajer memantau lewat ap
 
 **Dashboard web:** https://tera-benteng.web.app (masuk dengan akun Google)
 
-**Versi 14.0**
+**Versi 15.0**
 
 ## Tampilan
 
@@ -32,7 +32,7 @@ Rancangan web awal oleh Imelda Cyntia: kartu angka, grafik, peta absen, dan akti
 
 ### Aplikasi Android
 
-Masuk, beranda Security, absensi, daftar tugas, riwayat dan KPI, serta profil.
+Masuk, beranda Cleaning Service, beranda Security, hasil scan patroli, jadwal shift, serta riwayat dan KPI.
 
 ![Layar aplikasi Android](docs/aplikasi.png)
 
@@ -79,7 +79,7 @@ Buka http://localhost:5173. Penjelasan variabel dan emulator ada di [web/README.
 
 ## Membangun aplikasi Android
 
-APK di halaman Releases belum diperbarui ke versi 14.0, jadi bangun sendiri.
+APK di halaman Releases belum diperbarui ke versi 15.0, jadi bangun sendiri.
 
 Perlu JDK 21, Android SDK 37, dan berkas `app/google-services.json` dari Firebase Console (tidak disimpan di repositori).
 

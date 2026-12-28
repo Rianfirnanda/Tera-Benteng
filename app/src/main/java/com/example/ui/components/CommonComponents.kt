@@ -221,7 +221,7 @@ fun PrimaryFlatButton(
         shadowElevation = if (enabled) 3.dp else 0.dp
     ) {
         Row(
-            Modifier.then(if (enabled) Modifier.background(sheen(containerColor)) else Modifier).heightIn(min = 54.dp).padding(horizontal = 16.dp, vertical = 8.dp)
+            Modifier.then(if (enabled) Modifier.background(sheen(containerColor)) else Modifier).heightIn(min = 54.dp).padding(horizontal = 10.dp, vertical = 8.dp)
                 .semantics { role = Role.Button },
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center
         ) {
@@ -409,7 +409,8 @@ fun FormField(
     maxLength: Int = 100,
     minLines: Int = 1,
     keyboard: KeyboardType = KeyboardType.Text,
-    transform: VisualTransformation = VisualTransformation.None
+    transform: VisualTransformation = VisualTransformation.None,
+    trailing: (@Composable () -> Unit)? = null
 ) {
     OutlinedTextField(
         value = value,
@@ -423,6 +424,7 @@ fun FormField(
             unfocusedBorderColor = MaterialTheme.colorScheme.outline),
         keyboardOptions = KeyboardOptions(capitalization = if (keyboard == KeyboardType.Text) KeyboardCapitalization.Sentences else KeyboardCapitalization.None, keyboardType = keyboard),
         visualTransformation = transform,
+        trailingIcon = trailing,
         modifier = modifier.fillMaxWidth()
     )
 }
@@ -475,11 +477,11 @@ fun <T> Picker(label: String, selected: T, options: List<Pair<T, String>>, onSel
             onClick = { open = true }, shape = MaterialTheme.shapes.medium, color = scheme.surface, border = BorderStroke(1.dp, scheme.outline),
             modifier = Modifier.fillMaxWidth().semantics { role = Role.DropdownList }
         ) {
-            Row(Modifier.heightIn(min = 52.dp).padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.heightIn(min = 52.dp).padding(start = 12.dp, end = 6.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (icon != null) Icon(icon, contentDescription = null, tint = scheme.primary, modifier = Modifier.size(20.dp))
                 Column(Modifier.weight(1f)) {
-                    if (label.isNotEmpty()) Text(label, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
-                    Text(options.firstOrNull { it.first == selected }?.second.orEmpty(), style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (label.isNotEmpty()) Text(label, maxLines = 1, style = MaterialTheme.typography.labelSmall, color = scheme.onSurfaceVariant)
+                    Text(options.firstOrNull { it.first == selected }?.second.orEmpty(), style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = null)
             }

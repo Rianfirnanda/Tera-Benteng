@@ -1,5 +1,7 @@
 package com.example.ui
 
+import androidx.compose.ui.unit.sp
+import com.example.utils.ScanShot
 import com.example.data.OfficeConfig
 import com.example.data.buildStaffNotices
 import com.example.data.firebase.PasswordLogin
@@ -432,9 +434,9 @@ internal fun Shell(
         val patrol = user.division == Division.SECURITY
         listOf(
             Tab(Routes.HOME, "Beranda", Icons.Rounded.Home),
-            if (patrol) Tab(Routes.GUESTS, "Tamu", Icons.Rounded.Groups)
-            else Tab(Routes.TASKS, "Tugas", Icons.AutoMirrored.Rounded.Assignment, tasks.count { it.status == TaskStatus.REJECTED }, "perlu diulang"),
             Tab(Routes.SCAN, if (patrol) "Patroli QR" else "Scan QR", Icons.Rounded.QrCodeScanner),
+            if (patrol) Tab(Routes.GUESTS, "Pengunjung", Icons.Rounded.Groups)
+            else Tab(Routes.TASKS, "Tugas", Icons.AutoMirrored.Rounded.Assignment, tasks.count { it.status == TaskStatus.REJECTED }, "perlu diulang"),
             Tab(Routes.HISTORY, "Riwayat", Icons.Rounded.History),
             Tab(Routes.PROFILE, "Profil", Icons.Rounded.Person)
         )
@@ -446,12 +448,22 @@ internal fun Shell(
         nav.currentBackStackEntryFlow.first()
         if (openRequest.route == null) openInbox()
         else if (tabs.any { it.route == openRequest.route }) openTab(openRequest.route)
-        else if (openRequest.route == Routes.TASKS && staff == null) nav.navigate(Routes.TASKS)
+        else if (openRequest.route in listOf(Routes.TASKS, Routes.CHECK_IN, Routes.CHECK_OUT) && staff == null) nav.navigate(openRequest.route!!)
         else openInbox()
     }
 
     // Setiap halaman berkepala navy, jadi bidang jam dan baterai ikut navy.
     StatusBarOnBrand(true)
+    // Halaman turunan yang di rancangan tetap memakai menu bawah: menu keempat berganti, atau menu induknya menyala.
+    var reviewing by remember { mutableStateOf(false) }
+    val officer = staff == null
+    val taskTab = if (user.division == Division.SECURITY) Routes.SCAN else Routes.TASKS
+    val (barTabs, active) = when {
+        officer && route == Routes.SCHEDULE -> tabs.map { if (it.route == Routes.HISTORY) Tab(Routes.SCHEDULE, "Jadwal", Icons.Rounded.CalendarMonth) else it } to Routes.SCHEDULE
+        officer && route == Routes.REPORT_INCIDENT -> tabs.map { if (it.route == Routes.HISTORY) Tab(Routes.REPORT_INCIDENT, "Insiden", Icons.Rounded.Warning) else it } to Routes.HOME
+        officer && (route == Routes.TASKS || (route == Routes.TASK && reviewing)) -> tabs to taskTab
+        else -> tabs to route
+    }
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val unread by viewModel.unreadBroadcastCount.collectAsStateWithLifecycle()
@@ -473,11 +485,13 @@ internal fun Shell(
     ) {
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
-        containerColor = SipantauThemeTokens.status.brand,
+        // Bidang di balik jam dan baterai memakai warna yang sama dengan kepala halaman, supaya tidak terlihat garis sambungan.
+        modifier = Modifier.background(headerBrush()),
+        containerColor = Color.Transparent,
         // Tanpa ini Scaffold memilih teks putih karena latarnya biru, padahal isinya di atas putih.
         contentColor = MaterialTheme.colorScheme.onBackground,
         snackbarHost = { SnackbarHost(snackbar) },
-        bottomBar = { if (tabs.any { it.route == route }) BottomTabs(tabs, route, ::openTab) }
+        bottomBar = { if (barTabs.any { it.route == active }) BottomTabs(barTabs, active) { if (it != route) openTab(it) } }
     ) { inner ->
         Box(
             Modifier.fillMaxSize().padding(inner).background(MaterialTheme.colorScheme.background).consumeWindowInsets(inner).imePadding(),
@@ -502,7 +516,7 @@ internal fun Shell(
                     },
                     onConsumePendingReport = { pendingReportId = null }
                 )
-                else officerRoutes(user, viewModel, nav, ::openTab)
+                else officerRoutes(user, viewModel, nav, ::openTab) { reviewing = it }
                 composable(Routes.PROFILE) {
                     val links = if (staff != null) listOf(
                         ProfileLink("Buku tamu") { nav.navigate(Routes.GUESTS) },
@@ -554,7 +568,6 @@ internal fun Shell(
 
 @Composable
 private fun BottomTabs(tabs: List<Tab>, current: String, onOpen: (String) -> Unit) {
-    val brand = SipantauThemeTokens.status.brand
     Column(Modifier.background(headerBrush()).navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().selectableGroup()) {
             tabs.forEach { tab ->
@@ -570,24 +583,20 @@ private fun BottomTabs(tabs: List<Tab>, current: String, onOpen: (String) -> Uni
                         }
                         .testTag("tab_${tab.route}")
                         .padding(horizontal = 3.dp, vertical = 4.dp)
-                        .then(if (on && tab.route != Routes.SCAN) Modifier.clip(RoundedCornerShape(12.dp)).background(sheen(Color(0xFF1E7FA6))) else Modifier)
+                        .then(if (on) Modifier.clip(RoundedCornerShape(12.dp)).background(sheen(Color(0xFF1E7FA6))) else Modifier)
                         .heightIn(min = 64.dp)
                         .padding(vertical = 7.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
-                    if (tab.route == Routes.SCAN) {
-                        ScanButton(tab.icon) { onOpen(tab.route) }
-                    } else {
-                        Box(Modifier.height(30.dp), contentAlignment = Alignment.Center) {
-                            BadgedBox(badge = {
-                                if (tab.badge > 0) Badge(containerColor = SipantauThemeTokens.status.sosRed, contentColor = Color.White) {
-                                    Text(if (tab.badge > 99) "99+" else "${tab.badge}")
-                                }
-                            }) { Icon(tab.icon, contentDescription = null, tint = color) }
-                        }
+                    Box(Modifier.height(30.dp), contentAlignment = Alignment.Center) {
+                        BadgedBox(badge = {
+                            if (tab.badge > 0) Badge(containerColor = SipantauThemeTokens.status.sosRed, contentColor = Color.White) {
+                                Text(if (tab.badge > 99) "99+" else "${tab.badge}")
+                            }
+                        }) { Icon(tab.icon, contentDescription = null, tint = color, modifier = Modifier.size(28.dp)) }
                     }
-                    Text(tab.label, style = MaterialTheme.typography.labelSmall, color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(tab.label, style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp), color = color, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -636,28 +645,12 @@ private fun DrawerMenu(user: UserProfile, vm: SipantauSessionViewModel, current:
     }
 }
 
-/**
- * Tombol pindai: pekerjaan yang paling sering dilakukan petugas, jadi besar dan menonjol di tengah menu.
- * Bagian yang keluar dari menu tidak ikut area tab, karena itu tombolnya punya klik sendiri.
- */
-@Composable
-private fun ScanButton(icon: ImageVector, onClick: () -> Unit) {
-    val status = SipantauThemeTokens.status
-    Box(Modifier.size(width = 72.dp, height = 30.dp), contentAlignment = Alignment.BottomCenter) {
-        Box(
-            Modifier.wrapContentHeight(Alignment.Bottom, unbounded = true).size(72.dp)
-                .clip(CircleShape).background(status.brand).clickable(onClick = onClick)
-                .clearAndSetSemantics {}.padding(5.dp).background(status.gold, CircleShape),
-            contentAlignment = Alignment.Center
-        ) { Icon(icon, contentDescription = null, tint = status.onGold, modifier = Modifier.size(32.dp)) }
-    }
-}
-
 private fun NavGraphBuilder.officerRoutes(
     user: UserProfile,
     vm: SipantauSessionViewModel,
     nav: NavHostController,
-    openTab: (String) -> Unit
+    openTab: (String) -> Unit,
+    onReviewing: (Boolean) -> Unit
 ) {
     val back: () -> Unit = { nav.popBackStack() }
     // Nama dan instansi dari kode QR tamu, dibawa ke formulir berikutnya.
@@ -699,6 +692,7 @@ private fun NavGraphBuilder.officerRoutes(
         val drafts by vm.drafts.collectAsStateWithLifecycle()
         val progress by vm.uploadProgress.collectAsStateWithLifecycle()
         val logs by vm.executionLogs.collectAsStateWithLifecycle()
+        val context = LocalContext.current
         val task = tasks.firstOrNull { it.id == id }
         if (task == null) {
             Page {
@@ -718,6 +712,8 @@ private fun NavGraphBuilder.officerRoutes(
                 officer = "${user.name} (${user.nip})",
                 scannedAt = drafts[id]?.scannedAtMillis,
                 log = logs.firstOrNull { it.checkpointId == id },
+                onReviewing = onReviewing,
+                scanPhoto = remember(id, drafts[id]?.scannedAtMillis) { ScanShot.of(context, id) },
                 distanceMeters = vm.liveGpsReading.collectAsStateWithLifecycle().value.takeIf { it.hasFix && task.hasCoordinates }?.let { g ->
                     OfficeConfig.haversineDistanceMeters(g.latitude, g.longitude, task.latitude ?: 0.0, task.longitude ?: 0.0).roundToInt()
                 }
@@ -726,7 +722,7 @@ private fun NavGraphBuilder.officerRoutes(
     }
     composable(Routes.SCAN) {
         val tasks by vm.checkpointTasks.collectAsStateWithLifecycle()
-        ScanScreen(tasks, onRefreshGps = vm::refreshLiveGps) { task ->
+        ScanScreen(tasks, if (user.division == Division.SECURITY) "Patroli QR" else "Scan QR", onRefreshGps = vm::refreshLiveGps) { task ->
             vm.unlockTask(task.id)
             // Kembali dari tugas menuju Beranda, bukan ke kamera.
             nav.navigate("task/${task.id}") { popUpTo(Routes.HOME) }
@@ -786,7 +782,7 @@ private fun NavGraphBuilder.officerRoutes(
     }
     composable(Routes.HISTORY) {
         val records by vm.workRecords.collectAsStateWithLifecycle()
-        HistoryScreen(records)
+        HistoryScreen(records, unit = user.division.label)
     }
     composable(Routes.REPORT_INCIDENT) {
         val tickets by vm.incidentTickets.collectAsStateWithLifecycle()

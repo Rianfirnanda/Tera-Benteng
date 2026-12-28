@@ -1,5 +1,6 @@
 package com.example.ui.components
 
+import android.graphics.Bitmap
 import android.util.Size
 import androidx.camera.core.resolutionselector.ResolutionSelector
 import androidx.camera.core.resolutionselector.ResolutionStrategy
@@ -62,7 +63,9 @@ fun LiveQrScannerView(
     isScanningActive: Boolean,
     onCodeScanned: (String) -> Unit,
     modifier: Modifier = Modifier,
-    hintText: String = "Arahkan kamera ke stiker QR"
+    hintText: String = "Arahkan kamera ke stiker QR",
+    /** Gambar yang sedang terlihat saat kode terbaca. */
+    onFrame: ((Bitmap) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -154,6 +157,7 @@ fun LiveQrScannerView(
                                             lastScannedRaw = rawValue
                                             lastScanTimeMs = now
                                             ContextCompat.getMainExecutor(context).execute {
+                                                onFrame?.let { show -> runCatching { previewView.bitmap }.getOrNull()?.let(show) }
                                                 currentOnCodeScanned(rawValue)
                                             }
                                         }

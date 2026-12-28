@@ -1,5 +1,9 @@
 package com.example.ui.components
 
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.Canvas
@@ -115,7 +119,7 @@ fun Modifier.fullBleed(edge: Dp = 16.dp): Modifier = layout { measurable, constr
     layout(constraints.maxWidth, placeable.height) { placeable.place(-px, 0) }
 }
 
-/** Baris merek paling atas. [home] menambah lambang dan nama BPS. */
+/** Baris merek paling atas. [home] menaruh lambang BPS di samping perisai, dipisah garis tipis. */
 @Composable
 fun BrandBar(onBack: (() -> Unit)? = null, home: Boolean = false) {
     val chrome = LocalChrome.current
@@ -130,22 +134,21 @@ fun BrandBar(onBack: (() -> Unit)? = null, home: Boolean = false) {
                 }
                 else -> Spacer(Modifier.width(48.dp))
             }
-            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    if (home) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Box(Modifier.width(46.dp), contentAlignment = Alignment.Center) { BpsLogo(heightDp = 32) }
-                        Column {
-                            Text("Badan Pusat Statistik", style = MaterialTheme.typography.labelSmall)
-                            Text("Kabupaten Bengkulu Tengah", style = MaterialTheme.typography.labelSmall)
-                        }
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        TeraLogo(46.dp)
-                        Column {
-                            BrandName(MaterialTheme.typography.headlineMedium, slanted = true)
-                            Text("Aplikasi Monitoring Alih Daya", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Normal), maxLines = 1)
-                        }
-                    }
+            Row(
+                Modifier.weight(1f).semantics(mergeDescendants = true) {}, verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
+            ) {
+                if (home) {
+                    BpsLogo(heightDp = 30)
+                    Box(Modifier.width(1.dp).height(32.dp).background(Color.White.copy(alpha = 0.45f)))
+                }
+                TeraLogo(44.dp)
+                Column {
+                    BrandName(MaterialTheme.typography.headlineMedium.copy(fontSize = if (home) 20.sp else 22.sp, lineHeight = 26.sp), slanted = true)
+                    Text(
+                        "Aplikasi Monitoring Alih Daya", style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Normal, fontSize = if (home) 11.sp else 13.sp),
+                        maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
             if (chrome.onNotifications != null) NotificationBell(chrome.unread, chrome.onNotifications) else Spacer(Modifier.width(48.dp))
@@ -240,7 +243,7 @@ fun SectionPanel(
 
 /** Label status berwarna penuh dengan ikon, seperti "Selesai" di dokumen rancangan. */
 @Composable
-fun StatusPill(label: String, tone: StatusTone, modifier: Modifier = Modifier, icon: ImageVector? = null) {
+fun StatusPill(label: String, tone: StatusTone, modifier: Modifier = Modifier, icon: ImageVector? = null, small: Boolean = false) {
     val status = SipantauThemeTokens.status
     val scheme = MaterialTheme.colorScheme
     val (bg, fg) = when (tone) {
@@ -251,11 +254,11 @@ fun StatusPill(label: String, tone: StatusTone, modifier: Modifier = Modifier, i
         StatusTone.NEUTRAL -> scheme.surfaceVariant to scheme.onSurfaceVariant
     }
     Row(
-        modifier.background(if (tone == StatusTone.NEUTRAL) Brush.verticalGradient(listOf(bg, bg)) else sheen(bg), CircleShape).padding(horizontal = 10.dp, vertical = 5.dp),
+        modifier.background(if (tone == StatusTone.NEUTRAL) Brush.verticalGradient(listOf(bg, bg)) else sheen(bg), CircleShape).padding(horizontal = if (small) 7.dp else 10.dp, vertical = if (small) 4.dp else 5.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         if (icon != null) Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(15.dp))
-        Text(label, style = MaterialTheme.typography.labelSmall, color = fg, maxLines = 1)
+        Text(label, style = if (small) MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp) else MaterialTheme.typography.labelSmall, color = fg, maxLines = 1, softWrap = false)
     }
 }
 
@@ -290,8 +293,13 @@ fun RowScope.StatTile(icon: ImageVector, tint: Color, value: String, label: Stri
             Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}.padding(vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(28.dp))
-            Text(value, style = MaterialTheme.typography.headlineSmall)
+            if (boxed) {
+                Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(28.dp))
+                Text(value, style = MaterialTheme.typography.headlineSmall)
+            } else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+                Text(value, style = MaterialTheme.typography.headlineSmall)
+            }
             Text(label, style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
@@ -337,12 +345,30 @@ fun <T> GoldTabs(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> U
                 shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.surface, shadowElevation = 2.dp
             ) {
                 Box(
-                    Modifier.then(if (on) Modifier.background(sheen(status.gold)) else Modifier).heightIn(min = 48.dp).padding(horizontal = 6.dp),
+                    Modifier.then(if (on) Modifier.background(sheen(status.gold)) else Modifier).heightIn(min = 48.dp).padding(horizontal = 2.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(label, style = MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, color = if (on) status.onGold else MaterialTheme.colorScheme.onSurface)
+                    Text(label, style = if (options.size > 2) MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp) else MaterialTheme.typography.labelMedium, textAlign = TextAlign.Center, color = if (on) status.onGold else MaterialTheme.colorScheme.onSurface)
                 }
             }
         }
     }
+}
+
+/** Siku hijau di empat pojok, seperti bingkai pemindai; [line] menambah garis pindai di tengah. */
+fun Modifier.scanCorners(line: Boolean = false): Modifier = drawWithContent {
+    drawContent()
+    val green = Color(0xFF4ADE50)
+    val w = size.minDimension * 0.62f
+    val arm = w * 0.2f
+    val left = (size.width - w) / 2
+    val top = (size.height - w) / 2
+    for (x in 0..1) for (y in 0..1) {
+        val corner = Offset(left + x * w, top + y * w)
+        val dx = if (x == 0) arm else -arm
+        val dy = if (y == 0) arm else -arm
+        drawLine(green, corner, corner + Offset(dx, 0f), 4.dp.toPx(), StrokeCap.Round)
+        drawLine(green, corner, corner + Offset(0f, dy), 4.dp.toPx(), StrokeCap.Round)
+    }
+    if (line) drawLine(green.copy(alpha = 0.8f), Offset(left, size.height / 2), Offset(left + w, size.height / 2), 3.dp.toPx(), StrokeCap.Round)
 }

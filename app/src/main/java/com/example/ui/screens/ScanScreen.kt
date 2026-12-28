@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import android.graphics.Bitmap
+import com.example.utils.ScanShot
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.QrCodeScanner
 import android.Manifest
@@ -64,6 +66,7 @@ fun checkScan(raw: String, tasks: List<CheckpointTask>): ScanResult {
 @Composable
 fun ScanScreen(
     tasks: List<CheckpointTask>,
+    title: String = "Scan QR",
     onRefreshGps: suspend () -> LiveGpsReading,
     onMatched: (CheckpointTask) -> Unit
 ) {
@@ -87,6 +90,8 @@ fun ScanScreen(
     }
     LaunchedEffect(Unit) { if (!hasCamera || !LocationHelper.hasLocationPermission(context)) ask() }
 
+    var frame by remember { mutableStateOf<Bitmap?>(null) }
+
     fun onCode(raw: String) {
         if (checking) return
         haptics.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -102,6 +107,7 @@ fun ScanScreen(
                 if (place is RoomGeofenceCheck.Blocked) message = place.message
                 else {
                     if (gps == null) launch { onRefreshGps() }
+                    frame?.let { ScanShot.save(context, result.task.id, it) }
                     onMatched(result.task)
                 }
             }
@@ -109,14 +115,15 @@ fun ScanScreen(
     }
 
     Column(Modifier.fillMaxSize().padding(start = 16.dp, end = 16.dp, bottom = 28.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        ScreenTitle("Scan QR", icon = Icons.Rounded.QrCodeScanner)
+        ScreenTitle(title, icon = Icons.Rounded.QrCodeScanner)
         Box(Modifier.weight(1f).fillMaxWidth().clip(RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
             if (hasCamera) {
                 LiveQrScannerView(
                     isScanningActive = message == null && !checking,
                     onCodeScanned = ::onCode,
                     modifier = Modifier.fillMaxSize(),
-                    hintText = "Arahkan ke stiker QR"
+                    hintText = "Arahkan ke stiker QR",
+                    onFrame = { frame = it }
                 )
             } else {
                 Text("Kamera belum diizinkan")

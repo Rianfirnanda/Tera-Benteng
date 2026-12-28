@@ -1,5 +1,12 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material.icons.automirrored.rounded.TrendingUp
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.EditCalendar
+import androidx.compose.material.icons.rounded.FilterAlt
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Diamond
 import androidx.compose.material.icons.rounded.VerifiedUser
@@ -120,7 +127,7 @@ fun ScheduleScreen(
     val byDay = remember(shifts) { shifts.associateBy { it.dateKey } }
     val steps = if (user.division == Division.SECURITY) SopStandards.securitySteps else SopStandards.cleaningSteps
     Page {
-        item { ScreenTitle("Jadwal Shift", onBack = onBack, icon = Icons.Rounded.CalendarMonth, subtitle = "Jadwal kerja dan penugasan") }
+        item { ScreenTitle("Jadwal Shift", onBack = onBack, icon = Icons.Rounded.CalendarMonth, subtitle = "Jadwal kerja, penugasan, dan rotasi petugas") { Icon(Icons.Rounded.EditCalendar, contentDescription = null, tint = SipantauThemeTokens.status.gold, modifier = Modifier.size(36.dp)) } }
         item { GoldTabs(listOf(false to "Kalender Shift", true to "Daftar Penugasan"), assignments) { assignments = it } }
         if (assignments) {
             item { AssignmentPanel(user, tasks, onOpenTask) }
@@ -213,10 +220,10 @@ private fun DayCell(day: String, kind: ShiftKind?, selected: Boolean, today: Boo
     }
 }
 
-/** 92,3%; angka bulat ditulis tanpa koma. */
+/** 92,3% */
 private fun percent(ratio: Float): String {
     val tenths = (ratio * 1000).roundToInt()
-    return if (tenths % 10 == 0) "${tenths / 10}%" else "${tenths / 10},${tenths % 10}%"
+    return "${tenths / 10},${tenths % 10}%"
 }
 
 @Composable
@@ -240,34 +247,45 @@ private fun AssignmentPanel(user: UserProfile, tasks: List<CheckpointTask>, onOp
 enum class HistoryTab(val label: String) { WORK("Riwayat Pekerjaan"), KPI("KPI & SLA"), MONTHS("Rekap Bulanan") }
 
 @Composable
-fun HistoryScreen(records: WorkRecords, onBack: (() -> Unit)? = null, startTab: HistoryTab = HistoryTab.WORK) {
+fun HistoryScreen(records: WorkRecords, onBack: (() -> Unit)? = null, startTab: HistoryTab = HistoryTab.WORK, unit: String = "Semua") {
+    var place by rememberSaveable { mutableStateOf<String?>(null) }
+    var filtering by remember { mutableStateOf(false) }
     val current = WorkTime.dateKey().take(7)
     val months = remember(current) { (0..11).map { WorkTime.shiftMonth(current, -it) } }
     var tab by rememberSaveable { mutableStateOf(startTab) }
     var month by rememberSaveable { mutableStateOf(current) }
     var filter by rememberSaveable { mutableStateOf<VerificationStatus?>(null) }
     var selected by remember { mutableStateOf<ExecutionLogItem?>(null) }
-    var shown by rememberSaveable(month, filter) { mutableIntStateOf(10) }
+    var shown by rememberSaveable(month, filter, place) { mutableIntStateOf(10) }
     val result = remember(records, month) { Performance.of(records, month) }
     val monthPicker: @Composable (Modifier) -> Unit = { m ->
         Picker("Periode", month, months.map { it to WorkTime.shortMonth(it) }, { month = it }, m, Icons.Rounded.CalendarMonth)
     }
     Page {
-        item { ScreenTitle("Riwayat Pekerjaan & KPI", onBack = onBack, icon = Icons.Rounded.BarChart, subtitle = "Hasil pekerjaan dan capaian kinerja") }
+        item { ScreenTitle("Riwayat Pekerjaan & KPI", onBack = onBack, icon = Icons.Rounded.BarChart, subtitle = "Rekam aktivitas, hasil pekerjaan, dan capaian kinerja") { Icon(Icons.AutoMirrored.Rounded.TrendingUp, contentDescription = null, tint = Color.White, modifier = Modifier.size(36.dp)) } }
         item { GoldTabs(HistoryTab.entries.map { it to it.label }, tab) { tab = it } }
         when (tab) {
             HistoryTab.WORK -> {
                 item {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        monthPicker(Modifier.weight(1f))
-                        Picker(
-                            "Status", filter,
-                            listOf<Pair<VerificationStatus?, String>>(null to "Semua", VerificationStatus.APPROVED to "Disetujui", VerificationStatus.PENDING to "Menunggu", VerificationStatus.REJECTED to "Diulang"),
-                            { filter = it }, Modifier.weight(1f)
-                        )
+                        Picker("Periode", month, months.map { it to WorkTime.shortMonth(it) }, { month = it }, Modifier.weight(1f))
+                        val places = records.reports.map { it.locationName }.distinct().sorted()
+                        Picker("Jenis", place, listOf<Pair<String?, String>>(null to unit) + places.map { it to it }, { place = it }, Modifier.weight(1.4f))
+                        Box {
+                            val on = filter != null
+                            Surface(
+                                onClick = { filtering = true }, shape = MaterialTheme.shapes.medium, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                                color = if (on) Color(0xFF1D63B8) else MaterialTheme.colorScheme.surface, contentColor = if (on) Color.White else MaterialTheme.colorScheme.onSurface
+                            ) { Icon(Icons.Rounded.FilterAlt, contentDescription = "Saring menurut status", modifier = Modifier.padding(horizontal = 12.dp, vertical = 16.dp)) }
+                            DropdownMenu(filtering, onDismissRequest = { filtering = false }) {
+                                listOf<Pair<VerificationStatus?, String>>(null to "Semua status", VerificationStatus.APPROVED to "Disetujui", VerificationStatus.PENDING to "Menunggu", VerificationStatus.REJECTED to "Diulang").forEach { (value, label) ->
+                                    DropdownMenuItem(text = { Text(label) }, onClick = { filter = value; filtering = false }, trailingIcon = { if (value == filter) Icon(Icons.Rounded.Check, contentDescription = null) })
+                                }
+                            }
+                        }
                     }
                 }
-                val rows = records.reports.filter { it.dateKey.startsWith(month) && (filter == null || it.verificationStatus == filter) }
+                val rows = records.reports.filter { it.dateKey.startsWith(month) && (filter == null || it.verificationStatus == filter) && (place == null || it.locationName == place) }
                 item {
                     Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface, shadowElevation = 2.dp) {
                     Column {
@@ -339,7 +357,7 @@ private fun KpiPanel(result: Performance, month: String, previous: Float?) {
             ScoreRing(result.score, result.rating)
             Column(Modifier.weight(1f)) {
                 listOf(
-                    Triple("Kehadiran", result.attendance, Icons.Rounded.CalendarMonth), Triple("Kepatuhan SOP", result.sop, Icons.Rounded.VerifiedUser),
+                    Triple("Kehadiran", result.attendance, Icons.Rounded.CalendarMonth), Triple("Kepatuhan", result.sop, Icons.Rounded.VerifiedUser),
                     Triple("Kualitas", result.quality, Icons.Rounded.Diamond), Triple("Respons", result.response, Icons.Rounded.Bolt)
                 ).forEachIndexed { i, (label, m, icon) ->
                     if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)

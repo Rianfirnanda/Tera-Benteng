@@ -235,7 +235,7 @@ data class ShiftScheduleItem(
         }
 }
 
-enum class ShiftKind(val label: String) { MORNING("Pagi"), AFTERNOON("Siang"), NIGHT("Malam"), OFF("Libur") }
+enum class ShiftKind(val label: String) { MORNING("Pagi"), AFTERNOON("Sore"), NIGHT("Malam"), OFF("Libur") }
 
 /** Kehadiran satu petugas hari ini, untuk layar pemantauan. */
 data class PersonToday(

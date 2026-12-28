@@ -76,7 +76,7 @@ class ShiftReminderReceiver : BroadcastReceiver() {
                 priority = if (intent.getBooleanExtra("urgent", false)) "URGENT" else "NORMAL", senderName = "", senderRole = "",
                 createdAtMillis = System.currentTimeMillis(), sentAtLabel = ""
             ),
-            route = "home"
+            route = if (id.startsWith("pulang")) "check_out" else "check_in"
         )
     }
 }

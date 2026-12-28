@@ -1,5 +1,16 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.rounded.KeyboardDoubleArrowDown
+import androidx.compose.material.icons.rounded.RadioButtonUnchecked
+import androidx.compose.material3.IconButton
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import com.example.ui.components.scanCorners
 import androidx.compose.ui.text.font.FontWeight
 import androidx.activity.compose.BackHandler
 import androidx.compose.material.icons.automirrored.rounded.Send
@@ -172,13 +183,11 @@ fun OfficerHomeScreen(
                         leadingIcon = Icons.Rounded.Check, modifier = Modifier.testTag("check_in")
                     )
                 }
-                else -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    AttendanceBand(attendance, onOpenCheckIn)
-                    // Tombol check-out muncul saat sudah waktunya; sebelum itu tetap bisa dibuka lewat kartu hijau.
+                else -> {
+                    // Kartu hijau membuka absensi hari ini; menjelang akhir shift langsung ke halaman check-out.
                     val ending = shift?.let { WorkTime.shiftBounds(it.dateKey, it.timeRange)?.second }?.let { System.currentTimeMillis() >= it - 30 * 60_000L } ?: true
-                    if (attendance.isCheckedIn && (ending || tasks.all { it.status == TaskStatus.DONE })) SecondaryFlatButton(
-                        "Check-out (Selesai Shift)", onClick = onOpenCheckOut, leadingIcon = Icons.AutoMirrored.Rounded.Logout, modifier = Modifier.testTag("check_out")
-                    )
+                    val leave = attendance.isCheckedIn && (ending || tasks.all { it.status == TaskStatus.DONE })
+                    AttendanceBand(attendance, if (leave) onOpenCheckOut else onOpenCheckIn)
                 }
             }
         }
@@ -196,12 +205,6 @@ fun OfficerHomeScreen(
                 }
             }
         }
-        if (!patrol) item {
-            SecondaryFlatButton(
-                "Lapor Insiden / SOS", onClick = onReportIncident, leadingIcon = Icons.Rounded.Warning,
-                contentColor = status.dangerText, modifier = Modifier.testTag("report_incident")
-            )
-        }
         if (loading) return@Page
         val ordered = tasks.sortedBy { it.routeOrder }
         if (patrol) item {
@@ -216,7 +219,11 @@ fun OfficerHomeScreen(
                     val shown = tasks.sortedBy { it.status == TaskStatus.DONE }.take(5)
                     shown.forEachIndexed { i, t ->
                         GroupRow(onClick = { onOpenTask(t) }, showDivider = i < shown.lastIndex, showChevron = false, inset = 14.dp) {
-                            TaskMark(t.status, 26.dp, contentDescription = null)
+                            Icon(
+                                when (t.status) { TaskStatus.DONE -> Icons.Rounded.CheckCircle; TaskStatus.IN_PROGRESS -> Icons.Rounded.WatchLater; TaskStatus.REJECTED -> Icons.Rounded.Cancel; TaskStatus.PENDING -> Icons.Rounded.RadioButtonUnchecked },
+                                contentDescription = null, modifier = Modifier.size(26.dp),
+                                tint = when (t.status) { TaskStatus.DONE -> status.success; TaskStatus.IN_PROGRESS -> Color(0xFFE08A1E); TaskStatus.REJECTED -> status.sosRed; TaskStatus.PENDING -> MaterialTheme.colorScheme.outline }
+                            )
                             Text(t.title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Text(t.timeText, style = MaterialTheme.typography.bodySmall)
                             TaskPill(t.status)
@@ -224,6 +231,13 @@ fun OfficerHomeScreen(
                     }
                 }
             }
+        }
+        // Di bawah daftar tugas, supaya bagian atas sama dengan rancangan tetapi unit ini tetap bisa melapor.
+        if (!patrol) item {
+            SecondaryFlatButton(
+                "Lapor Insiden / SOS", onClick = onReportIncident, leadingIcon = Icons.Rounded.Warning,
+                contentColor = status.dangerText, modifier = Modifier.testTag("report_incident")
+            )
         }
     }
 }
@@ -237,7 +251,7 @@ private val CheckpointTask.timeText: String
 @Composable
 private fun AttendanceBand(attendance: AttendanceState, onClick: () -> Unit) {
     val out = !attendance.isCheckedIn
-    Surface(onClick = onClick, shape = MaterialTheme.shapes.large, color = SipantauThemeTokens.status.success, contentColor = Color.White, shadowElevation = 2.dp) {
+    Surface(onClick = onClick, modifier = Modifier.testTag("attendance_card"), shape = MaterialTheme.shapes.large, color = SipantauThemeTokens.status.success, contentColor = Color.White, shadowElevation = 2.dp) {
         Row(
             Modifier.fillMaxWidth().background(sheen(SipantauThemeTokens.status.success)).height(IntrinsicSize.Min).padding(14.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -249,13 +263,13 @@ private fun AttendanceBand(attendance: AttendanceState, onClick: () -> Unit) {
                 Text("Absensi Hari Ini", style = MaterialTheme.typography.labelSmall)
                 Text(if (out) "Check-out Berhasil" else "Check-in Berhasil", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
                 Text(
-                    if (out) "Masuk ${attendance.checkInTime?.removeSuffix(" WIB")}, pulang ${attendance.checkOutTime.orEmpty()}" else "${attendance.dateLabel} • ${attendance.checkInTime}",
+                    if (out) "Masuk ${attendance.checkInTime?.removeSuffix(" WIB")}, pulang ${attendance.checkOutTime.orEmpty()}" else "${if (attendance.dateLabel == WorkTime.dateLabel()) WorkTime.fullDate() else attendance.dateLabel}\n${attendance.checkInTime}",
                     style = MaterialTheme.typography.labelSmall
                 )
             }
             if (attendance.isInsideGeofence) {
                 VerticalDivider(color = Color.White.copy(alpha = 0.5f))
-                Column(Modifier.width(86.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(Modifier.width(106.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(Icons.Rounded.LocationOn, contentDescription = null, modifier = Modifier.size(24.dp))
                     Text("Dalam Area Kantor\n(± ${attendance.gpsDistanceMeters} meter) ›", style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.Center)
                 }
@@ -274,16 +288,16 @@ private fun ProgressPanel(title: String, tasks: List<CheckpointTask>, unit: Stri
             return@SectionPanel
         }
         PercentBar(done.toFloat() / tasks.size)
-        if (counts) Row(Modifier.padding(top = 4.dp)) { TaskCounts(tasks, boxed = false, patrol = unit == "Titik") }
+        if (counts) Row(Modifier.padding(top = 4.dp).height(IntrinsicSize.Min)) { TaskCounts(tasks, boxed = false, patrol = unit == "Titik") }
         more()
     }
 }
 
 @Composable
 private fun PercentBar(ratio: Float) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        FlatProgressBar(ratio, Modifier.weight(1f), height = 16.dp)
-        Text("${(ratio * 100).roundToInt()}%", style = MaterialTheme.typography.labelMedium)
+    Box(contentAlignment = Alignment.CenterEnd) {
+        FlatProgressBar(ratio, height = 22.dp, trackColor = MaterialTheme.colorScheme.surfaceVariant)
+        Text("${(ratio * 100).roundToInt()}%", Modifier.padding(end = 10.dp), style = MaterialTheme.typography.labelSmall, color = if (ratio > 0.9f) Color.White else MaterialTheme.colorScheme.onSurface)
     }
 }
 
@@ -292,9 +306,12 @@ private fun RowScope.TaskCounts(tasks: List<CheckpointTask>, boxed: Boolean, pat
     val done = tasks.count { it.status == TaskStatus.DONE }
     val process = tasks.count { it.status == TaskStatus.IN_PROGRESS }
     StatTile(Icons.Rounded.CheckCircle, SipantauThemeTokens.status.success, "$done", "Selesai", boxed)
+    if (!boxed) VerticalDivider(Modifier.padding(vertical = 10.dp))
     StatTile(Icons.Rounded.WatchLater, Color(0xFFE08A1E), "$process", "Proses", boxed)
+    if (!boxed) VerticalDivider(Modifier.padding(vertical = 10.dp))
     StatTile(Icons.Rounded.Cancel, SipantauThemeTokens.status.sosRed, "${tasks.size - done - process}", if (patrol) "Belum" else "Tertunda", boxed)
-    StatTile(Icons.AutoMirrored.Rounded.ListAlt, Color(0xFF1D63B8), "${tasks.size}", if (patrol) "Total Titik" else "Total", boxed)
+    if (!boxed) VerticalDivider(Modifier.padding(vertical = 10.dp))
+    StatTile(if (patrol) Icons.Rounded.LocationOn else Icons.AutoMirrored.Rounded.ListAlt, Color(0xFF1D63B8), "${tasks.size}", if (patrol) "Total Titik" else "Total", boxed)
 }
 
 /** Baris titik patroli dengan foto lokasi. */
@@ -306,8 +323,14 @@ private fun PatrolRow(task: CheckpointTask, photo: String?, last: Boolean, numbe
         }
         PhotoThumb(photo, Icons.Rounded.Place, Modifier.size(width = 84.dp, height = 52.dp))
         Column(Modifier.weight(1f)) {
-            Text(task.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(if (number != null) "QR : ${task.qrCode}" else "(${task.qrCode})", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (number == null) Text(
+                buildAnnotatedString {
+                    withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(task.title) }
+                    append(" (${task.qrCode})")
+                },
+                style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis
+            ) else Text(task.title, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (number != null) Text("QR : ${task.qrCode}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
             TaskPill(task.status)
@@ -397,7 +420,9 @@ fun TaskDetailScreen(
     officer: String = "",
     scannedAt: Long? = null,
     log: ExecutionLogItem? = null,
-    distanceMeters: Int? = null
+    distanceMeters: Int? = null,
+    scanPhoto: String? = null,
+    onReviewing: (Boolean) -> Unit = {}
 ) {
     val isPatrol = task.division == Division.SECURITY
     var condition by rememberSaveable { mutableStateOf("Aman") }
@@ -408,7 +433,10 @@ fun TaskDetailScreen(
     var reviewing by rememberSaveable { mutableStateOf(false) }
     // Tugas berubah menjadi selesai sebelum pengiriman tuntas. Isi halaman dibekukan supaya tetap bisa kembali sendiri.
     var sending by remember { mutableStateOf<CheckpointTask?>(null) }
-    if (reviewing && (sending != null || (unlocked && !done))) {
+    val inReview = reviewing && (sending != null || (unlocked && !done))
+    LaunchedEffect(inReview) { onReviewing(inReview) }
+    DisposableEffect(Unit) { onDispose { onReviewing(false) } }
+    if (inReview) {
         val task = sending ?: task
         val checked = task.checklist.count { it.isChecked }
         BackHandler { reviewing = false }
@@ -455,29 +483,55 @@ fun TaskDetailScreen(
         return
     }
 
+    val allChecked = task.checklist.all { it.isChecked }
+    val needNote = !allChecked || (isPatrol && condition != "Aman")
+    val missing = when {
+        task.proofMode == ProofMode.BEFORE_AFTER && task.beforePhotoPath == null -> "Ambil foto sebelum"
+        task.afterPhotoPath == null -> if (isPatrol) "Ambil foto kondisi" else "Ambil foto bukti"
+        needNote && note.trim().length < 3 ->
+            if (allChecked) "Tulis di catatan apa yang terjadi" else "Centang semua, atau tulis di catatan kenapa belum"
+        else -> null
+    }
+    val scanned = isPatrol && unlocked && !done
+    Column {
+    Box(Modifier.weight(1f)) {
     Page {
         item {
-            ScreenTitle(if (isPatrol) "Patroli QR" else "Checklist Tugas (QR)", onBack, icon = Icons.Rounded.QrCode2, subtitle = task.title, plain = true) { TaskPill(task.status) }
+            ScreenTitle(if (isPatrol) "Patroli QR" else "Checklist Tugas (QR)", onBack, icon = Icons.Rounded.QrCode2, subtitle = if (scanned) null else task.title, plain = true) {
+                if (scanned) StatusPill("Berhasil", StatusTone.SUCCESS, icon = Icons.Rounded.Check) else TaskPill(task.status)
+            }
         }
         if (task.status == TaskStatus.REJECTED) {
             item { MessageBox("Perlu diulang: ${task.rejectionReason ?: "foto atau hasilnya belum sesuai"}") }
         }
-        if (unlocked && !done) item {
-            Surface(shape = MaterialTheme.shapes.large, color = status.successContainer) {
-                Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = status.success, modifier = Modifier.size(32.dp))
-                    Text("QR Berhasil Dipindai", style = MaterialTheme.typography.titleLarge)
+        if (scanned) {
+            if (scanPhoto != null) item { LocalPhotoPreview(scanPhoto, "Stiker QR ${task.title}", height = 300.dp, modifier = Modifier.clip(MaterialTheme.shapes.large).scanCorners(line = true)) }
+            item {
+                Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface, shadowElevation = 2.dp) {
+                    Column {
+                        Row(Modifier.fillMaxWidth().background(status.successContainer).padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = status.success, modifier = Modifier.size(32.dp))
+                            Text("QR Berhasil Dipindai", style = MaterialTheme.typography.titleLarge)
+                        }
+                        Column(Modifier.padding(horizontal = 14.dp)) {
+                            InfoRow(Icons.AutoMirrored.Rounded.Assignment, "Titik Patroli", task.title)
+                            InfoRow(Icons.Rounded.QrCode2, "Kode QR", task.qrCode)
+                            InfoRow(Icons.Rounded.CalendarMonth, "Waktu Scan", "${WorkTime.dateLabel(scannedAt ?: System.currentTimeMillis())}, ${WorkTime.timeLabel(scannedAt ?: System.currentTimeMillis())}")
+                            InfoRow(Icons.Rounded.LocationOn, "Lokasi", if (distanceMeters != null) "Dalam Geofence (± $distanceMeters meter)" else task.area, last = true)
+                        }
+                    }
                 }
             }
         }
-        item {
+        if (!scanned) item {
             SectionPanel(if (isPatrol) "Informasi Titik" else "Informasi Tugas", Icons.AutoMirrored.Rounded.Assignment, contentPadding = PaddingValues(horizontal = 14.dp)) {
                 InfoRow(Icons.Rounded.CalendarMonth, "Tanggal", WorkTime.fullDate())
-                InfoRow(Icons.Rounded.LocationOn, "Lokasi", "${task.title}, ${task.area}")
+                if (!unlocked && !done) InfoRow(Icons.Rounded.LocationOn, "Lokasi", task.area)
                 if (scannedAt != null) InfoRow(Icons.Rounded.Timer, "Waktu Mulai", WorkTime.timeLabel(scannedAt))
                 if (scannedAt == null && done && task.startedAt != null) InfoRow(Icons.Rounded.Timer, "Waktu Mulai", task.startedAt)
                 if (distanceMeters != null && unlocked) InfoRow(Icons.Rounded.MyLocation, "Posisi", "Dalam Geofence (± $distanceMeters meter)", valueColor = status.successText)
                 if (done) InfoRow(Icons.Rounded.Timer, "Waktu Selesai", task.completedAt.orEmpty())
+                else if (unlocked) InfoRow(Icons.Rounded.Timer, "Waktu Selesai", "–")
                 else InfoRow(Icons.Rounded.Repeat, "Dikerjakan", task.frequency.label)
                 if (officer.isNotBlank()) InfoRow(Icons.Rounded.Person, "Petugas", officer)
                 InfoRow(Icons.Rounded.QrCode2, "Kode QR", task.qrCode, last = true)
@@ -515,26 +569,22 @@ fun TaskDetailScreen(
         if (isPatrol) item {
             Choices(listOf("Aman" to "Aman", "Perlu perhatian" to "Perlu perhatian", "Ada gangguan" to "Ada gangguan"), condition, { condition = it })
         }
-        item {
+        if (scanned) {
+            if (task.afterPhotoPath != null) item { EvidencePanel(task.title, task.beforePhotoPath, task.afterPhotoPath) }
+            if (task.proofMode == ProofMode.BEFORE_AFTER) item {
+                SectionPanel("Foto Sebelum", Icons.Rounded.CameraAlt, contentPadding = PaddingValues(12.dp)) { PhotoField("", task.beforePhotoPath, "sebelum_${task.qrCode}") { onPhoto(true, it) } }
+            }
+        } else item {
             val pair = task.proofMode == ProofMode.BEFORE_AFTER
-            SectionPanel(if (isPatrol) "Foto Kondisi" else if (pair) "Foto Bukti (Sebelum & Sesudah)" else "Foto Bukti", Icons.Rounded.CameraAlt, contentPadding = PaddingValues(12.dp)) {
-                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                    if (pair) PhotoField("Sebelum", task.beforePhotoPath, "sebelum_${task.qrCode}") { onPhoto(true, it) }
-                    PhotoField(if (pair) "Sesudah" else "", task.afterPhotoPath, "bukti_${task.qrCode}") { onPhoto(false, it) }
-                }
+            SectionPanel(if (pair) "Foto Bukti (Sebelum & Sesudah)" else "Foto Bukti Kegiatan", Icons.Rounded.CameraAlt, contentPadding = PaddingValues(12.dp)) {
+                if (pair) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PhotoTile("Sebelum", task.beforePhotoPath, "sebelum_${task.qrCode}", Modifier.weight(1f)) { onPhoto(true, it) }
+                    PhotoTile("Sesudah", task.afterPhotoPath, "bukti_${task.qrCode}", Modifier.weight(1f)) { onPhoto(false, it) }
+                } else PhotoField("", task.afterPhotoPath, "bukti_${task.qrCode}") { onPhoto(false, it) }
             }
         }
         item { SectionPanel("Catatan Petugas", Icons.Rounded.EditNote, contentPadding = PaddingValues(12.dp)) { FormField("Catatan", note, { note = it }, maxLength = 400, minLines = 2) } }
-        item {
-            val allChecked = task.checklist.all { it.isChecked }
-            val needNote = !allChecked || (isPatrol && condition != "Aman")
-            val missing = when {
-                task.proofMode == ProofMode.BEFORE_AFTER && task.beforePhotoPath == null -> "Ambil foto sebelum"
-                task.afterPhotoPath == null -> "Ambil foto bukti"
-                needNote && note.trim().length < 3 ->
-                    if (allChecked) "Tulis di catatan apa yang terjadi" else "Centang semua, atau tulis di catatan kenapa belum"
-                else -> null
-            }
+        if (!scanned) item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (missing != null) Text(missing, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 PrimaryFlatButton(
@@ -543,6 +593,51 @@ fun TaskDetailScreen(
                 )
             }
         }
+    }
+    }
+    if (scanned) PatrolActions(task, missing, onPhoto = { onPhoto(false, it) }, onDone = { reviewing = true })
+    }
+}
+
+/** Dua tombol hasil pindai yang selalu terlihat di bawah: foto kondisi, lalu selesai. */
+@Composable
+private fun PatrolActions(task: CheckpointTask, missing: String?, onPhoto: (File) -> Unit, onDone: () -> Unit) {
+    val status = SipantauThemeTokens.status
+    var error by remember { mutableStateOf<String?>(null) }
+    val camera = rememberCamera("bukti_${task.qrCode}", onError = { error = it }) { error = null; onPhoto(it) }
+    Column(Modifier.background(MaterialTheme.colorScheme.background).padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        (error ?: missing)?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = if (error != null) status.dangerText else MaterialTheme.colorScheme.onSurfaceVariant) }
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            PrimaryFlatButton(
+                "Foto Kondisi", onClick = camera, leadingIcon = Icons.Rounded.CameraAlt, containerColor = Color(0xFFC9D6E6), contentColor = Color(0xFF14315A),
+                modifier = Modifier.weight(1f).testTag("photo_bukti_${task.qrCode}")
+            )
+            PrimaryFlatButton("Selesai", enabled = missing == null, onClick = onDone, leadingIcon = Icons.Rounded.Check, containerColor = status.gold, contentColor = status.onGold, modifier = Modifier.weight(1f).testTag("submit"))
+        }
+    }
+}
+
+/** Petak foto untuk dijajarkan; ketuk untuk mengambil, tanda silang untuk menghapus bila [onRemove] ada. */
+@Composable
+fun PhotoTile(label: String, path: String?, filePrefix: String, modifier: Modifier = Modifier, onRemove: (() -> Unit)? = null, onPhoto: (File) -> Unit) {
+    var error by remember { mutableStateOf<String?>(null) }
+    val open = rememberCamera(filePrefix, onError = { error = it }) { error = null; onPhoto(it) }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Box(Modifier.fillMaxWidth().height(140.dp).clip(MaterialTheme.shapes.medium).background(SipantauThemeTokens.status.surface2).clickable(onClick = open).testTag("photo_$filePrefix"), contentAlignment = Alignment.Center) {
+            if (path != null) LocalPhotoPreview(path, label.ifEmpty { "Foto bukti" }, height = 140.dp)
+            else Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(Icons.Rounded.CameraAlt, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(32.dp))
+                Text("Ambil foto", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            }
+            if (label.isNotEmpty()) Text(
+                label, Modifier.align(Alignment.TopStart).padding(6.dp).background(if (label == "Sesudah") SipantauThemeTokens.status.success else Color(0xFF3B4654), RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 3.dp),
+                style = MaterialTheme.typography.labelSmall, color = Color.White
+            )
+            if (path != null && onRemove != null) IconButton(onClick = onRemove, modifier = Modifier.align(Alignment.TopEnd)) {
+                Icon(Icons.Rounded.Cancel, contentDescription = "Hapus foto", tint = SipantauThemeTokens.status.sosRed, modifier = Modifier.background(Color.White, CircleShape))
+            }
+        }
+        error?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = SipantauThemeTokens.status.dangerText) }
     }
 }
 
@@ -610,7 +705,13 @@ fun PhotoField(label: String, path: String?, filePrefix: String, selfie: Boolean
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (label.isNotEmpty()) Text(label, style = MaterialTheme.typography.titleMedium)
         if (path != null) {
-            LocalPhotoPreview(photoPath = path, contentDescription = label.ifEmpty { "Foto bukti" }, height = 240.dp, contentScale = ContentScale.Fit)
+            Box {
+                LocalPhotoPreview(photoPath = path, contentDescription = label.ifEmpty { if (selfie) "Swafoto" else "Foto bukti" }, height = 240.dp, contentScale = if (selfie) ContentScale.Crop else ContentScale.Fit, modifier = if (selfie) Modifier.scanCorners() else Modifier)
+                if (selfie) Icon(
+                    Icons.Rounded.CheckCircle, contentDescription = null, tint = SipantauThemeTokens.status.success,
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(10.dp).size(40.dp).background(Color.White, CircleShape)
+                )
+            }
             SecondaryFlatButton("Foto ulang", onClick = open, leadingIcon = Icons.Rounded.CameraAlt, modifier = tag)
         } else {
             FlatCard(
@@ -666,8 +767,22 @@ fun ReportSheet(log: ExecutionLogItem, onDismiss: () -> Unit) {
 
 /** Foto bukti kegiatan sendiri, terbaru di atas. */
 @Composable
-fun PhotoProofScreen(logs: List<ExecutionLogItem>, onBack: () -> Unit) {
-    var selected by remember { mutableStateOf<ExecutionLogItem?>(null) }
+fun PhotoProofScreen(logs: List<ExecutionLogItem>, onBack: () -> Unit, start: ExecutionLogItem? = null) {
+    var selected by remember { mutableStateOf(start) }
+    selected?.let { log ->
+        BackHandler { selected = null }
+        Page {
+            item { ScreenTitle("Foto Bukti Kegiatan", { selected = null }, icon = Icons.Rounded.CameraAlt, subtitle = "${log.locationName} (${log.qrCode})", plain = true) }
+            val time = "${WorkTime.dayLabel(log.dateKey)}, "
+            if (log.beforePhotoPath != null) {
+                item { StackedPhoto("Sebelum Pekerjaan", log.beforePhotoPath, Color(0xFF3B4654), time + (log.startTimeLabel ?: log.timeLabel)) }
+                item { Icon(Icons.Rounded.KeyboardDoubleArrowDown, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer, modifier = Modifier.fillMaxWidth()) }
+            }
+            item { StackedPhoto(if (log.beforePhotoPath != null) "Sesudah Pekerjaan" else "Hasil Pekerjaan", log.afterPhotoPath, SipantauThemeTokens.status.success, time + log.timeLabel) }
+            item { ValidationPanel(log) }
+        }
+        return
+    }
     val withPhoto = logs.filter { !it.afterPhotoPath.isNullOrBlank() }.take(40)
     Page {
         item { ScreenTitle("Foto Bukti Kegiatan", onBack, icon = Icons.Rounded.CameraAlt, plain = true) }
@@ -688,7 +803,18 @@ fun PhotoProofScreen(logs: List<ExecutionLogItem>, onBack: () -> Unit) {
             }
         }
     }
-    selected?.let { ReportSheet(it) { selected = null } }
+}
+
+@Composable
+private fun StackedPhoto(label: String, path: String?, color: Color, time: String) {
+    Box(Modifier.clip(MaterialTheme.shapes.large)) {
+        LocalPhotoPreview(path, label, height = 220.dp)
+        Row(Modifier.background(color, RoundedCornerShape(bottomEnd = 12.dp)).padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Icon(Icons.Rounded.CameraAlt, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+            Text(label, style = MaterialTheme.typography.labelMedium, color = Color.White)
+        }
+        Text(time, Modifier.align(Alignment.BottomStart).fillMaxWidth().background(Color.Black.copy(alpha = 0.5f)).padding(horizontal = 12.dp, vertical = 6.dp), style = MaterialTheme.typography.labelSmall, color = Color.White)
+    }
 }
 
 @Composable

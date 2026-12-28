@@ -169,7 +169,7 @@ data class ShiftScheduleDoc(
         dayLabel = dayLabel,
         dateLabel = dateLabel,
         timeRange = timeRange,
-        shiftName = shiftName,
+        shiftName = shiftName.replace("Siang", "Sore"),
         isToday = WorkTime.normalizeDateLabel(dateLabel) == todayDateKey,
         dateKey = WorkTime.normalizeDateLabel(dateLabel).orEmpty()
     )

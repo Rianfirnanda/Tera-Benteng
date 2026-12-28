@@ -34,6 +34,13 @@ object WorkTime {
         }.getOrNull()
     }
 
+    /** "Hari ini, 14.20", "Kemarin, 15.10", lalu tanggal. */
+    fun relative(millis: Long, now: Long = System.currentTimeMillis()): String = when (dateKey(millis)) {
+        dateKey(now) -> "Hari ini, ${format("HH.mm", millis)}"
+        dateKey(now - 24 * HOUR) -> "Kemarin, ${format("HH.mm", millis)}"
+        else -> dateTime(millis)
+    }
+
     fun isoUtc(millis: Long = System.currentTimeMillis()): String =
         SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'.000Z'", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date(millis))
 

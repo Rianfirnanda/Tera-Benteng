@@ -1,5 +1,19 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.Surface
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import com.example.ui.components.headerBrush
 import android.graphics.pdf.PdfDocument
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.rounded.Cancel
@@ -141,31 +155,34 @@ fun GuestListScreen(
         item { FormField("Cari nama atau instansi", search, { search = it }) }
         if (forgotten > 0) item { MessageBox("$forgotten tamu dari hari sebelumnya belum dicatat keluar", danger = false, onClick = { day = null; status = GuestStatus.INSIDE }) }
         item {
-            SectionPanel("Daftar Pengunjung", Icons.Rounded.Groups, trailing = "${rows.size}", contentPadding = PaddingValues(0.dp)) {
-                if (rows.isEmpty()) Text("Tidak ada pengunjung", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                rows.take(100).forEachIndexed { i, g ->
-                    GroupRow(onClick = { selected = g }, showDivider = i < rows.lastIndex, showChevron = false, inset = 12.dp) {
-                        Text("${i + 1}", Modifier.width(20.dp), style = MaterialTheme.typography.labelMedium)
-                        Column(Modifier.weight(1f)) {
-                            Text(g.visitorName, style = MaterialTheme.typography.titleSmall)
-                            if (g.phone.isNotBlank()) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Icon(Icons.Rounded.Phone, contentDescription = null, modifier = Modifier.size(13.dp))
-                                Text(g.phone, style = MaterialTheme.typography.labelSmall)
-                            }
-                            Text(g.originAndPurpose, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Text("${g.checkInTime.removeSuffix(" WIB")}\n${g.checkOutTime?.removeSuffix(" WIB") ?: "–"}", style = MaterialTheme.typography.labelSmall, textAlign = TextAlign.End)
-                        when (g.status) {
-                            GuestStatus.INSIDE -> StatusPill("Di Dalam", StatusTone.WARNING)
-                            GuestStatus.OUT -> StatusPill("Selesai", StatusTone.SUCCESS)
-                            GuestStatus.REJECTED -> StatusPill("Ditolak", StatusTone.DANGER)
-                        }
+            val tiny = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp, lineHeight = 15.sp)
+            val plain = tiny.copy(fontWeight = FontWeight.Normal)
+            Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface, shadowElevation = 2.dp) {
+                Column {
+                    GuestColumns(Modifier.background(headerBrush()).heightIn(min = 42.dp), listOf("No", "Nama Pengunjung", "Instansi / Keperluan", "Masuk", "Keluar", "Status").map { label -> { Text(label, style = tiny.copy(fontSize = 11.sp), color = Color.White) } })
+                    if (rows.isEmpty()) Text("Tidak ada pengunjung", Modifier.padding(16.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    rows.take(100).forEachIndexed { i, g ->
+                        GuestColumns(
+                            Modifier.clickable { selected = g }.heightIn(min = 56.dp).padding(vertical = 6.dp),
+                            listOf(
+                                { Text("${i + 1}", style = tiny) },
+                                { Column { Text(g.visitorName, style = tiny); if (g.phone.isNotBlank()) Text(g.phone, style = plain.copy(fontSize = 11.sp)) } },
+                                { Text(g.originAndPurpose, style = plain) },
+                                { Text(g.checkInTime.removeSuffix(" WIB"), style = tiny) },
+                                { Text(g.checkOutTime?.removeSuffix(" WIB") ?: "–", style = tiny) },
+                                {
+                                    val (label, tone) = when (g.status) { GuestStatus.INSIDE -> "Di Dalam" to StatusTone.WARNING; GuestStatus.OUT -> "Selesai" to StatusTone.SUCCESS; GuestStatus.REJECTED -> "Ditolak" to StatusTone.DANGER }
+                                    StatusPill(label, tone, small = true)
+                                }
+                            )
+                        )
+                        if (i < rows.lastIndex) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     }
                 }
             }
         }
         item {
-            SectionPanel("Rekap Pengunjung", Icons.Rounded.BarChart, contentPadding = PaddingValues(8.dp)) {
+            SectionPanel(if (day == today) "Rekap Pengunjung Hari Ini" else "Rekap Pengunjung", Icons.Rounded.BarChart, contentPadding = PaddingValues(8.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     StatTile(Icons.Rounded.Groups, Color(0xFF1D63B8), "${ofDay.size}", "Total", boxed = true)
                     StatTile(Icons.Rounded.CheckCircle, SipantauThemeTokens.status.success, "${ofDay.count { it.status == GuestStatus.OUT }}", "Selesai", boxed = true)
@@ -213,6 +230,16 @@ fun GuestListScreen(
     }
     if (scanning && onScanId != null) ScanDialog("Scan ID / QR", "Arahkan ke kode QR kartu tamu", onCode = { scanning = false; onScanId(it) }, onDismiss = { scanning = false }) {
         PrimaryFlatButton("Tidak ada QR, foto KTP", onClick = { scanning = false; onScanId(null) }, leadingIcon = Icons.Rounded.Badge)
+    }
+}
+
+/** Enam kolom logbook dengan lebar yang sama di kepala dan isi tabel. */
+@Composable
+private fun GuestColumns(modifier: Modifier, cells: List<@Composable () -> Unit>) {
+    Row(modifier.fillMaxWidth().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        cells.forEachIndexed { i, cell ->
+            Box(when (i) { 0 -> Modifier.width(18.dp); 1 -> Modifier.weight(1.1f); 2 -> Modifier.weight(1f); 5 -> Modifier.width(64.dp); else -> Modifier.width(38.dp) }) { cell() }
+        }
     }
 }
 
@@ -360,6 +387,7 @@ fun IncidentCard(ticket: IncidentTicket, action: (@Composable () -> Unit)? = nul
 
 private val incidentTypes = listOf("Kerusakan Fasilitas", "Gangguan Keamanan", "Kehilangan / Pencurian", "Kebakaran", "Lainnya")
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReportIncidentScreen(
     tickets: List<IncidentTicket>,
@@ -379,6 +407,8 @@ fun ReportIncidentScreen(
     var first by rememberSaveable { mutableStateOf<String?>(null) }
     var second by rememberSaveable { mutableStateOf<String?>(null) }
     var photoError by remember { mutableStateOf<String?>(null) }
+    var all by rememberSaveable { mutableStateOf(false) }
+    var opened by remember { mutableStateOf<IncidentTicket?>(null) }
     val urgent = priority == IncidentPriority.SOS
     val status = SipantauThemeTokens.status
     fun take(file: File, save: (String?) -> Unit) {
@@ -407,8 +437,10 @@ fun ReportIncidentScreen(
         item {
             SectionPanel("Foto Bukti Kejadian", Icons.Rounded.CameraAlt, trailing = "Boleh dilewati", contentPadding = PaddingValues(12.dp)) {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    PhotoField("", first, "kejadian") { take(it) { p -> first = p } }
-                    if (first != null) PhotoField("Foto kedua", second, "kejadian2") { take(it) { p -> second = p } }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PhotoTile("", first, "kejadian", Modifier.weight(1f), onRemove = { first = second; second = null }) { take(it) { p -> first = p } }
+                        PhotoTile("", second, "kejadian2", Modifier.weight(1f), onRemove = { second = null }) { take(it) { p -> if (first == null) first = p else second = p } }
+                    }
                     photoError?.let { MessageBox(it) }
                 }
             }
@@ -433,9 +465,29 @@ fun ReportIncidentScreen(
                 onSuccess = onBack
             )
         }
-        if (tickets.isNotEmpty()) {
-            item { SectionHeader("Laporan saya") }
-            itemsIndexed(tickets.take(20), key = { i, t -> "${t.id}_$i" }) { _, t -> IncidentCard(t.copy(reporterName = "")) }
+        if (tickets.isNotEmpty()) item {
+            SectionPanel(
+                "Laporan Saya", Icons.Rounded.History, trailing = if (tickets.size > 4) (if (all) "Ringkas" else "Lihat Semua") else null,
+                onTrailing = if (tickets.size > 4) ({ all = !all }) else null, contentPadding = PaddingValues(0.dp)
+            ) {
+                val visible = tickets.take(if (all) 30 else 4)
+                visible.forEachIndexed { i, t ->
+                    GroupRow(onClick = { opened = t }, showDivider = i < visible.lastIndex, showChevron = false, inset = 12.dp) {
+                        Icon(if (t.isResolved) Icons.Rounded.CheckCircle else Icons.Rounded.ErrorOutline, contentDescription = null, tint = if (t.isResolved) status.success else Color(0xFFE08A1E), modifier = Modifier.size(22.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(t.title, style = MaterialTheme.typography.titleSmall)
+                            Text(t.location, style = MaterialTheme.typography.bodySmall)
+                        }
+                        Text(t.reportedAt, style = MaterialTheme.typography.labelSmall)
+                        if (t.isResolved) StatusPill("Selesai", StatusTone.SUCCESS) else StatusPill("Proses", StatusTone.WARNING)
+                    }
+                }
+            }
+        }
+    }
+    opened?.let { t ->
+        ModalBottomSheet(onDismissRequest = { opened = null }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = MaterialTheme.colorScheme.background) {
+            Column(Modifier.verticalScroll(rememberScrollState()).navigationBarsPadding().padding(start = 16.dp, end = 16.dp, bottom = 32.dp)) { IncidentCard(t.copy(reporterName = "")) }
         }
     }
 }
@@ -464,15 +516,18 @@ private fun PlaceField(value: String, places: List<String>, onScan: ((String) ->
     var open by remember { mutableStateOf(false) }
     var scanning by remember { mutableStateOf(false) }
     var unknown by remember { mutableStateOf(false) }
-    FormField("Lokasi", value, { unknown = false; onChange(it) })
-    if (places.isNotEmpty() || onScan != null) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        if (places.isNotEmpty()) Box(Modifier.weight(1f)) {
-            SecondaryFlatButton("Pilih", onClick = { open = true }, leadingIcon = Icons.Rounded.KeyboardArrowDown)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f)) {
+            FormField("Lokasi", value, { unknown = false; onChange(it) }, trailing = if (places.isEmpty()) null else ({
+                IconButton(onClick = { open = true }) { Icon(Icons.Rounded.KeyboardArrowDown, contentDescription = "Pilih dari titik tugas") }
+            }))
             DropdownMenu(open, onDismissRequest = { open = false }) {
                 places.forEach { p -> DropdownMenuItem(text = { Text(p) }, onClick = { open = false; onChange(p) }) }
             }
         }
-        if (onScan != null) Box(Modifier.weight(1f)) { SecondaryFlatButton("Scan", onClick = { scanning = true }, leadingIcon = Icons.Rounded.QrCodeScanner) }
+        if (onScan != null) Surface(onClick = { scanning = true }, shape = MaterialTheme.shapes.medium, color = MaterialTheme.colorScheme.surface, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline), modifier = Modifier.padding(top = 8.dp)) {
+            Icon(Icons.Rounded.QrCodeScanner, contentDescription = "Scan QR lokasi", modifier = Modifier.padding(16.dp).size(24.dp))
+        }
     }
     if (unknown) Text("QR ini bukan titik tugas. Tulis lokasinya.", style = MaterialTheme.typography.bodySmall, color = SipantauThemeTokens.status.dangerText)
     if (scanning && onScan != null) ScanDialog("Scan QR Lokasi", "Arahkan ke stiker QR", onCode = { code ->

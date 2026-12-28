@@ -106,7 +106,7 @@ class ScreenFlowTest {
         rule.onNodeWithTag("check_in").performClick()
         assertEquals(1, checkIn)
         attendance = AttendanceState(docId = "a", isCheckedIn = true, checkInTime = "06.50 WIB")
-        rule.onNodeWithTag("check_out").performClick()
+        rule.onNodeWithTag("attendance_card").performClick()
         assertEquals(1, checkOut)
     }
 
@@ -390,19 +390,20 @@ class ScreenFlowTest {
     }
 
     @Test
-    fun `tombol check-out muncul menjelang akhir shift, dan kartu hijau selalu membuka absensi`() {
+    fun `kartu hijau membuka absensi, dan menjelang akhir shift langsung ke check-out`() {
         val day = WorkTime.dateKey()
         fun shift(range: String) = ShiftScheduleItem("a", "", day, range, "Shift Pagi", true, day)
         val now = System.currentTimeMillis()
         fun clock(ms: Long) = WorkTime.timeLabel(ms).removeSuffix(" WIB")
         var opened = 0
+        var left = 0
         var current by mutableStateOf(shift("${clock(now - 3_600_000)} - ${clock(now + 3 * 3_600_000)}"))
-        show { OfficerHomeScreen(user(), AttendanceState("a", true, "06.50 WIB"), listOf(task()), { opened++ }, {}, {}, {}, {}, shift = current) }
-        rule.onNodeWithTag("check_out").assertDoesNotExist()
+        show { OfficerHomeScreen(user(), AttendanceState("a", true, "06.50 WIB"), listOf(task()), { opened++ }, { left++ }, {}, {}, {}, shift = current) }
         rule.onNodeWithText("Check-in Berhasil").performClick()
-        assertEquals(1, opened)
+        assertEquals(1 to 0, opened to left)
         current = shift("Tanpa jam")
-        rule.onNodeWithTag("check_out").assertExists()
+        rule.onNodeWithTag("attendance_card").performClick()
+        assertEquals(1 to 1, opened to left)
     }
 
     @Test

@@ -1,7 +1,6 @@
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.automirrored.rounded.Login
@@ -20,7 +19,6 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.ui.graphics.asImageBitmap
@@ -57,7 +55,6 @@ import com.example.ui.components.StatusPill
 import com.example.ui.components.StatusTone
 import com.example.ui.components.WaveFooter
 import androidx.compose.material.icons.Icons
-import androidx.compose.material3.ButtonDefaults
 import com.example.data.ShiftScheduleItem
 import com.example.ui.components.BrandName
 import com.example.ui.components.SectionPanel
@@ -229,7 +226,7 @@ fun LoginScreen(
                 Box(Modifier.width(1.dp).height(28.dp).background(Color.White.copy(alpha = 0.6f)))
                 IconButton(onClick = scan, enabled = !busy, modifier = Modifier.size(56.dp)) { Icon(Icons.Rounded.Face, contentDescription = "Masuk dengan wajah", tint = Color.White, modifier = Modifier.size(44.dp)) }
             }
-            OutlinedButton(
+            TextButton(
                 onClick = {
                     onClearError()
                     opening = true
@@ -238,15 +235,13 @@ fun LoginScreen(
                         opening = false
                     }
                 },
-                enabled = !busy, shape = MaterialTheme.shapes.medium, border = BorderStroke(1.dp, Color.White.copy(alpha = 0.7f)),
-                colors = ButtonDefaults.outlinedButtonColors(containerColor = status.brand, contentColor = Color.White, disabledContentColor = Color.White.copy(alpha = 0.6f)),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("google_sign_in_button")
+                enabled = !busy, modifier = Modifier.align(Alignment.CenterHorizontally).heightIn(min = 48.dp).testTag("google_sign_in_button")
             ) {
-                Box(Modifier.size(24.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
-                    Image(painterResource(R.drawable.ic_google_g), contentDescription = null, modifier = Modifier.size(16.dp))
+                Box(Modifier.size(22.dp).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
+                    Image(painterResource(R.drawable.ic_google_g), contentDescription = null, modifier = Modifier.size(15.dp))
                 }
                 Spacer(Modifier.width(8.dp))
-                Text("Masuk dengan Google", style = MaterialTheme.typography.labelLarge)
+                Text("Petugas baru? Masuk dengan Google", style = MaterialTheme.typography.labelMedium, color = Color.White)
             }
             LastCrashDiagnosticCard()
         }
@@ -437,7 +432,7 @@ fun ProfileScreen(
             }
         }
         if (performance != null) item {
-            SectionPanel("Kinerja Pribadi (${WorkTime.shortMonth(WorkTime.dateKey().take(7))})", Icons.Rounded.BarChart, trailing = "Lihat Detail", onTrailing = onOpenPerformance) { PerformanceRings(performance, tasksToday) }
+            SectionPanel("Kinerja Pribadi (Bulan ${WorkTime.shortMonth(WorkTime.dateKey().take(7))})", Icons.Rounded.BarChart, trailing = "Lihat Detail", onTrailing = onOpenPerformance) { PerformanceRings(performance, tasksToday) }
         }
         item { SecurityPanel() }
         if (links.isNotEmpty()) {
