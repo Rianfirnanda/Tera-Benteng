@@ -2,6 +2,7 @@
 import { Link, NavLink, useLocation } from "react-router-dom";
 import type { NavItem } from "../nav";
 import { useTheme } from "../lib/theme";
+import { useDemoMode } from "../lib/demoMode";
 import Icon from "./Icon";
 import { AppLogo, BpsLogo, ConfirmDialog, Tricolor } from "./ui";
 
@@ -70,6 +71,7 @@ const MenuLink = ({ item, badge }: { item: NavItem; badge?: number }) => (
 );
 
 function Account({ name, role, onRequestLogout }: Pick<NavProps, "name" | "role"> & { onRequestLogout: () => void }) {
+  const [demoMode, setDemoMode] = useDemoMode();
   return (
     <>
       <div className="px-4 pb-3 pt-3">
@@ -77,6 +79,22 @@ function Account({ name, role, onRequestLogout }: Pick<NavProps, "name" | "role"
         <div className="text-sm text-muted">{role}</div>
         <div className="mb-1.5 mt-3 text-sm text-muted">Tampilan</div>
         <ThemeSwitch />
+        <div className="mt-3 flex items-center justify-between gap-2 rounded-md border border-outline-variant bg-surface-2 px-2.5 py-2">
+          <div className="leading-tight">
+            <div className="text-[13px] font-semibold text-ink">Mode Demo</div>
+            <div className="text-[11px] text-muted">Data Simulasi</div>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={demoMode}
+            aria-label="Aktifkan Mode Demo Data Simulasi"
+            onClick={() => setDemoMode(!demoMode)}
+            className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors ${demoMode ? "bg-warning" : "bg-outline"}`}
+          >
+            <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform ${demoMode ? "translate-x-6" : "translate-x-1"}`} />
+          </button>
+        </div>
       </div>
       <button type="button" className={`${MENU_ROW} border-t border-outline-variant`} onClick={onRequestLogout}>
         <Icon name="logout" size={18} />Keluar
@@ -339,6 +357,7 @@ export function TeraBars(props: NavProps) {
   const openerRef = useRef<HTMLButtonElement | null>(null);
   const { pathname } = useLocation();
   const [confirmLogout, setConfirmLogout] = useState(false);
+  const [demoMode, setDemoMode] = useDemoMode();
 
   useEffect(() => {
     setOpen(null);
@@ -455,8 +474,21 @@ export function TeraBars(props: NavProps) {
           Terpadu &bull; Evaluatif &bull; Responsif &bull; Akuntabel
         </p>
 
-        {/* Kanan: Notifikasi, Bantuan, Profil */}
+        {/* Kanan: Toggle Mode Demo, Notifikasi, Bantuan, Profil */}
         <div className="relative z-10 ml-auto flex shrink-0 items-center gap-1.5 md:gap-2 xl:ml-0">
+          <button
+            type="button"
+            onClick={() => setDemoMode(!demoMode)}
+            title={demoMode ? "Mode Demo aktif — klik untuk kembali ke data live Firestore" : "Aktifkan Mode Demo (Data Simulasi)"}
+            className={`hidden min-h-[34px] cursor-pointer items-center gap-1.5 rounded-full border px-3 text-[12px] font-semibold transition-colors sm:inline-flex ${
+              demoMode
+                ? "border-gold bg-gold text-shell shadow-sm"
+                : "border-white/30 bg-white/10 text-white/90 hover:bg-white/20"
+            }`}
+          >
+            <span className={`h-2 w-2 rounded-full ${demoMode ? "bg-shell" : "bg-success"}`} aria-hidden="true" />
+            <span>{demoMode ? "Mode Demo: ON" : "Data Live"}</span>
+          </button>
           <div className="relative">
             <button
               type="button"

@@ -4,6 +4,8 @@ import { Circle, CircleMarker, MapContainer, Popup } from "react-leaflet";
 import { db } from "../lib/firebase";
 import { useAuth } from "../lib/AuthContext";
 import { useTheme } from "../lib/theme";
+import { useDemoMode } from "../lib/demoMode";
+import { getDemoData } from "../data/dummyData";
 import { useCollection } from "../lib/hooks/useCollection";
 import { useOfficeConfig } from "../lib/hooks/useOfficeConfig";
 import { COLLECTIONS, type CheckpointDoc, type Division, type WithId } from "../lib/types";
@@ -137,6 +139,8 @@ function UnitBadge({ division }: { division: Division }) {
 export default function TitikQrPage() {
   const { firebaseUser } = useAuth();
   const [theme] = useTheme();
+  const [demoMode] = useDemoMode();
+  const demo = useMemo(() => (demoMode ? getDemoData() : null), [demoMode]);
   const office = useOfficeConfig();
   const [mapMode, setMapMode] = useMapLayerMode();
   const { data, loading, error } = useCollection<CheckpointDoc>(() => collection(db, COLLECTIONS.checkpoints), []);
@@ -158,12 +162,15 @@ export default function TitikQrPage() {
     setPage(1);
   }, [division, search, pageSize, showSim]);
 
+  const rawPoints = demo ? demo.checkpoints : data;
+  const isLoading = demo ? false : loading;
+
   const liveRows = useMemo<QrRow[]>(() => {
-    return [...data]
+    return [...rawPoints]
       .sort((a, b) => a.division.localeCompare(b.division) || a.routeOrder - b.routeOrder)
       .map((c) => ({
         id: c.id,
-        point: c,
+        point: demo ? undefined : c,
         qrCode: c.qrCode,
         title: c.title,
         area: c.area,
@@ -174,10 +181,11 @@ export default function TitikQrPage() {
         active: true,
         createdLabel: formatDateTime(c.createdAt),
         updatedLabel: formatDateTime(c.updatedAt),
+        isSim: Boolean(demo),
       }));
-  }, [data, office.geofenceRadiusMeters]);
+  }, [rawPoints, office.geofenceRadiusMeters, demo]);
 
-  const usingSim = !loading && liveRows.length === 0 && showSim;
+  const usingSim = !demo && !isLoading && liveRows.length === 0 && showSim;
   const activeRows = usingSim ? SIM_POINTS : liveRows;
 
   const filteredRows = useMemo(() => {

@@ -3,6 +3,8 @@ import { collection, doc, query, serverTimestamp, where, writeBatch } from "fire
 import { db } from "../lib/firebase";
 import { useAuth } from "../lib/AuthContext";
 import { useTheme } from "../lib/theme";
+import { useDemoMode } from "../lib/demoMode";
+import { getDemoData } from "../data/dummyData";
 import { useCollection } from "../lib/hooks/useCollection";
 import {
   COLLECTIONS,
@@ -136,10 +138,12 @@ const SIM_DAILY_ROWS: DailyShiftRow[] = [
 export default function JadwalPage() {
   const { role } = useAuth();
   const [theme] = useTheme();
-  const canEdit = role === "MANAGER";
+  const [demoMode] = useDemoMode();
+  const canEdit = role === "MANAGER" && !demoMode;
   const today = toDateKey();
 
   const [selectedDate, setSelectedDate] = useState(today);
+  const demo = useMemo(() => (demoMode ? getDemoData(selectedDate) : null), [demoMode, selectedDate]);
   const [month, setMonth] = useState(() => today.slice(0, 7));
   const [monday, setMonday] = useState(() => mondayOf(today));
   const [activeTab, setActiveTab] = useState<"shift" | "tasks">("shift");
@@ -190,37 +194,44 @@ export default function JadwalPage() {
     [monthStart, monthEnd],
   );
 
+  const officersData = demo ? demo.users.filter((u) => u.role === "OFFICER" && u.status === "ACTIVE") : officers.data;
+  const shiftsData = demo ? demo.shifts : shifts.data;
+  const checkpointsData = demo ? demo.checkpoints : checkpoints.data;
+  const attendanceData = demo ? demo.attendance : attendance.data;
+  const dayReportsData = demo ? demo.executions : dayReports.data;
+  const monthReportsData = demo ? demo.executions : monthReports.data;
+
   // Set default petugas untuk modal Buat Penugasan
   useEffect(() => {
-    if (!formOfficerId && officers.data.length > 0) {
-      setFormOfficerId(officers.data[0]!.id);
+    if (!formOfficerId && officersData.length > 0) {
+      setFormOfficerId(officersData[0]!.id);
     }
-  }, [officers.data, formOfficerId]);
+  }, [officersData, formOfficerId]);
 
   const byCell = useMemo(() => {
     const m = new Map<string, WithId<ShiftScheduleDoc>[]>();
-    for (const s of shifts.data) {
+    for (const s of shiftsData) {
       m.set(`${s.userId}|${s.dateLabel}`, [...(m.get(`${s.userId}|${s.dateLabel}`) ?? []), s]);
     }
     return m;
-  }, [shifts.data]);
+  }, [shiftsData]);
 
   const scheduledDates = useMemo(() => {
     const set = new Set<string>();
-    for (const s of shifts.data) {
+    for (const s of shiftsData) {
       if (s.shiftName !== "Libur") set.add(s.dateLabel);
     }
     return set;
-  }, [shifts.data]);
+  }, [shiftsData]);
 
-  const presentIds = useMemo(() => new Set(attendance.data.map((a) => a.userId)), [attendance.data]);
+  const presentIds = useMemo(() => new Set(attendanceData.map((a) => a.userId)), [attendanceData]);
 
   const people = useMemo(
     () =>
-      officers.data
+      officersData
         .filter((o) => division === "ALL" || o.divisi === division)
         .sort((a, b) => a.divisi.localeCompare(b.divisi) || a.nama.localeCompare(b.nama)),
-    [officers.data, division],
+    [officersData, division],
   );
 
   // Pilih tanggal di kalender -> sinkronkan minggu aktif
@@ -303,20 +314,20 @@ export default function JadwalPage() {
   };
 
   // Metrik & perhitungan live (atau fallback Data Simulasi jika belum ada data live & user aktifkan pratinjau)
-  const usingSim = !officers.loading && officers.data.length === 0 && showSim;
+  const usingSim = !demo && !officers.loading && officers.data.length === 0 && showSim;
 
-  const totalOfficers = usingSim ? 20 : officers.data.length;
-  const csOfficers = usingSim ? 12 : officers.data.filter((o) => o.divisi === "CLEANING").length;
-  const secOfficers = usingSim ? 8 : officers.data.filter((o) => o.divisi === "SECURITY").length;
+  const totalOfficers = usingSim ? 20 : officersData.length;
+  const csOfficers = usingSim ? 12 : officersData.filter((o) => o.divisi === "CLEANING").length;
+  const secOfficers = usingSim ? 8 : officersData.filter((o) => o.divisi === "SECURITY").length;
 
-  const cpTotal = usingSim ? 48 : checkpoints.data.length;
-  const cpCs = usingSim ? 28 : checkpoints.data.filter((c) => c.division === "CLEANING").length;
-  const cpSec = usingSim ? 20 : checkpoints.data.filter((c) => c.division === "SECURITY").length;
+  const cpTotal = usingSim ? 48 : checkpointsData.length;
+  const cpCs = usingSim ? 28 : checkpointsData.filter((c) => c.division === "CLEANING").length;
+  const cpSec = usingSim ? 20 : checkpointsData.filter((c) => c.division === "SECURITY").length;
 
   // Status pengerjaan titik hari terpilih
   const cpStates = useMemo(() => {
-    return checkpoints.data.map((cp) => {
-      const mine = dayReports.data.filter((r) => r.checkpointId === cp.id);
+    return checkpointsData.map((cp) => {
+      const mine = dayReportsData.filter((r) => r.checkpointId === cp.id);
       const latest = mine[0];
       const status: "done" | "proc" | "none" = mine.some((r) => r.verificationStatus === "APPROVED")
         ? "done"
@@ -325,31 +336,31 @@ export default function JadwalPage() {
           : "none";
       return { cp, status, latest };
     });
-  }, [checkpoints.data, dayReports.data]);
+  }, [checkpointsData, dayReportsData]);
 
   const doneToday = usingSim ? 42 : cpStates.filter((x) => x.status === "done").length;
   const procToday = usingSim ? 6 : cpStates.filter((x) => x.status === "proc").length;
   const noneToday = usingSim ? 0 : Math.max(cpTotal - doneToday - procToday, 0);
 
-  const monthTaskTotal = usingSim ? 48 : monthReports.data.length > 0 ? monthReports.data.length : cpTotal;
+  const monthTaskTotal = usingSim ? 48 : monthReportsData.length > 0 ? monthReportsData.length : cpTotal;
   const monthTaskCs = usingSim
     ? 28
-    : monthReports.data.length > 0
-      ? monthReports.data.filter((r) => r.division === "CLEANING").length
+    : monthReportsData.length > 0
+      ? monthReportsData.filter((r) => r.division === "CLEANING").length
       : cpCs;
   const monthTaskSec = usingSim
     ? 20
-    : monthReports.data.length > 0
-      ? monthReports.data.filter((r) => r.division === "SECURITY").length
+    : monthReportsData.length > 0
+      ? monthReportsData.filter((r) => r.division === "SECURITY").length
       : cpSec;
 
   const scheduledTodayCount = useMemo(() => {
     if (usingSim) return 20;
-    return officers.data.filter((o) => {
+    return officersData.filter((o) => {
       const s = byCell.get(`${o.id}|${selectedDate}`)?.[0];
       return s && s.shiftName !== "Libur";
     }).length;
-  }, [officers.data, byCell, selectedDate, usingSim]);
+  }, [officersData, byCell, selectedDate, usingSim]);
 
   const distributedTasks = usingSim ? 48 : scheduledTodayCount > 0 ? cpTotal : 0;
   const coveragePct = cpTotal > 0 ? Math.round((distributedTasks / cpTotal) * 100) : 0;
@@ -359,7 +370,7 @@ export default function JadwalPage() {
     if (usingSim) return SIM_DAILY_ROWS;
     const perCs = csOfficers > 0 ? Math.max(1, Math.round(cpCs / csOfficers)) : 0;
     const perSec = secOfficers > 0 ? Math.max(1, Math.round(cpSec / secOfficers)) : 0;
-    return officers.data
+    return officersData
       .slice()
       .sort((a, b) => a.divisi.localeCompare(b.divisi) || a.nama.localeCompare(b.nama))
       .map((o) => {
@@ -369,12 +380,12 @@ export default function JadwalPage() {
         const shiftShort = known?.short ?? (shiftName.toLowerCase().includes("siang") || shiftName.toLowerCase().includes("sore") ? "Sore" : shiftName.toLowerCase().includes("malam") ? "Malam" : shiftName === "Libur" ? "Libur" : "Pagi");
         const timeRange = known?.shortRange ?? s?.timeRange ?? (o.shiftTimeRange || "07.00 – 15.00");
         const isPresent = presentIds.has(o.id);
-        const hasExec = dayReports.data.some((r) => r.userId === o.id);
+        const hasExec = dayReportsData.some((r) => r.userId === o.id);
         const status: DailyShiftRow["status"] =
           shiftName === "Libur" ? "Libur" : isPresent ? "Hadir" : hasExec ? "Terlaksana" : "Terjadwal";
         return {
           id: o.id,
-          officer: o,
+          officer: demo ? undefined : o,
           nama: o.nama,
           divisi: o.divisi,
           shiftName,
@@ -382,9 +393,10 @@ export default function JadwalPage() {
           timeRange,
           status,
           taskCount: shiftName === "Libur" ? 0 : o.divisi === "SECURITY" ? perSec : perCs,
+          isSim: Boolean(demo),
         };
       });
-  }, [officers.data, byCell, selectedDate, presentIds, dayReports.data, csOfficers, secOfficers, cpCs, cpSec, usingSim]);
+  }, [officersData, byCell, selectedDate, presentIds, dayReportsData, csOfficers, secOfficers, cpCs, cpSec, usingSim, demo]);
 
   const filteredDailyRows = useMemo(() => {
     const q = search.trim().toLowerCase();

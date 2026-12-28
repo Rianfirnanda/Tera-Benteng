@@ -3,7 +3,9 @@ import { addDoc, collection, limit, orderBy, query, serverTimestamp } from "fire
 import { db } from "../lib/firebase";
 import { useAuth } from "../lib/AuthContext";
 import { useTheme } from "../lib/theme";
+import { useDemoMode } from "../lib/demoMode";
 import { useCollection } from "../lib/hooks/useCollection";
+import { getDemoData } from "../data/dummyData";
 import { COLLECTIONS, type GuestLogDoc, type GuestStatus, type WithId } from "../lib/types";
 import { errorText } from "../lib/errors";
 import { downloadCsv } from "../utils/csv";
@@ -45,12 +47,16 @@ function SummaryCard({
 export default function BukuTamuPage() {
   const { firebaseUser, profile } = useAuth();
   const [theme] = useTheme();
+  const [demoMode] = useDemoMode();
   const today = toDateKey();
+  const demo = useMemo(() => (demoMode ? getDemoData(today) : null), [demoMode, today]);
 
-  const { data, loading, error } = useCollection<GuestLogDoc>(
+  const { data: liveData, loading: liveLoading, error } = useCollection<GuestLogDoc>(
     () => query(collection(db, COLLECTIONS.guestLogs), orderBy("createdAt", "desc"), limit(1000)),
     [],
   );
+  const data = demo ? demo.guests : liveData;
+  const loading = demo ? false : liveLoading;
 
   const [search, setSearch] = useState("");
   const [date, setDate] = useState("");

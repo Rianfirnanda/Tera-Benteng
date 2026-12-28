@@ -3,6 +3,8 @@ import { Link } from "react-router-dom";
 import { collection, query, where } from "firebase/firestore";
 import { db } from "../lib/firebase";
 import { useTheme } from "../lib/theme";
+import { useDemoMode } from "../lib/demoMode";
+import { getDemoData } from "../data/dummyData";
 import { useCollection } from "../lib/hooks/useCollection";
 import { useStorageUrl } from "../lib/hooks/useStorageUrl";
 import {
@@ -330,7 +332,9 @@ function StatusCell({ status, verifiedAtLabel }: { status: VerificationStatus; v
 /** Monitoring Tugas: sesuai mockup Brand Guideline halaman 18. Data live dari Firestore, dengan fallback rapi berlabel "Data Simulasi". */
 export default function MonitoringTugasPage() {
   const [theme] = useTheme();
+  const [demoMode] = useDemoMode();
   const [date, setDate] = useState(toDateKey);
+  const demo = useMemo(() => (demoMode ? getDemoData(date) : null), [demoMode, date]);
   const [nonce, setNonce] = useState(0);
   const [updatedAt, setUpdatedAt] = useState(() => new Date());
 
@@ -354,7 +358,9 @@ export default function MonitoringTugasPage() {
     [date, nonce],
   );
 
-  const loading = checkpoints.loading || reports.loading;
+  const loading = demo ? false : checkpoints.loading || reports.loading;
+  const cpData = demo ? demo.checkpoints : checkpoints.data;
+  const reportData = demo ? demo.executions : reports.data;
   useEffect(() => {
     if (!loading) setUpdatedAt(new Date());
   }, [loading, reports.data, checkpoints.data]);
@@ -362,16 +368,16 @@ export default function MonitoringTugasPage() {
   // Reset halaman ke 1 saat filter atau tanggal berubah
   useEffect(() => {
     setPage(1);
-  }, [date, unitFilter, typeFilter, statusFilter, searchQuery, pageSize, showSim]);
+  }, [date, unitFilter, typeFilter, statusFilter, searchQuery, pageSize, showSim, demoMode]);
 
   const cpMap = useMemo(() => {
     const m = new Map<string, WithId<CheckpointDoc>>();
-    for (const c of checkpoints.data) m.set(c.id, c);
+    for (const c of cpData) m.set(c.id, c);
     return m;
-  }, [checkpoints.data]);
+  }, [cpData]);
 
   const liveRows = useMemo<MonitoringRow[]>(() => {
-    return [...reports.data]
+    return [...reportData]
       .sort((a, b) => millis(b.createdAt) - millis(a.createdAt))
       .map((r) => {
         const cp = cpMap.get(r.checkpointId);
@@ -397,15 +403,16 @@ export default function MonitoringTugasPage() {
           gpsLabel: r.gpsLabel,
           dateKey: r.dateKey,
           createdAtMs: millis(r.createdAt),
+          isSim: Boolean(demo),
         };
       });
-  }, [reports.data, cpMap]);
+  }, [reportData, cpMap, demo]);
 
-  const usingSim = !loading && liveRows.length === 0 && showSim;
+  const usingSim = !demo && !loading && liveRows.length === 0 && showSim;
   const activeRows = usingSim ? SIM_ROWS : liveRows;
 
   // Ringkasan 4 kartu atas
-  const targetCount = usingSim ? 48 : checkpoints.data.length;
+  const targetCount = usingSim ? 48 : cpData.length;
   const sentCount = usingSim ? 42 : liveRows.length;
   const approvedCount = usingSim
     ? 36

@@ -3,6 +3,8 @@ import { collection, doc, query, serverTimestamp, updateDoc, where } from "fireb
 import { db } from "../lib/firebase";
 import { useAuth } from "../lib/AuthContext";
 import { useTheme } from "../lib/theme";
+import { useDemoMode } from "../lib/demoMode";
+import { getDemoData } from "../data/dummyData";
 import { useCollection } from "../lib/hooks/useCollection";
 import {
   COLLECTIONS,
@@ -355,7 +357,9 @@ function EditUser({
 export default function PetugasPage() {
   const { firebaseUser } = useAuth();
   const [theme] = useTheme();
+  const [demoMode] = useDemoMode();
   const today = toDateKey();
+  const demo = useMemo(() => (demoMode ? getDemoData(today) : null), [demoMode, today]);
   const [month, setMonth] = useState(() => today.slice(0, 7)); // YYYY-MM
   const [nonce, setNonce] = useState(0);
   const [updatedAt, setUpdatedAt] = useState(() => new Date());
@@ -390,45 +394,50 @@ export default function PetugasPage() {
     [monthStart, monthEnd, nonce],
   );
 
-  const loading = usersCol.loading || attendanceCol.loading;
+  const loading = demo ? false : usersCol.loading || attendanceCol.loading;
+  const rawUsers = demo ? demo.users : usersCol.data;
+  const rawAttendance = demo ? demo.attendance : attendanceCol.data;
+  const rawExecs = demo ? demo.executions : execCol.data;
+
   useEffect(() => {
     if (!loading) setUpdatedAt(new Date());
   }, [loading, usersCol.data, attendanceCol.data, execCol.data]);
 
   useEffect(() => {
     setPage(1);
-  }, [search, unitFilter, statusFilter, shiftFilter, pageSize, month, showSim]);
+  }, [search, unitFilter, statusFilter, shiftFilter, pageSize, month, showSim, demoMode]);
 
   // Peta kehadiran hari ini & kinerja bulan terpilih per userId
   const attMap = useMemo(() => {
     const m = new Map<string, WithId<AttendanceLogDoc>>();
-    for (const a of attendanceCol.data) m.set(a.userId, a);
+    for (const a of rawAttendance) m.set(a.userId, a);
     return m;
-  }, [attendanceCol.data]);
+  }, [rawAttendance]);
 
   const kpiMap = useMemo(() => {
     const m = new Map<string, { total: number; approved: number }>();
-    for (const e of execCol.data) {
+    for (const e of rawExecs) {
       const cur = m.get(e.userId) ?? { total: 0, approved: 0 };
       cur.total += 1;
       if (e.verificationStatus === "APPROVED") cur.approved += 1;
       m.set(e.userId, cur);
     }
     return m;
-  }, [execCol.data]);
+  }, [rawExecs]);
 
-  const pendingUsers = useMemo(() => usersCol.data.filter((u) => u.status === "PENDING"), [usersCol.data]);
+  const pendingUsers = useMemo(() => rawUsers.filter((u) => u.status === "PENDING"), [rawUsers]);
 
   const liveRows = useMemo<OfficerRow[]>(() => {
     const order: UserStatus[] = ["PENDING", "ACTIVE", "INACTIVE"];
-    return [...usersCol.data]
+    return [...rawUsers]
       .sort((a, b) => order.indexOf(a.status) - order.indexOf(b.status) || a.nama.localeCompare(b.nama))
-      .map((u) => {
+      .map((u, idx) => {
         const a = attMap.get(u.id);
         const k = kpiMap.get(u.id);
+        const simKpi = demo ? (a ? 89 + (idx % 9) : 0) : null;
         return {
           id: u.id,
-          user: u,
+          user: demo ? undefined : u,
           nama: u.nama,
           nip: u.nip || "-",
           email: u.email,
@@ -439,13 +448,14 @@ export default function PetugasPage() {
           accountStatus: u.status,
           presentToday: Boolean(a),
           checkInLabel: a?.checkInTimeLabel ? `${clock(a.checkInTimeLabel)} WIB` : "-",
-          kpiPercent: k && k.total > 0 ? Math.round((k.approved / k.total) * 100) : null,
-          kpiSource: k && k.total > 0 ? "live" : "none",
+          kpiPercent: k && k.total > 0 ? Math.round((k.approved / k.total) * 100) : simKpi,
+          kpiSource: k && k.total > 0 ? (demo ? "sim" : "live") : demo ? "sim" : "none",
+          isSim: Boolean(demo),
         };
       });
-  }, [usersCol.data, attMap, kpiMap]);
+  }, [rawUsers, attMap, kpiMap, demo]);
 
-  const usingSim = !loading && liveRows.length === 0 && showSim;
+  const usingSim = !demo && !loading && liveRows.length === 0 && showSim;
   const activeRows = usingSim ? SIM_OFFICERS : liveRows;
 
   // Hitung 3 kartu ringkasan (petugas aktif/terjadwal)

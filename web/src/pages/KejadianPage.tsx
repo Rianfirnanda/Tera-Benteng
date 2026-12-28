@@ -2,6 +2,8 @@ import { useMemo, useState, type FormEvent } from "react";
 import { addDoc, collection, doc, limit, orderBy, query, serverTimestamp, updateDoc } from "firebase/firestore";
 import { db } from "../lib/firebase";
 import { useAuth } from "../lib/AuthContext";
+import { useDemoMode } from "../lib/demoMode";
+import { getDemoData } from "../data/dummyData";
 import { useCollection } from "../lib/hooks/useCollection";
 import {
   COLLECTIONS,
@@ -141,7 +143,9 @@ function StatusPill({ v }: { v: IncidentView }) {
 
 export default function KejadianPage() {
   const { firebaseUser, profile } = useAuth();
+  const [demoMode] = useDemoMode();
   const today = toDateKey();
+  const demo = useMemo(() => (demoMode ? getDemoData(today) : null), [demoMode, today]);
   const [month, setMonth] = useState(() => today.slice(0, 7));
   const [statusFilter, setStatusFilter] = useState<StatusKey>("ALL");
   const [showSim, setShowSim] = useState(false);
@@ -168,23 +172,26 @@ export default function KejadianPage() {
   );
   const users = useCollection<UserProfileDoc>(() => collection(db, COLLECTIONS.users), []);
 
+  const rawTickets = demo ? demo.incidents : tickets.data;
+  const rawUsers = demo ? demo.users : users.data;
+
   const picOptions = useMemo(() => {
-    const names = users.data
+    const names = rawUsers
       .filter((u) => u.status === "ACTIVE")
       .map((u) => `${u.nama} (${u.role === "OFFICER" ? (u.divisi === "SECURITY" ? "Security" : "Cleaning") : u.role})`);
     return names.length > 0 ? names : ["Budi Santoso (Teknisi)", "Andi Saputra (Security)", "Siti Rahmawati (Cleaning)"];
-  }, [users.data]);
+  }, [rawUsers]);
 
   const liveViews = useMemo<IncidentView[]>(() => {
-    return tickets.data.map((t, idx) => {
-      const assigned = picAssign[t.id] ?? "";
+    return rawTickets.map((t, idx) => {
+      const assigned = picAssign[t.id] ?? (demo && idx === 0 ? "Budi Santoso (Teknisi)" : "");
       const timeStr = t.createdAt?.toDate
         ? t.createdAt.toDate().toLocaleTimeString("en-GB", { timeZone: "Asia/Jakarta", hour: "2-digit", minute: "2-digit", hour12: false })
         : "--:--";
       return {
         id: t.id,
-        ticket: t,
-        code: `#INS-${t.createdAt?.toDate ? t.createdAt.toDate().getFullYear() : "2026"}-${String(tickets.data.length - idx).padStart(3, "0")}`,
+        ticket: demo ? undefined : t,
+        code: `#INS-${t.createdAt?.toDate ? t.createdAt.toDate().getFullYear() : "2026"}-${String(rawTickets.length - idx).padStart(3, "0")}`,
         title: t.title,
         location: t.location,
         pelaporNama: t.pelaporNama,
@@ -198,11 +205,12 @@ export default function KejadianPage() {
         timeShort: timeStr,
         photoRef: t.photoRef,
         gpsLabel: t.gpsLabel,
+        isSim: Boolean(demo),
       };
     });
-  }, [tickets.data, picAssign]);
+  }, [rawTickets, picAssign, demo]);
 
-  const usingSim = !tickets.loading && liveViews.length === 0 && showSim;
+  const usingSim = !demo && !tickets.loading && liveViews.length === 0 && showSim;
   const activeViews = usingSim ? SIM_INCIDENTS : liveViews;
 
   const filteredViews = useMemo(() => {

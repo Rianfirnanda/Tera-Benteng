@@ -1,9 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { collection, query, where } from "firebase/firestore";
 import { db } from "../lib/firebase";
 import { useAuth } from "../lib/AuthContext";
+import { useDemoMode } from "../lib/demoMode";
 import { useCollection } from "../lib/hooks/useCollection";
+import { getDemoData } from "../data/dummyData";
 import {
   COLLECTIONS,
   type AttendanceLogDoc,
@@ -19,10 +21,12 @@ import { Notice } from "../components/ui";
 
 export default function BerandaPage() {
   const { role } = useAuth();
+  const [demoMode] = useDemoMode();
   // Periode (default hari ini) dan penanda "Perbarui"; data tetap realtime dari Firestore.
   const [today, setToday] = useState(toDateKey);
   const [nonce, setNonce] = useState(0);
   const [updatedAt, setUpdatedAt] = useState(() => new Date());
+  const demo = useMemo(() => (demoMode ? getDemoData(today) : null), [demoMode, today]);
 
   const users = useCollection<UserProfileDoc>(() => collection(db, COLLECTIONS.users), []);
   const checkpoints = useCollection<CheckpointDoc>(() => collection(db, COLLECTIONS.checkpoints), []);
@@ -43,13 +47,20 @@ export default function BerandaPage() {
     [],
   );
 
-  const officers = users.data
+  const officers = (demo ? demo.users : users.data)
     .filter((u) => u.role === "OFFICER" && u.status === "ACTIVE")
     .sort((a, b) => a.divisi.localeCompare(b.divisi) || a.nama.localeCompare(b.nama));
-  const waiting = users.data.filter((u) => u.status === "PENDING");
-  const sos = incidents.data.filter((i) => i.priority === "SOS");
+  const waiting = demo ? [] : users.data.filter((u) => u.status === "PENDING");
+  const activeIncidents = demo ? demo.incidents.filter((i) => !i.resolved) : incidents.data;
+  const activeReports = demo ? demo.executions : reports.data;
+  const activeAttendance = demo ? demo.attendance : attendance.data;
+  const activePoints = demo ? demo.checkpoints : checkpoints.data;
+  const activePendingCount = demo
+    ? demo.executions.filter((e) => e.verificationStatus === "PENDING").length
+    : pending.data.length;
+  const sos = activeIncidents.filter((i) => i.priority === "SOS");
   const all = [users, checkpoints, attendance, reports, pending, incidents];
-  const loading = all.some((c) => c.loading);
+  const loading = demo ? false : all.some((c) => c.loading);
 
   useEffect(() => {
     if (!loading) setUpdatedAt(new Date());
@@ -81,11 +92,11 @@ export default function BerandaPage() {
       updatedAt={updatedAt}
       loading={loading}
       officers={officers}
-      points={checkpoints.data}
-      reports={reports.data}
-      attendance={attendance.data}
-      incidents={incidents.data}
-      pendingCount={pending.data.length}
+      points={activePoints}
+      reports={activeReports}
+      attendance={activeAttendance}
+      incidents={activeIncidents}
+      pendingCount={activePendingCount}
       newOfficers={newOfficers}
       alerts={
         <>

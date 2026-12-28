@@ -2,7 +2,9 @@ import { useMemo, useState, type FormEvent } from "react";
 import { addDoc, collection, deleteDoc, doc, limit, orderBy, query, serverTimestamp } from "firebase/firestore";
 import { db } from "../lib/firebase";
 import { useAuth } from "../lib/AuthContext";
+import { useDemoMode } from "../lib/demoMode";
 import { useCollection } from "../lib/hooks/useCollection";
+import { getDemoData } from "../data/dummyData";
 import { COLLECTIONS, type BroadcastNotificationDoc, type BroadcastTarget } from "../lib/types";
 import { errorText } from "../lib/errors";
 import { formatDateTime, toDateKey } from "../utils/date";
@@ -42,11 +44,15 @@ function SummaryCard({
 
 export default function PengumumanPage() {
   const { firebaseUser, profile, role } = useAuth();
+  const [demoMode] = useDemoMode();
   const today = toDateKey();
-  const { data, loading, error } = useCollection<BroadcastNotificationDoc>(
+  const demo = useMemo(() => (demoMode ? getDemoData(today) : null), [demoMode, today]);
+  const { data: liveData, loading: liveLoading, error } = useCollection<BroadcastNotificationDoc>(
     () => query(collection(db, COLLECTIONS.broadcastNotifications), orderBy("createdAt", "desc"), limit(50)),
     [],
   );
+  const data = demo ? demo.broadcasts : liveData;
+  const loading = demo ? false : liveLoading;
 
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
@@ -349,7 +355,7 @@ export default function PengumumanPage() {
                       </span>
                     </div>
 
-                    {role === "MANAGER" && (
+                    {role === "MANAGER" && !demo && (
                       <button
                         type="button"
                         onClick={() => setConfirmDeleteId(b.id)}

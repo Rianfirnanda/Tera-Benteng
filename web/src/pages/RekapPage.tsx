@@ -1,7 +1,9 @@
 import { useMemo, useState } from "react";
 import { collection, query, where } from "firebase/firestore";
 import { db } from "../lib/firebase";
+import { useDemoMode } from "../lib/demoMode";
 import { useCollection } from "../lib/hooks/useCollection";
+import { getDemoData } from "../data/dummyData";
 import {
   COLLECTIONS,
   type AttendanceLogDoc,
@@ -41,6 +43,8 @@ const TREND_SERIES = [
 
 export default function RekapPage() {
   const today = toDateKey();
+  const [demoMode] = useDemoMode();
+  const demo = useMemo(() => (demoMode ? getDemoData(today) : null), [demoMode, today]);
   const [month, setMonth] = useState(today.slice(0, 7));
   const [division, setDivision] = useState<"ALL" | Division>("ALL");
   const [nonce, setNonce] = useState(0);
@@ -69,28 +73,34 @@ export default function RekapPage() {
   );
 
   const all = [officers, attendance, executions, shifts, incidents];
-  const loading = all.some((c) => c.loading);
+  const loading = demo ? false : all.some((c) => c.loading);
+
+  const srcOfficers = demo ? demo.users.filter((u) => u.role === "OFFICER" && u.status === "ACTIVE") : officers.data;
+  const srcAttendance = demo ? demo.attendance : attendance.data;
+  const srcExecutions = demo ? demo.executions : executions.data;
+  const srcShifts = demo ? demo.shifts : shifts.data;
+  const srcIncidents = demo ? demo.incidents : incidents.data;
 
   const rows = useMemo(
     () =>
       officerRows({
-        officers: officers.data.filter((o) => division === "ALL" || o.divisi === division),
-        attendance: attendance.data,
-        executions: executions.data,
-        incidents: incidents.data,
-        shifts: shifts.data,
+        officers: srcOfficers.filter((o) => division === "ALL" || o.divisi === division),
+        attendance: srcAttendance,
+        executions: srcExecutions,
+        incidents: srcIncidents,
+        shifts: srcShifts,
         start,
         end,
       }),
-    [officers.data, attendance.data, executions.data, incidents.data, shifts.data, division, start, end],
+    [srcOfficers, srcAttendance, srcExecutions, srcIncidents, srcShifts, division, start, end],
   );
 
   const scopedExecs = useMemo(
-    () => executions.data.filter((e) => division === "ALL" || e.division === division).sort((a, b) => millis(b.createdAt) - millis(a.createdAt)),
-    [executions.data, division],
+    () => srcExecutions.filter((e) => division === "ALL" || e.division === division).sort((a, b) => millis(b.createdAt) - millis(a.createdAt)),
+    [srcExecutions, division],
   );
 
-  const hasLiveData = rows.length > 0 && (scopedExecs.length > 0 || attendance.data.length > 0);
+  const hasLiveData = !demo && rows.length > 0 && (scopedExecs.length > 0 || attendance.data.length > 0);
 
   // Hitung 4 komponen KPI (Kehadiran 25%, Kepatuhan SOP 35%, Kualitas 25%, Respons 15%)
   const totPresent = rows.reduce((s, r) => s + r.present, 0);
