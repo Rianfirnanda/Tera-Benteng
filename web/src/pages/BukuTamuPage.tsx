@@ -1,97 +1,505 @@
-import { useState } from "react";
-import { collection, limit, orderBy, query } from "firebase/firestore";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { addDoc, collection, limit, orderBy, query, serverTimestamp } from "firebase/firestore";
 import { db } from "../lib/firebase";
+import { useAuth } from "../lib/AuthContext";
+import { useTheme } from "../lib/theme";
 import { useCollection } from "../lib/hooks/useCollection";
-import { COLLECTIONS, type GuestLogDoc, type WithId } from "../lib/types";
+import { COLLECTIONS, type GuestLogDoc, type GuestStatus, type WithId } from "../lib/types";
+import { errorText } from "../lib/errors";
 import { downloadCsv } from "../utils/csv";
 import { clock, formatDateKey, toDateKey } from "../utils/date";
-import { ColNumbers, Empty, Modal, Notice, PageHeader, Photo, SkeletonRows, Source, StatusChip } from "../components/ui";
+import Icon, { type IconName } from "../components/Icon";
+import { Empty, Modal, Notice, Photo, SkeletonRows } from "../components/ui";
 
 const dayOf = (g: GuestLogDoc) => toDateKey(g.createdAt?.toDate?.() ?? new Date());
 
+function SummaryCard({
+  label,
+  value,
+  sub,
+  icon,
+  iconBg,
+  cardClass,
+}: {
+  label: string;
+  value: string;
+  sub: string;
+  icon: IconName;
+  iconBg: string;
+  cardClass: string;
+}) {
+  return (
+    <div className={`flex items-center gap-3.5 rounded-xl border p-4 shadow-sm ${cardClass}`}>
+      <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-xl text-white shadow-sm ${iconBg}`}>
+        <Icon name={icon} size={24} />
+      </span>
+      <div className="min-w-0">
+        <div className="text-[13px] font-semibold text-ink/80">{label}</div>
+        <div className="mt-0.5 font-head text-[23px] font-bold leading-7 tabular-nums text-shell">{value}</div>
+        <div className="mt-0.5 truncate text-[12px] text-muted">{sub}</div>
+      </div>
+    </div>
+  );
+}
+
 export default function BukuTamuPage() {
+  const { firebaseUser, profile } = useAuth();
+  const [theme] = useTheme();
+  const today = toDateKey();
+
   const { data, loading, error } = useCollection<GuestLogDoc>(
     () => query(collection(db, COLLECTIONS.guestLogs), orderBy("createdAt", "desc"), limit(1000)),
     [],
   );
+
   const [search, setSearch] = useState("");
   const [date, setDate] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"ALL" | GuestStatus>("ALL");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
   const [photo, setPhoto] = useState<WithId<GuestLogDoc> | null>(null);
-  const q = search.trim().toLowerCase();
-  const list = data.filter(
-    (g) => (!date || dayOf(g) === date) && `${g.visitorName} ${g.originAndPurpose} ${g.badgeNumber}`.toLowerCase().includes(q),
-  );
-  const inside = data.filter((g) => g.status === "INSIDE").length;
+
+  // Modal Catat Tamu Baru
+  const [createOpen, setCreateOpen] = useState(false);
+  const [visitorName, setVisitorName] = useState("");
+  const [originAndPurpose, setOriginAndPurpose] = useState("");
+  const [badgeNumber, setBadgeNumber] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [formError, setFormError] = useState<string | null>(null);
+
+  useEffect(() => {
+    setPage(1);
+  }, [search, date, statusFilter, pageSize]);
+
+  const list = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return data.filter((g) => {
+      if (date && dayOf(g) !== date) return false;
+      if (statusFilter !== "ALL" && g.status !== statusFilter) return false;
+      if (q && !`${g.visitorName} ${g.originAndPurpose} ${g.badgeNumber}`.toLowerCase().includes(q)) return false;
+      return true;
+    });
+  }, [data, search, date, statusFilter]);
+
+  // Ringkasan 4 kartu
+  const scopedDateData = useMemo(() => (date ? data.filter((g) => dayOf(g) === date) : data), [data, date]);
+  const totalCount = scopedDateData.length;
+  const insideCount = scopedDateData.filter((g) => g.status === "INSIDE").length;
+  const outCount = scopedDateData.filter((g) => g.status === "OUT").length;
+  const todayCount = data.filter((g) => dayOf(g) === today).length;
+
+  const totalItems = list.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / pageSize));
+  const safePage = Math.min(page, totalPages);
+  const startIdx = (safePage - 1) * pageSize;
+  const pagedList = list.slice(startIdx, startIdx + pageSize);
+  const showFrom = totalItems === 0 ? 0 : startIdx + 1;
+  const showTo = Math.min(startIdx + pageSize, totalItems);
+
+  const pageNumbers = useMemo(() => {
+    const maxButtons = 5;
+    let start = Math.max(1, safePage - Math.floor(maxButtons / 2));
+    const end = Math.min(totalPages, start + maxButtons - 1);
+    start = Math.max(1, end - maxButtons + 1);
+    return Array.from({ length: end - start + 1 }, (_, i) => start + i);
+  }, [safePage, totalPages]);
+
+  const hasFilter = search.trim() !== "" || date !== "" || statusFilter !== "ALL";
+
+  async function handleCreateGuest(e: FormEvent) {
+    e.preventDefault();
+    if (!firebaseUser || saving) return;
+    if (visitorName.trim().length < 2 || originAndPurpose.trim().length < 2) {
+      setFormError("Nama tamu dan instansi/keperluan wajib diisi.");
+      return;
+    }
+    setSaving(true);
+    setFormError(null);
+    setNotice(null);
+    try {
+      const nowWib = new Date().toLocaleTimeString("en-GB", {
+        timeZone: "Asia/Jakarta",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false,
+      });
+      await addDoc(collection(db, COLLECTIONS.guestLogs), {
+        createdByUid: firebaseUser.uid,
+        officerName: profile?.nama || firebaseUser.displayName || "Admin BPS",
+        visitorName: visitorName.trim(),
+        originAndPurpose: originAndPurpose.trim(),
+        badgeNumber: badgeNumber.trim() || "-",
+        checkInTime: `${nowWib} WIB`,
+        status: "INSIDE",
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      setCreateOpen(false);
+      setVisitorName("");
+      setOriginAndPurpose("");
+      setBadgeNumber("");
+      setNotice("Data kunjungan tamu berhasil dicatat.");
+    } catch (err) {
+      setFormError(errorText(err, "Gagal mencatat data tamu."));
+    } finally {
+      setSaving(false);
+    }
+  }
 
   return (
-    <div className="space-y-4">
-      <PageHeader title="Buku tamu">
-        <button
-          type="button" className="btn-secondary btn-sm" disabled={list.length === 0}
-          onClick={() =>
-            downloadCsv(`buku-tamu-${date || toDateKey()}.csv`, [
-              ["Tanggal", "Nama", "Instansi / keperluan", "No. kartu", "Masuk", "Keluar", "Dicatat oleh"],
-              ...list.map((g) => [dayOf(g), g.visitorName, g.originAndPurpose, g.badgeNumber, g.checkInTime, g.checkOutTime ?? "", g.officerName]),
-            ])
-          }
-        >
-          Unduh Excel
-        </button>
-      </PageHeader>
-      <div className="flex flex-wrap items-center gap-3">
-        <input type="search" aria-label="Cari tamu" placeholder="Cari nama atau instansi" value={search} onChange={(e) => setSearch(e.target.value)} className="input sm:!w-72" />
-        <input type="date" aria-label="Tanggal" value={date} onChange={(e) => setDate(e.target.value)} className="input !w-auto" />
-        {date && (
-          <button type="button" onClick={() => setDate("")} className="btn-secondary btn-sm">
-            Reset tanggal
+    <div className="space-y-4 @2xl:space-y-5">
+      {/* Bar Judul */}
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-shell text-white shadow-sm">
+            <Icon name="book" size={24} />
+          </span>
+          <div className="min-w-0">
+            <h1>Buku Tamu</h1>
+            <p className="mt-0.5 text-sm text-muted">
+              Pencatatan kunjungan, identitas, dan waktu keluar-masuk tamu kantor BPS
+            </p>
+          </div>
+        </div>
+
+        <div className="no-print flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={list.length === 0}
+            onClick={() =>
+              downloadCsv(`buku-tamu-${date || toDateKey()}.csv`, [
+                ["Tanggal", "Nama", "Instansi / keperluan", "No. kartu", "Masuk", "Keluar", "Status", "Dicatat oleh"],
+                ...list.map((g) => [
+                  dayOf(g),
+                  g.visitorName,
+                  g.originAndPurpose,
+                  g.badgeNumber,
+                  g.checkInTime,
+                  g.checkOutTime ?? "",
+                  g.status === "INSIDE" ? "Masih di Dalam" : "Sudah Keluar",
+                  g.officerName,
+                ]),
+              ])
+            }
+            className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-lg bg-primary px-4 text-[14px] font-semibold text-white shadow-sm hover:bg-shell disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Icon name="download" size={18} />
+            <span>Unduh Excel</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setCreateOpen(true)}
+            className="inline-flex min-h-[44px] cursor-pointer items-center gap-1.5 rounded-lg bg-success px-4 text-[14px] font-semibold text-white shadow-sm hover:bg-success-text"
+          >
+            <Icon name="plus" size={18} />
+            <span>Catat Tamu</span>
+          </button>
+        </div>
+      </div>
+
+      {error && <Notice tone="warning">Data buku tamu gagal dimuat. Muat ulang halaman.</Notice>}
+      {notice && <Notice tone="success">{notice}</Notice>}
+
+      {/* 4 Kartu Ringkasan Gradien */}
+      <div className="grid grid-cols-1 gap-3 @xl:grid-cols-2 @5xl:grid-cols-4 @5xl:gap-4">
+        <SummaryCard
+          label="Total Tamu"
+          value={`${totalCount} orang`}
+          sub={date ? `Tanggal ${formatDateKey(date, { weekday: undefined })}` : "Seluruh catatan tersimpan"}
+          icon="people"
+          iconBg="bg-[#1D63B8]"
+          cardClass="border-[#C9DCF2] bg-gradient-to-br from-[#F3F8FE] to-[#E2EEFC]"
+        />
+        <SummaryCard
+          label="Masih di Dalam"
+          value={`${insideCount} orang`}
+          sub="Belum check-out dari kantor"
+          icon="schedule"
+          iconBg="bg-warning"
+          cardClass="border-[#F5DDA7] bg-gradient-to-br from-[#FFFDF5] to-[#FEF3D8]"
+        />
+        <SummaryCard
+          label="Sudah Keluar"
+          value={`${outCount} orang`}
+          sub="Kunjungan telah selesai"
+          icon="tick"
+          iconBg="bg-success"
+          cardClass="border-[#C3E8D8] bg-gradient-to-br from-[#F2FBF7] to-[#E1F5EC]"
+        />
+        <SummaryCard
+          label="Tamu Hari Ini"
+          value={`${todayCount} orang`}
+          sub={formatDateKey(today, { year: "numeric" })}
+          icon="calendar"
+          iconBg="bg-[#7C3AED]"
+          cardClass="border-[#DDD6FE] bg-gradient-to-br from-[#F9F7FF] to-[#EDE9FE]"
+        />
+      </div>
+
+      {/* Bar Filter */}
+      <div className="panel no-print flex flex-wrap items-end gap-2.5 rounded-lg p-3">
+        <div className="relative min-w-[220px] flex-[1.5]">
+          <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted">
+            <Icon name="search" size={18} />
+          </span>
+          <input
+            type="search"
+            aria-label="Cari nama atau instansi tamu"
+            placeholder="Cari nama atau instansi..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="input !min-h-[42px] pl-9 text-[14px]"
+          />
+        </div>
+
+        <label className="min-w-[155px] flex-1 @4xl:flex-none">
+          <span className="mb-0.5 block text-[12px] font-medium text-muted">Tanggal</span>
+          <input
+            type="date"
+            aria-label="Filter tanggal kunjungan"
+            value={date}
+            max={today}
+            onChange={(e) => setDate(e.target.value)}
+            className="input !min-h-[42px] py-1.5 text-[14px] tabular-nums"
+          />
+        </label>
+
+        <label className="min-w-[160px] flex-1 @4xl:flex-none">
+          <span className="mb-0.5 block text-[12px] font-medium text-muted">Status</span>
+          <select
+            aria-label="Filter status tamu"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value as "ALL" | GuestStatus)}
+            className="input !min-h-[42px] py-1.5 text-[14px]"
+          >
+            <option value="ALL">Semua Status</option>
+            <option value="INSIDE">Masih di Dalam</option>
+            <option value="OUT">Sudah Keluar</option>
+          </select>
+        </label>
+
+        {hasFilter && (
+          <button
+            type="button"
+            onClick={() => {
+              setSearch("");
+              setDate("");
+              setStatusFilter("ALL");
+            }}
+            className="inline-flex min-h-[42px] cursor-pointer items-center justify-center rounded border border-outline bg-surface px-3.5 text-[13.5px] font-semibold text-muted hover:bg-surface-2 hover:text-ink"
+          >
+            Reset
           </button>
         )}
-        <span className="text-sm text-muted tabular-nums">{inside} tamu masih di dalam</span>
       </div>
-      {error && <Notice tone="warning">Data gagal dimuat. Muat ulang halaman.</Notice>}
-      <div tabIndex={0} role="region" aria-label="Tabel buku tamu" className="panel overflow-x-auto">
+
+      {/* Tabel Buku Tamu */}
+      <section className="panel overflow-hidden rounded-lg">
         {loading ? (
           <SkeletonRows rows={5} />
+        ) : pagedList.length === 0 ? (
+          <Empty>{hasFilter ? "Tidak ada data tamu yang cocok dengan filter." : "Belum ada catatan kunjungan tamu."}</Empty>
         ) : (
-          <>
-            <table className="table-flat hidden @2xl:table">
-              <caption className="sr-only">Daftar buku tamu</caption>
-              <thead><tr><th scope="col">Tamu</th><th scope="col">Tanggal</th><th scope="col">Masuk</th><th scope="col">Keluar</th><th scope="col">Kartu</th><th scope="col">KTP</th></tr><ColNumbers n={6} /></thead>
+          <div className="overflow-x-auto">
+            <table className="table-flat !text-[13.5px]">
+              <caption className="sr-only">Daftar buku tamu kantor BPS</caption>
+              <thead>
+                <tr className={theme === "tera" ? "bg-shell text-white [&>th]:!border-b-0 [&>th]:!py-3 [&>th]:!font-semibold [&>th]:!text-white" : ""}>
+                  <th scope="col" className="w-12 text-center">No</th>
+                  <th scope="col">Tamu</th>
+                  <th scope="col">Tanggal</th>
+                  <th scope="col">Jam Masuk</th>
+                  <th scope="col">Jam Keluar</th>
+                  <th scope="col">No. Kartu</th>
+                  <th scope="col">Status</th>
+                  <th scope="col" className="text-center">KTP</th>
+                </tr>
+              </thead>
               <tbody>
-                {list.map((g) => (
+                {pagedList.map((g, idx) => (
                   <tr key={g.id}>
-                    <th scope="row"><div className="font-semibold">{g.visitorName}</div><div className="text-xs text-muted">{g.originAndPurpose}</div></th>
-                    <td>{formatDateKey(dayOf(g))}</td>
-                    <td className="tabular-nums">{clock(g.checkInTime)}</td>
-                    <td className="tabular-nums">{g.checkOutTime ? clock(g.checkOutTime) : <StatusChip label="Di dalam" icon="schedule" tone="primary" />}</td>
-                    <td className="tabular-nums">{g.badgeNumber}</td>
-                    <td>{g.idCardPhotoRef ? <button type="button" className="tap text-primary" onClick={() => setPhoto(g)}>Lihat</button> : "–"}</td>
+                    <td className="text-center font-semibold tabular-nums">{startIdx + idx + 1}</td>
+                    <th scope="row" className="!font-semibold">
+                      <div className="text-ink">{g.visitorName}</div>
+                      <div className="text-[12px] font-normal text-muted">{g.originAndPurpose}</div>
+                    </th>
+                    <td className="whitespace-nowrap tabular-nums">{formatDateKey(dayOf(g), { year: "numeric" })}</td>
+                    <td className="whitespace-nowrap font-medium tabular-nums">{clock(g.checkInTime)} WIB</td>
+                    <td className="whitespace-nowrap tabular-nums text-muted">
+                      {g.checkOutTime ? `${clock(g.checkOutTime)} WIB` : "-"}
+                    </td>
+                    <td className="whitespace-nowrap font-semibold tabular-nums text-shell">{g.badgeNumber || "-"}</td>
+                    <td className="whitespace-nowrap">
+                      {g.status === "INSIDE" ? (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-warning-container px-2.5 py-0.5 text-[12px] font-semibold text-warning-text">
+                          <Icon name="schedule" size={13} />
+                          Masih di Dalam
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-success-container px-2.5 py-0.5 text-[12px] font-semibold text-success-text">
+                          <Icon name="check" size={13} />
+                          Sudah Keluar
+                        </span>
+                      )}
+                    </td>
+                    <td className="whitespace-nowrap text-center">
+                      {g.idCardPhotoRef ? (
+                        <button
+                          type="button"
+                          onClick={() => setPhoto(g)}
+                          className="inline-flex min-h-[34px] cursor-pointer items-center gap-1 rounded-md border border-outline bg-surface px-2.5 text-[12.5px] font-semibold text-[#1D63B8] hover:border-primary hover:bg-[#E3EFFC]"
+                        >
+                          <Icon name="eye" size={15} />
+                          Lihat
+                        </button>
+                      ) : (
+                        <span className="text-muted">–</span>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>
-              <tfoot><tr><th scope="row" colSpan={6} className="tabular-nums">Jumlah: {list.length} tamu</th></tr></tfoot>
             </table>
-            <ul className="divide-y divide-outline-variant @2xl:hidden">
-              {list.map((g) => (
-                <li key={g.id} className="row flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <div className="font-semibold">{g.visitorName}</div>
-                    <div className="text-sm">{g.originAndPurpose}</div>
-                    <div className="text-sm text-muted tabular-nums">{formatDateKey(dayOf(g))}, masuk {clock(g.checkInTime)}{g.checkOutTime && `, keluar ${clock(g.checkOutTime)}`}, kartu {g.badgeNumber}</div>
-                  </div>
-                  <div className="flex shrink-0 flex-col items-end gap-2">
-                    {!g.checkOutTime && <StatusChip label="Di dalam" icon="schedule" tone="primary" />}
-                    {g.idCardPhotoRef && <button type="button" className="tap text-primary" onClick={() => setPhoto(g)}>Lihat KTP</button>}
-                  </div>
-                </li>
-              ))}
-            </ul>
-            {list.length === 0 && <Empty>Tidak ada tamu</Empty>}
-          </>
+          </div>
         )}
-        <Source>catatan petugas di pos</Source>
-      </div>
-      {photo && <Modal title={photo.visitorName} onClose={() => setPhoto(null)}><Photo path={photo.idCardPhotoRef} alt="KTP" className="h-72" /></Modal>}
+
+        {/* Footer Pagination */}
+        <div className="no-print flex flex-wrap items-center justify-between gap-3 border-t border-outline-variant bg-surface-2/60 px-4 py-3 text-[13.5px]">
+          <div className="tabular-nums text-muted">
+            Menampilkan <span className="font-semibold text-ink">{showFrom} – {showTo}</span> dari{" "}
+            <span className="font-semibold text-ink">{totalItems}</span> tamu
+          </div>
+
+          <nav aria-label="Navigasi halaman buku tamu" className="flex items-center gap-1">
+            <button
+              type="button"
+              disabled={safePage <= 1}
+              onClick={() => setPage(1)}
+              aria-label="Halaman pertama"
+              className="grid h-8 w-8 cursor-pointer place-items-center rounded border border-outline bg-surface font-semibold disabled:opacity-45"
+            >
+              «
+            </button>
+            <button
+              type="button"
+              disabled={safePage <= 1}
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              aria-label="Halaman sebelumnya"
+              className="grid h-8 w-8 cursor-pointer place-items-center rounded border border-outline bg-surface font-semibold disabled:opacity-45"
+            >
+              ‹
+            </button>
+            {pageNumbers.map((num) => (
+              <button
+                key={num}
+                type="button"
+                aria-current={num === safePage ? "page" : undefined}
+                onClick={() => setPage(num)}
+                className={`grid h-8 min-w-[32px] cursor-pointer place-items-center rounded border px-2 font-semibold tabular-nums ${
+                  num === safePage ? "border-shell bg-shell text-white" : "border-outline bg-surface text-ink"
+                }`}
+              >
+                {num}
+              </button>
+            ))}
+            <button
+              type="button"
+              disabled={safePage >= totalPages}
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              aria-label="Halaman berikutnya"
+              className="grid h-8 w-8 cursor-pointer place-items-center rounded border border-outline bg-surface font-semibold disabled:opacity-45"
+            >
+              ›
+            </button>
+            <button
+              type="button"
+              disabled={safePage >= totalPages}
+              onClick={() => setPage(totalPages)}
+              aria-label="Halaman terakhir"
+              className="grid h-8 w-8 cursor-pointer place-items-center rounded border border-outline bg-surface font-semibold disabled:opacity-45"
+            >
+              »
+            </button>
+          </nav>
+
+          <label className="flex items-center gap-2 text-muted">
+            <select
+              aria-label="Jumlah data per halaman"
+              value={pageSize}
+              onChange={(e) => setPageSize(Number(e.target.value))}
+              className="input !min-h-[34px] !w-auto py-0.5 text-[13px] font-semibold tabular-nums"
+            >
+              {[10, 25, 50].map((n) => (
+                <option key={n} value={n}>
+                  {n} / halaman
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+      </section>
+
+      {/* Modal Pratinjau KTP */}
+      {photo && (
+        <Modal title={`Identitas KTP — ${photo.visitorName}`} onClose={() => setPhoto(null)}>
+          <div className="space-y-2">
+            <p className="text-sm text-muted">
+              {photo.originAndPurpose} &bull; Kartu <strong className="tabular-nums text-ink">{photo.badgeNumber}</strong>
+            </p>
+            <Photo path={photo.idCardPhotoRef} alt={`KTP ${photo.visitorName}`} className="h-72" />
+          </div>
+        </Modal>
+      )}
+
+      {/* Modal Catat Tamu Baru */}
+      {createOpen && (
+        <Modal title="Catat Kunjungan Tamu" onClose={() => setCreateOpen(false)}>
+          <form onSubmit={handleCreateGuest} className="space-y-3.5">
+            <div>
+              <label className="label" htmlFor="g-name">Nama Tamu</label>
+              <input
+                id="g-name"
+                required
+                minLength={2}
+                value={visitorName}
+                onChange={(e) => setVisitorName(e.target.value)}
+                placeholder="Nama lengkap pengunjung"
+                className="input"
+              />
+            </div>
+            <div>
+              <label className="label" htmlFor="g-origin">Instansi &amp; Keperluan</label>
+              <input
+                id="g-origin"
+                required
+                minLength={2}
+                value={originAndPurpose}
+                onChange={(e) => setOriginAndPurpose(e.target.value)}
+                placeholder="Contoh: Dinas Kominfo — Koordinasi Data"
+                className="input"
+              />
+            </div>
+            <div>
+              <label className="label" htmlFor="g-badge">Nomor Kartu Tamu</label>
+              <input
+                id="g-badge"
+                value={badgeNumber}
+                onChange={(e) => setBadgeNumber(e.target.value)}
+                placeholder="Contoh: V-012"
+                className="input tabular-nums"
+              />
+            </div>
+            {formError && <Notice tone="danger">{formError}</Notice>}
+            <div className="flex justify-end gap-2 pt-1">
+              <button type="button" onClick={() => setCreateOpen(false)} className="btn-secondary btn-sm">Batal</button>
+              <button type="submit" disabled={saving} className="btn-primary btn-sm">
+                {saving ? "Menyimpan..." : "Simpan Kunjungan"}
+              </button>
+            </div>
+          </form>
+        </Modal>
+      )}
     </div>
   );
 }
