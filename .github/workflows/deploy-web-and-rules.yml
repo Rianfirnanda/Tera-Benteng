@@ -17,13 +17,14 @@ on:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Jangan memotong pemasangan yang sedang berjalan; yang baru menunggu giliran.
+  cancel-in-progress: false
 
 jobs:
   build-and-deploy:
     name: Build Web Dashboard & Deploy Firebase
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
 
     steps:
       - name: Checkout repository
@@ -84,28 +85,32 @@ jobs:
           printf '%s' "$FIREBASE_SA" > "$SA_FILE"
           export GOOGLE_APPLICATION_CREDENTIALS="$SA_FILE"
 
-          npm install -g firebase-tools
+          npm install -g firebase-tools@16.0.1
           (cd functions && npm ci && npm test)
 
-          FIRESTORE_FAILED=0
-          if ! firebase deploy --project tera-benteng --only firestore:rules,firestore:indexes --non-interactive; then
-            echo "::error::Deploy firestore rules/indexes gagal. Periksa sintaks rules atau role IAM Service Account di Google Cloud."
-            FIRESTORE_FAILED=1
-          fi
+          FAILED=0
+          echo "| Bagian | Hasil |" >> "$GITHUB_STEP_SUMMARY"
+          echo "|---|---|" >> "$GITHUB_STEP_SUMMARY"
+          # Satu bagian gagal tidak menghentikan yang lain, tetapi hasil akhirnya tetap merah.
+          pasang() {
+            local nama="$1"; shift
+            if firebase deploy --project tera-benteng --non-interactive "$@"; then
+              echo "| $nama | Terpasang |" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "| $nama | **GAGAL** |" >> "$GITHUB_STEP_SUMMARY"
+              echo "::error::$nama gagal dipasang. Lihat bagian Izin untuk GitHub di PRODUCTION_SETUP.md."
+              FAILED=1
+            fi
+          }
 
-          if ! firebase deploy --project tera-benteng --only storage --non-interactive; then
-            echo "::warning::Deploy storage rules dilewati karena Service Account belum memiliki izin serviceusage.services.get untuk firebasestorage.googleapis.com. Tambahkan role 'Service Usage Consumer' + 'Firebase Rules Admin' di IAM, atau deploy storage.rules lewat Firebase CLI lokal."
-          fi
-
-          # Notifikasi push. Tidak menggagalkan deploy lain bila izin Service Account belum lengkap.
-          if ! firebase deploy --project tera-benteng --only functions --non-interactive --force; then
-            echo "::error::Cloud Functions gagal di-deploy, notifikasi push BELUM aktif. Lihat bagian Notifikasi Push di PRODUCTION_SETUP.md."
-          fi
-
+          # Aturan lebih dulu, supaya web baru tidak menunggu aturan lama.
+          pasang "Aturan database" --only firestore:rules,firestore:indexes
+          pasang "Aturan foto" --only storage
+          pasang "Notifikasi" --only functions --force
           if [ "$WEB_READY" = "true" ] && [ -d "web/dist" ]; then
-            firebase deploy --project tera-benteng --only hosting --config web/firebase.hosting.json --non-interactive
+            pasang "Web" --only hosting --config web/firebase.hosting.json
+          else
+            echo "| Web | **GAGAL** (secret web belum diisi) |" >> "$GITHUB_STEP_SUMMARY"
+            FAILED=1
           fi
-
-          if [ "$FIRESTORE_FAILED" -ne 0 ]; then
-            exit 1
-          fi
+          exit "$FAILED"

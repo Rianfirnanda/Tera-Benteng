@@ -22,8 +22,12 @@ Pengingat shift di HP petugas tidak memerlukan server.
 
 ### Login dengan kata sandi
 Nyalakan **Authentication > Sign-in method > Email/Password** (bukan Email link). Akun tetap dibuat lewat Google; petugas membuat kata sandinya di Profil.
-Perlu paket **Blaze**. Jika deploy lewat GitHub Actions, Service Account perlu peran: *Cloud Functions Admin*,
-*Service Account User*, *Cloud Build Editor*, *Artifact Registry Administrator*, *Eventarc Admin*, *Service Usage Consumer*, *Firebase Rules Admin*.
+Perlu paket **Blaze**. Pemasangan pertama dijalankan Pemilik; setelah itu GitHub yang memperbarui.
+
+### Izin untuk GitHub
+Setiap push ke `main` memasang aturan database, aturan foto, notifikasi, dan web. Service Account pada secret
+`FIREBASE_SERVICE_ACCOUNT_TERA_BENTENG` (biasanya `firebase-adminsdk-...`) perlu tiga peran di IAM Google Cloud:
+*Firebase Admin*, *Service Account User*, dan *Cloud Scheduler Admin*. Hasil tiap bagian tertulis di ringkasan Actions.
 
 Push tidak sampai kalau aplikasi dimatikan lewat **Paksa berhenti**. Pada HP Xiaomi, Oppo, Vivo, dan Realme, nyalakan **Mulai otomatis** untuk Tera Benteng.
 
