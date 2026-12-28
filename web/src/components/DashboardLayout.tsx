@@ -35,7 +35,7 @@ function showBrowserNotification(title: string, body: string, tag: string) {
 
 /** Letak menu tiap tema terhadap isi halaman. */
 const FRAME = {
-  tera: { Bars: TeraBars, className: "" },
+  tera: { Bars: TeraBars, className: "md:grid md:grid-cols-[auto_minmax(0,1fr)] md:grid-rows-[auto_minmax(0,1fr)]" },
   bps: { Bars: BpsBars, className: "md:flex-row" },
   klasik: { Bars: KlasikBars, className: "md:grid md:grid-cols-[auto_minmax(0,1fr)] md:grid-rows-[auto_minmax(0,1fr)]" },
 };

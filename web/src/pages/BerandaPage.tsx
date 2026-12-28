@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { collection, query, where } from "firebase/firestore";
 import { db } from "../lib/firebase";
@@ -14,11 +15,10 @@ import {
 } from "../lib/types";
 import { clock, formatDateKey, millis, toDateKey } from "../utils/date";
 import BerandaKlasik from "../components/BerandaKlasik";
-import DayTimeline from "../components/DayTimeline";
-import { FortPlan, Seal } from "../components/Fort";
+import BerandaTera from "../components/BerandaTera";
 import Icon from "../components/Icon";
 import PointsTable from "../components/PointsTable";
-import { ColNumbers, Empty, Notice, SkeletonRows, Source, StatusChip, divisionLabel } from "../components/ui";
+import { ColNumbers, Empty, Notice, SkeletonRows, Source, divisionLabel } from "../components/ui";
 
 /** Satu hal yang menunggu keputusan; tidak ditampilkan kalau jumlahnya nol. */
 function Waiting({ count, label, action, to }: { count: number; label: string; action: string; to: string }) {
@@ -35,16 +35,19 @@ function Waiting({ count, label, action, to }: { count: number; label: string; a
 export default function BerandaPage() {
   const { role } = useAuth();
   const [theme] = useTheme();
-  const today = toDateKey();
+  // Periode (default hari ini) dan penanda "Perbarui"; data tetap realtime dari Firestore.
+  const [today, setToday] = useState(toDateKey);
+  const [nonce, setNonce] = useState(0);
+  const [updatedAt, setUpdatedAt] = useState(() => new Date());
   const users = useCollection<UserProfileDoc>(() => collection(db, COLLECTIONS.users), []);
   const checkpoints = useCollection<CheckpointDoc>(() => collection(db, COLLECTIONS.checkpoints), []);
   const attendance = useCollection<AttendanceLogDoc>(
     () => query(collection(db, COLLECTIONS.attendanceLogs), where("dateKey", "==", today)),
-    [today],
+    [today, nonce],
   );
   const reports = useCollection<ExecutionLogDoc>(
     () => query(collection(db, COLLECTIONS.executionLogs), where("dateKey", "==", today)),
-    [today],
+    [today, nonce],
   );
   const pending = useCollection<ExecutionLogDoc>(
     () => query(collection(db, COLLECTIONS.executionLogs), where("verificationStatus", "==", "PENDING")),
@@ -66,6 +69,9 @@ export default function BerandaPage() {
   const sos = incidents.data.filter((i) => i.priority === "SOS");
   const all = [users, checkpoints, attendance, reports, pending, incidents];
   const loading = all.some((c) => c.loading);
+  useEffect(() => {
+    if (!loading) setUpdatedAt(new Date());
+  }, [loading, attendance.data, reports.data, pending.data, incidents.data]);
 
   const here = officers.filter((o) => present.has(o.id)).length;
   const home = officers.filter((o) => present.get(o.id)?.checkOutTimeLabel).length;
@@ -169,79 +175,24 @@ export default function BerandaPage() {
     );
   }
 
-  const left = checkpoints.data.filter((c) => !served.has(c.id)).map((c) => c.title);
-  const total = checkpoints.data.length;
   return (
-    <div className="space-y-4 @2xl:space-y-5">
-      {failed}
-      {alarms}
-      <section className="relative isolate grid overflow-hidden rounded-lg bg-shell text-white @3xl:grid-cols-[minmax(0,1fr)_minmax(320px,400px)]">
-        <FortPlan className="pointer-events-none absolute -right-28 -top-24 -z-10 w-[420px] text-primary @3xl:-top-36 @3xl:left-[30%] @3xl:right-auto @3xl:w-[620px]" />
-        <div className="flex flex-col justify-between gap-6 p-5 @2xl:p-6 @5xl:p-8">
-          <h1 className="!text-lg !font-medium !leading-6 !tracking-normal text-shell-muted">{formatDateKey(today, { weekday: "long", month: "long" })}</h1>
-          <div>
-            <p className="max-w-[15ch] text-[34px] font-semibold leading-[1.08] tracking-[-0.025em] [text-wrap:balance] tabular-nums @2xl:text-[44px] @5xl:text-[56px]">
-              {loading ? "Memuat..." : total === 0 ? "Belum ada titik tugas" : left.length === 0 ? "Semua titik sudah dikerjakan" : `${servedCount} dari ${total} titik sudah dikerjakan`}
-            </p>
-            {!loading && left.length > 0 && left.length < total && (
-              <p className="mt-3 max-w-[60ch] text-shell-muted">Belum: {left.slice(0, 3).join(", ")}{left.length > 3 && ` dan ${left.length - 3} lainnya`}</p>
-            )}
-          </div>
-        </div>
-        <div className="flex flex-col justify-end px-3 pb-4 @2xl:p-5 @3xl:justify-center @3xl:p-6">
-          {tasks.map((t) => (
-            <Link key={t.to} to={t.to} className="group flex min-h-[72px] items-center gap-3 rounded-md px-3 transition-colors duration-150 hover:bg-white/10 focus-visible:-outline-offset-2 focus-visible:outline-white @2xl:px-4">
-              <span className="min-w-[1.05em] text-[40px] font-semibold leading-none tracking-[-0.03em] text-warning tabular-nums">{t.count}</span>
-              <span className="min-w-0 flex-1 leading-5">{t.label}</span>
-              <span className="flex items-center gap-1 whitespace-nowrap font-semibold">
-                {t.action}<Icon name="chevronRight" size={18} />
-              </span>
-            </Link>
-          ))}
-          {nothing && <p className="flex items-center gap-3 px-4 py-5 font-semibold"><Seal kind="done" size={28} />Tidak ada yang menunggu Anda</p>}
-        </div>
-      </section>
-
-      <div className="grid items-start gap-4 @2xl:gap-5 @5xl:grid-cols-[minmax(0,1fr)_344px]">
-        <section className="panel">
-          <div className="panel-title flex flex-wrap items-baseline justify-between gap-x-4">
-            <h2>Kunjungan hari ini</h2>
-            {latest && <p className="text-sm text-muted tabular-nums">Laporan terakhir masuk {clock(latest.timeLabel)}</p>}
-          </div>
-          {loading ? <SkeletonRows rows={6} /> : total === 0 ? noPoints : <DayTimeline points={checkpoints.data} reports={reports.data} />}
-        </section>
-
-        <section className="panel pb-2">
-          <div className="panel-title flex items-baseline justify-between gap-4">
-            <h2>Petugas</h2>
-            {!loading && <p className="text-sm text-muted tabular-nums">{here} dari {officers.length} hadir</p>}
-          </div>
-          {loading ? (
-            <SkeletonRows rows={5} />
-          ) : (
-            <ul className="@xl:grid @xl:grid-cols-2 @5xl:block">
-              {officers.map((o) => {
-                const a = present.get(o.id);
-                return (
-                  <li key={o.id} className="row flex min-h-[60px] items-center justify-between gap-4 !py-2">
-                    <div className="min-w-0">
-                      <div className="font-semibold leading-5">{o.nama}</div>
-                      <div className="text-sm text-muted">{divisionLabel(o.divisi)}</div>
-                    </div>
-                    {a ? (
-                      <div className="shrink-0 text-right tabular-nums">
-                        <div className="font-semibold">{clock(a.checkInTimeLabel)}</div>
-                        <div className="text-sm text-muted">{a.checkOutTimeLabel ? `Pulang ${clock(a.checkOutTimeLabel)}` : "Belum pulang"}</div>
-                      </div>
-                    ) : <StatusChip label="Belum absen" icon="schedule" tone="warning" />}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-          {!loading && officers.length === 0 && <Empty>Belum ada petugas aktif</Empty>}
-        </section>
-      </div>
-    </div>
+    <BerandaTera
+      date={today}
+      onDateChange={setToday}
+      onRefresh={() => {
+        setNonce((n) => n + 1);
+        setUpdatedAt(new Date());
+      }}
+      updatedAt={updatedAt}
+      loading={loading}
+      officers={officers}
+      points={checkpoints.data}
+      reports={reports.data}
+      attendance={attendance.data}
+      incidents={incidents.data}
+      pendingCount={pending.data.length}
+      newOfficers={newOfficers}
+      alerts={<>{failed}{alarms}</>}
+    />
   );
 }

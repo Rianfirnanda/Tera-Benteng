@@ -42,43 +42,45 @@
     --launcher: 11 42 79;
     --shell: 11 42 79;
     --shell-muted: 185 201 221;
+    --gold: 245 189 77;
   }
-  /* Tera: hijau laut tua dan kuning kunyit di atas abu batu. Kuning hanya untuk hal yang menunggu. */
+  /* Tera (utama/default): Brand Guideline TERA_Benteng_Final.pdf — Navy #193F70, Teal #217B91, Emerald #39AD82, Emas #F5BD4D. */
   :root[data-theme="tera"] {
-    --font: "Instrument Sans Variable";
-    --font-head: "Instrument Sans Variable";
-    --radius: 10px;
+    --font: "Inter", "Instrument Sans Variable";
+    --font-head: "Poppins", "Inter", "Instrument Sans Variable";
+    --radius: 8px;
     --radius-md: 12px;
-    --radius-lg: 18px;
+    --radius-lg: 16px;
     --card-border: rgb(var(--outline-variant));
-    --canvas: 235 239 237;
+    --canvas: 243 246 250;
     --surface: 255 255 255;
-    --surface-2: 245 248 246;
-    --surface-high: 224 232 228;
-    --surface-highest: 200 216 208;
-    --ink: 18 30 27;
-    --muted: 82 97 91;
-    --outline: 187 200 194;
-    --outline-variant: 222 230 226;
-    --primary: 13 79 69;
-    --primary-container: 219 234 228;
-    --primary-on: 14 47 41;
-    --secondary: 13 79 69;
-    --secondary-container: 219 234 228;
-    --secondary-on: 14 47 41;
-    --success: 21 116 72;
-    --success-container: 222 242 231;
-    --success-text: 15 92 56;
-    --warning: 244 180 38;
-    --warning-container: 253 242 213;
-    --warning-text: 126 78 0;
-    --danger: 189 43 37;
-    --danger-container: 251 229 226;
-    --danger-text: 158 32 27;
-    --sos: 189 43 37;
-    --launcher: 14 47 41;
-    --shell: 14 47 41;
-    --shell-muted: 172 200 189;
+    --surface-2: 245 248 252;
+    --surface-high: 229 237 245;
+    --surface-highest: 204 218 232;
+    --ink: 20 35 58;
+    --muted: 85 102 126;
+    --outline: 196 209 224;
+    --outline-variant: 224 232 241;
+    --primary: 33 123 145;
+    --primary-container: 223 242 246;
+    --primary-on: 25 63 112;
+    --secondary: 25 63 112;
+    --secondary-container: 226 235 247;
+    --secondary-on: 25 63 112;
+    --success: 57 173 130;
+    --success-container: 227 246 239;
+    --success-text: 27 115 82;
+    --warning: 245 189 77;
+    --warning-container: 254 245 224;
+    --warning-text: 146 96 10;
+    --danger: 214 59 59;
+    --danger-container: 253 233 233;
+    --danger-text: 173 36 36;
+    --sos: 214 59 59;
+    --launcher: 25 63 112;
+    --shell: 25 63 112;
+    --shell-muted: 195 212 232;
+    --gold: 245 189 77;
   }
   /* Klasik: biru BPS, kartu bergaris tipis, status berbentuk kapsul. Nilainya dari rancangan web awal. */
   :root[data-theme="klasik"] {
@@ -134,9 +136,9 @@
     text-wrap: balance;
   }
   [data-theme="tera"] h1 {
-    @apply text-[28px] font-semibold leading-[34px] sm:text-[34px] sm:leading-10;
+    @apply text-[22px] font-semibold leading-7 text-shell sm:text-[24px] sm:leading-8;
     font-stretch: normal;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.015em;
   }
   [data-theme="klasik"] body {
     @apply text-[15px] leading-[22px];
@@ -150,7 +152,7 @@
     @apply font-head text-lg font-bold leading-6;
   }
   [data-theme="tera"] h2 {
-    @apply text-xl font-semibold leading-7;
+    @apply text-[16px] font-semibold leading-6 text-shell sm:text-[17px];
     letter-spacing: -0.01em;
   }
   [data-theme="klasik"] h2 {
@@ -325,7 +327,7 @@ dialog.tb-lightbox::backdrop {
     @apply mb-1 block text-sm font-semibold text-ink;
   }
 
-  /* Status: ikon + teks. */
+  /* Status: ikon + teks (selalu teks + warna, bukan warna saja). */
   .status {
     @apply inline-flex max-w-full shrink-0 items-center gap-1.5 whitespace-nowrap text-sm font-semibold;
   }
@@ -334,6 +336,14 @@ dialog.tb-lightbox::backdrop {
   .status-danger { @apply text-danger-text; }
   .status-primary { @apply text-primary; }
   .status-neutral { @apply text-muted; }
+  [data-theme="tera"] .status {
+    @apply gap-1.5 rounded-full px-2.5 py-0.5 text-[13px] font-semibold leading-5;
+  }
+  [data-theme="tera"] .status-success { @apply bg-success-container text-success-text; }
+  [data-theme="tera"] .status-warning { @apply bg-warning-container text-warning-text; }
+  [data-theme="tera"] .status-danger { @apply bg-danger-container text-danger-text; }
+  [data-theme="tera"] .status-primary { @apply bg-primary-container text-primary-onContainer; }
+  [data-theme="tera"] .status-neutral { @apply bg-surface-2 text-muted; }
 
   /* Pilihan: di HP dibagi rata selebar layar, jadi tidak ada yang tersembunyi. */
   .tabs {

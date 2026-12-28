@@ -4,7 +4,7 @@ import { useTheme } from "../lib/theme";
 import { useAuth } from "../lib/AuthContext";
 import { isFirebaseConfigured } from "../lib/firebase";
 import { FortPlan } from "../components/Fort";
-import { AppLogo, BpsLogo, Notice, Tricolor } from "../components/ui";
+import { AppLogo, BpsLogo, CoBrandLogos, Notice, Tricolor } from "../components/ui";
 
 function GoogleG() {
   return (
@@ -95,10 +95,15 @@ export default function LoginPage() {
         <FortPlan className="absolute left-1/2 top-1/2 w-[max(560px,130%)] -translate-x-1/2 -translate-y-1/2 rotate-[14deg] text-shell-muted/55" />
       </div>
       <div className="flex flex-col justify-between gap-10 p-6 md:p-12 xl:p-16">
-        <div><BpsLogo size={44} /></div>
-        <div className="w-full max-w-[400px]">
-          <h1 className="!text-[44px] !leading-[1.02] !tracking-[-0.035em] text-shell xl:!text-[64px]">Tera Benteng</h1>
-          <p className="mb-8 mt-3 text-lg text-muted">BPS Kabupaten Bengkulu Tengah</p>
+        <div className="flex items-center gap-3">
+          <CoBrandLogos size={40} />
+        </div>
+        <div className="w-full max-w-[420px]">
+          <h1 className="!text-[36px] !leading-[1.08] !tracking-[-0.025em] text-shell xl:!text-[48px]">TERA Benteng</h1>
+          <p className="mt-2 text-sm font-semibold tracking-wide text-primary">
+            Terpadu &bull; Evaluatif &bull; Responsif &bull; Akuntabel
+          </p>
+          <p className="mb-8 mt-2 text-base text-muted">BPS Kabupaten Bengkulu Tengah</p>
           {actions}
         </div>
         <span className="hidden md:block" />

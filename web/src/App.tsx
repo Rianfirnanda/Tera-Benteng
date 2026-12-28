@@ -7,6 +7,7 @@ import { NAV_ITEMS } from "./nav";
 
 const LOAD: Record<string, () => Promise<{ default: ComponentType }>> = {
   "/beranda": () => import("./pages/BerandaPage"),
+  "/monitoring-tugas": () => import("./pages/MonitoringTugasPage"),
   "/laporan-tugas": () => import("./pages/LaporanTugasPage"),
   "/kejadian": () => import("./pages/KejadianPage"),
   "/buku-tamu": () => import("./pages/BukuTamuPage"),

@@ -3,7 +3,7 @@ import { useSyncExternalStore } from "react";
 export type Theme = "tera" | "bps" | "klasik";
 
 const KEY = "tb_theme";
-const BAR_COLOR: Record<Theme, string> = { tera: "#0E2F29", bps: "#0B2A4F", klasik: "#0D3B7A" };
+const BAR_COLOR: Record<Theme, string> = { tera: "#193F70", bps: "#0B2A4F", klasik: "#0D3B7A" };
 const listeners = new Set<() => void>();
 
 const current = (): Theme => {

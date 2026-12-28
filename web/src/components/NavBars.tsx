@@ -1,8 +1,7 @@
-import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
+﻿import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import type { NavItem } from "../nav";
 import { useTheme } from "../lib/theme";
-import { TeraMark } from "./Fort";
 import Icon from "./Icon";
 import { AppLogo, BpsLogo, ConfirmDialog, Tricolor } from "./ui";
 
@@ -314,65 +313,143 @@ export function KlasikBars(props: NavProps) {
   );
 }
 
-/** Tema Tera: menu satu baris di atas, jadi seluruh lebar layar dipakai isi. */
+/** Tema Tera (utama): header navy + sidebar navy 9 menu, mengikuti Brand Guideline TERA Benteng. */
 export function TeraBars(props: NavProps) {
   const { items, badges, name, role } = props;
+  const [open, setOpen] = useState<"waiting" | "help" | "account" | null>(null);
+  const openerRef = useRef<HTMLButtonElement | null>(null);
   const { pathname } = useLocation();
-  const [open, setOpen, openerRef] = useOpenMenu<"manage" | "account">();
   const [confirmLogout, setConfirmLogout] = useState(false);
-  const daily = items.filter((i) => i.group === "Harian");
-  const manage = items.filter((i) => i.group === "Kelola");
-  const link = (i: NavItem) => (
-    <NavLink key={i.path} to={i.path} className={({ isActive }) => `top-link ${isActive ? "top-link-on" : ""}`}>
-      {i.short}<Count n={badges[i.path]} path={i.path} />
+
+  useEffect(() => {
+    setOpen(null);
+  }, [pathname]);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOpen(null);
+        openerRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
+
+  const toggle = (menu: "waiting" | "help" | "account") => (e: MouseEvent<HTMLButtonElement>) => {
+    openerRef.current = e.currentTarget;
+    setOpen(open === menu ? null : menu);
+  };
+  const close = () => {
+    setOpen(null);
+    openerRef.current?.focus();
+  };
+  const main = items.filter((i) => !i.sub);
+  const subs = items.filter((i) => i.sub);
+  const waiting = items.filter((i) => badges[i.path]);
+  const total = waiting.reduce((n, i) => n + badges[i.path]!, 0);
+
+  const link = (i: NavItem, sub = false) => (
+    <NavLink
+      key={i.path}
+      to={i.path}
+      className={({ isActive }) =>
+        `relative flex flex-col items-center justify-center gap-0.5 rounded-md text-[13px] transition-colors duration-150 focus-visible:-outline-offset-2 focus-visible:outline-white lg:flex-row lg:justify-start lg:gap-3 lg:px-3 lg:text-[14.5px] ${
+          sub ? "min-h-[40px] lg:min-h-[38px] lg:pl-10" : "min-h-[56px] lg:min-h-[44px]"
+        } ${
+          isActive
+            ? "bg-primary font-semibold text-white before:absolute before:inset-y-1.5 before:left-0 before:w-1 before:rounded-r before:bg-gold"
+            : "font-medium text-shell-muted hover:bg-white/10 hover:text-white"
+        }`
+      }
+    >
+      <Icon name={i.icon} size={sub ? 16 : 19} />
+      <span className="text-center leading-tight lg:hidden">{i.short}</span>
+      <span className="hidden flex-1 truncate lg:block">{i.label}</span>
+      <span className="absolute right-2 top-1 lg:static"><Count n={badges[i.path]} path={i.path} /></span>
     </NavLink>
   );
+
   return (
     <>
-      <header className="no-print relative z-20 flex min-h-[56px] shrink-0 items-stretch gap-5 border-b border-outline-variant bg-surface px-4 pt-[env(safe-area-inset-top)] md:min-h-[64px] md:px-6 xl:gap-8">
-        <Link to="/beranda" aria-label="Tera Benteng, Beranda" className="flex items-center gap-2.5 text-shell">
-          <TeraMark />
-          <span className="whitespace-nowrap text-lg font-semibold md:hidden lg:block">Tera Benteng</span>
+      <header className="no-print relative z-20 flex shrink-0 items-center gap-3 bg-shell px-3 py-2 pt-[max(8px,env(safe-area-inset-top))] text-white md:col-span-2 md:min-h-[68px] md:px-5">
+        {/* Identitas instansi (BPS) | identitas produk (TERA Benteng) */}
+        <div className="hidden shrink-0 items-center gap-2.5 lg:flex">
+          <span className="inline-flex items-center rounded-md bg-white px-2 py-1.5"><BpsLogo size={32} /></span>
+          <span className="leading-tight">
+            <span className="block text-[13px] font-semibold">Badan Pusat Statistik</span>
+            <span className="block text-[13px] text-shell-muted">Kabupaten Bengkulu Tengah</span>
+          </span>
+        </div>
+        <span aria-hidden="true" className="hidden h-9 w-px shrink-0 bg-white/30 lg:block" />
+        <Link to="/beranda" aria-label="TERA Benteng, Dashboard" className="flex min-h-[44px] min-w-0 items-center gap-2.5 focus-visible:outline-white">
+          <AppLogo size={36} clearSpace />
+          <span className="min-w-0 leading-tight">
+            <span className="block truncate font-head text-[20px] font-bold tracking-tight">TERA Benteng</span>
+            <span className="hidden truncate text-[12.5px] text-shell-muted sm:block">Aplikasi Monitoring Alih Daya</span>
+          </span>
         </Link>
-        <nav aria-label="Menu utama" className="hidden flex-1 items-stretch gap-1 md:flex">
-          {daily.map(link)}
-          <span className="my-5 hidden w-px bg-outline xl:mx-2 xl:block" />
-          <span className="hidden items-stretch gap-1 xl:flex">{manage.map(link)}</span>
-          <span className="relative flex xl:hidden">
-            <button
-              ref={open === "manage" ? openerRef : undefined}
-              type="button"
-              aria-expanded={open === "manage"}
-              onClick={(e) => { openerRef.current = e.currentTarget; setOpen(open === "manage" ? null : "manage"); }}
-              className={`top-link ${manage.some((i) => i.path === pathname) ? "top-link-on" : ""}`}
-            >
-              Kelola<Icon name="chevronDown" size={18} className="-mr-1" />
+        <p className="ml-auto hidden border-l border-white/30 pl-4 text-[13.5px] italic text-shell-muted xl:block">
+          Terpadu &bull; Evaluatif &bull; Responsif &bull; Akuntabel
+        </p>
+
+        <div className="ml-auto flex shrink-0 items-center gap-1.5 md:gap-2.5 xl:ml-2">
+          <div className="relative">
+            <button type="button" aria-label={`Notifikasi: ${total} hal menunggu`} aria-expanded={open === "waiting"} onClick={toggle("waiting")} className="relative grid h-11 w-11 cursor-pointer place-items-center rounded-full hover:bg-white/15 focus-visible:outline-white">
+              <Icon name="bell" size={22} />
+              {total > 0 && <span className="count absolute right-0 top-0 bg-danger text-white">{total}</span>}
             </button>
-            {open === "manage" && (
-              <Popover className="right-0 top-[calc(100%-4px)] lg:left-0 lg:right-auto" onClose={() => { setOpen(null); openerRef.current?.focus(); }}>
-                {manage.map((i) => <MenuLink key={i.path} item={i} badge={badges[i.path]} />)}
+            {open === "waiting" && (
+              <Popover className="right-0 top-[calc(100%+6px)]" onClose={close}>
+                {waiting.map((i) => <MenuLink key={i.path} item={i} badge={badges[i.path]} />)}
+                {total === 0 && <p className="px-4 py-3 text-muted">Tidak ada yang menunggu.</p>}
               </Popover>
             )}
-          </span>
-        </nav>
-        <div className="relative hidden items-center md:flex">
-          <button
-            ref={open === "account" ? openerRef : undefined}
-            type="button"
-            aria-label={`Akun ${name}`}
-            aria-expanded={open === "account"}
-            onClick={(e) => { openerRef.current = e.currentTarget; setOpen(open === "account" ? null : "account"); }}
-            className="grid h-11 w-11 cursor-pointer place-items-center rounded bg-primary-container text-[15px] font-semibold text-primary transition-colors duration-150 hover:bg-surface-highest"
-          >
-            {initials(name)}
-          </button>
-          {open === "account" && (
-            <Popover className="right-0 top-[calc(100%-4px)]" onClose={() => { setOpen(null); openerRef.current?.focus(); }}>
-              <Account name={name} role={role} onRequestLogout={() => { setOpen(null); setConfirmLogout(true); }} />
-            </Popover>
-          )}
+          </div>
+          <div className="relative hidden sm:block">
+            <button type="button" aria-label="Bantuan" aria-expanded={open === "help"} onClick={toggle("help")} className="grid h-11 w-11 cursor-pointer place-items-center rounded-full hover:bg-white/15 focus-visible:outline-white">
+              <Icon name="help" size={22} />
+            </button>
+            {open === "help" && (
+              <Popover className="right-0 top-[calc(100%+6px)]" onClose={close}>
+                <div className="space-y-1 px-4 py-3 text-sm">
+                  <p className="font-semibold">Bantuan TERA Benteng</p>
+                  <p className="text-muted">Hubungi Administrator TERA Benteng di BPS Kabupaten Bengkulu Tengah bila ada kendala akun atau data.</p>
+                </div>
+              </Popover>
+            )}
+          </div>
+          <div className="relative border-l border-white/30 pl-2 md:pl-3">
+            <button type="button" aria-label={`Akun ${name}`} aria-expanded={open === "account"} onClick={toggle("account")} className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-md px-1.5 text-left hover:bg-white/10 focus-visible:outline-white">
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gold text-sm font-bold text-shell">{initials(name)}</span>
+              <span className="hidden max-w-[170px] leading-tight md:block">
+                <span className="block truncate text-[14px] font-semibold">{name}</span>
+                <span className="block text-[12.5px] text-shell-muted">{role}</span>
+              </span>
+              <Icon name="chevronDown" size={18} className="hidden md:block" />
+            </button>
+            {open === "account" && (
+              <Popover className="right-0 top-[calc(100%+6px)]" onClose={close}>
+                <Account name={name} role={role} onRequestLogout={() => { setOpen(null); setConfirmLogout(true); }} />
+              </Popover>
+            )}
+          </div>
         </div>
       </header>
+
+      <aside className="no-print hidden w-[84px] shrink-0 flex-col overflow-y-auto bg-shell text-white md:flex lg:w-[236px]">
+        <nav aria-label="Menu utama" className="flex-1 space-y-1 px-1.5 py-3 lg:px-3">
+          {main.map((i) => link(i))}
+          {subs.length > 0 && (
+            <div className="mt-1 space-y-0.5 border-t border-white/15 pt-2">
+              <p className="hidden px-3 pb-1 text-[11.5px] font-semibold uppercase tracking-wider text-shell-muted/80 lg:block">Lainnya</p>
+              {subs.map((i) => link(i, true))}
+            </div>
+          )}
+        </nav>
+        <p className="hidden px-4 pb-4 pt-2 text-[12px] leading-snug text-shell-muted lg:block">BPS Kabupaten Bengkulu Tengah</p>
+      </aside>
+
       <PhoneNav {...props} />
       {confirmLogout && (
         <ConfirmDialog
