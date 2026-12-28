@@ -313,7 +313,100 @@ export function KlasikBars(props: NavProps) {
   );
 }
 
-/** Tema Tera (utama): header navy + sidebar navy 9 menu, mengikuti Brand Guideline TERA Benteng. */
+/** Dekorasi bawah sidebar tema Tera: aksen lengkung kuning-emas + foto gedung BPS Kab. Bengkulu Tengah (/bps-building.jpg) dengan fallback ilustrasi SVG. */
+function SidebarBuildingCard() {
+  const [imgFailed, setImgFailed] = useState(false);
+  return (
+    <div className="relative mt-auto hidden shrink-0 overflow-hidden pt-5 lg:block">
+      {/* Lengkung aksen kuning-emas */}
+      <svg
+        viewBox="0 0 240 40"
+        preserveAspectRatio="none"
+        aria-hidden="true"
+        className="pointer-events-none relative z-10 -mb-5 block h-9 w-full"
+      >
+        <path
+          d="M0,34 Q95,4 240,14 L240,40 L0,40 Z"
+          fill="#F5BD4D"
+        />
+        <path
+          d="M0,40 Q105,14 240,24 L240,40 L0,40 Z"
+          fill="#1B4D7E"
+          fillOpacity="0.22"
+        />
+      </svg>
+      <div className="relative h-[132px] w-full overflow-hidden bg-gradient-to-b from-[#B9DBF5] via-[#DCEEFB] to-[#C8DFC8]">
+        {!imgFailed ? (
+          <img
+            src="/bps-building.jpg"
+            alt="Gedung Kantor BPS Kabupaten Bengkulu Tengah"
+            onError={() => setImgFailed(true)}
+            className="h-full w-full object-cover"
+          />
+        ) : (
+          <svg
+            viewBox="0 0 240 132"
+            role="img"
+            aria-label="Ilustrasi Gedung Kantor BPS Kabupaten Bengkulu Tengah"
+            className="h-full w-full"
+          >
+            <defs>
+              <linearGradient id="bpsSky" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor="#8CC4ED" />
+                <stop offset="70%" stopColor="#DDF0FC" />
+                <stop offset="100%" stopColor="#F2F8FD" />
+              </linearGradient>
+              <linearGradient id="bpsFacade" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stopColor="#FFFFFF" />
+                <stop offset="100%" stopColor="#D7E4F2" />
+              </linearGradient>
+            </defs>
+            <rect width="240" height="132" fill="url(#bpsSky)" />
+            {/* Awan lembut */}
+            <ellipse cx="48" cy="28" rx="28" ry="8" fill="#FFFFFF" fillOpacity="0.7" />
+            <ellipse cx="185" cy="24" rx="34" ry="9" fill="#FFFFFF" fillOpacity="0.6" />
+            {/* Halaman & jalan */}
+            <rect x="0" y="106" width="240" height="26" fill="#B8C7D6" />
+            <path d="M0,106 Q60,100 120,108 L120,132 L0,132 Z" fill="#5CA35C" />
+            {/* Tiang & Bendera Merah Putih */}
+            <rect x="44" y="34" width="2.5" height="76" fill="#E2E8F0" />
+            <path d="M46.5,36 Q57,33 67,38 L67,45 Q57,41 46.5,44 Z" fill="#D63B3B" />
+            <path d="M46.5,44 Q57,41 67,45 L67,52 Q57,48 46.5,51 Z" fill="#FFFFFF" />
+            {/* Gedung utama BPS */}
+            <polygon points="88,46 196,26 196,112 88,112" fill="url(#bpsFacade)" stroke="#9BB5D1" strokeWidth="1" />
+            <polygon points="196,26 232,38 232,112 196,112" fill="#BDD0E4" stroke="#9BB5D1" strokeWidth="1" />
+            {/* Atap & aksen Navy */}
+            <polygon points="84,46 196,22 236,36 232,42 196,30 88,51" fill="#193F70" />
+            {/* Kaca jendela */}
+            <rect x="102" y="56" width="22" height="14" rx="1" fill="#217B91" fillOpacity="0.75" />
+            <rect x="130" y="51" width="24" height="15" rx="1" fill="#217B91" fillOpacity="0.75" />
+            <rect x="160" y="45" width="24" height="16" rx="1" fill="#217B91" fillOpacity="0.75" />
+            <rect x="102" y="76" width="22" height="14" rx="1" fill="#193F70" fillOpacity="0.75" />
+            <rect x="130" y="73" width="24" height="15" rx="1" fill="#193F70" fillOpacity="0.75" />
+            <rect x="160" y="69" width="24" height="16" rx="1" fill="#193F70" fillOpacity="0.75" />
+            {/* Pintu masuk & kanopi */}
+            <rect x="128" y="94" width="32" height="18" fill="#193F70" />
+            <rect x="122" y="91" width="44" height="4" fill="#F5BD4D" />
+            {/* Logo tiga warna BPS di fasad */}
+            <circle cx="214" cy="60" r="8" fill="#FFFFFF" fillOpacity="0.9" />
+            <path d="M209,58 Q214,54 219,58" stroke="#0093DD" strokeWidth="2.2" fill="none" />
+            <path d="M209,61 Q214,57 219,61" stroke="#68B92E" strokeWidth="2.2" fill="none" />
+            <path d="M209,64 Q214,60 219,64" stroke="#EB891B" strokeWidth="2.2" fill="none" />
+            {/* Pohon & taman */}
+            <circle cx="22" cy="96" r="14" fill="#39AD82" />
+            <circle cx="36" cy="102" r="10" fill="#2E8E68" />
+            <circle cx="78" cy="103" r="9" fill="#39AD82" />
+          </svg>
+        )}
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#0F2C59]/90 via-[#0F2C59]/45 to-transparent px-3 pb-2 pt-5">
+          <p className="text-[11px] font-semibold leading-tight text-white">BPS Kabupaten Bengkulu Tengah</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Tema Tera (utama): header gradasi navy-teal + sidebar navy 9 menu + gedung BPS di bawah. */
 export function TeraBars(props: NavProps) {
   const { items, badges, name, role } = props;
   const [open, setOpen] = useState<"waiting" | "help" | "account" | null>(null);
@@ -349,55 +442,85 @@ export function TeraBars(props: NavProps) {
   const waiting = items.filter((i) => badges[i.path]);
   const total = waiting.reduce((n, i) => n + badges[i.path]!, 0);
 
-  const link = (i: NavItem, sub = false) => (
-    <NavLink
-      key={i.path}
-      to={i.path}
-      className={({ isActive }) =>
-        `relative flex flex-col items-center justify-center gap-0.5 rounded-md text-[13px] transition-colors duration-150 focus-visible:-outline-offset-2 focus-visible:outline-white lg:flex-row lg:justify-start lg:gap-3 lg:px-3 lg:text-[14.5px] ${
-          sub ? "min-h-[40px] lg:min-h-[38px] lg:pl-10" : "min-h-[56px] lg:min-h-[44px]"
-        } ${
-          isActive
-            ? "bg-primary font-semibold text-white before:absolute before:inset-y-1.5 before:left-0 before:w-1 before:rounded-r before:bg-gold"
-            : "font-medium text-shell-muted hover:bg-white/10 hover:text-white"
-        }`
-      }
-    >
-      <Icon name={i.icon} size={sub ? 16 : 19} />
-      <span className="text-center leading-tight lg:hidden">{i.short}</span>
-      <span className="hidden flex-1 truncate lg:block">{i.label}</span>
-      <span className="absolute right-2 top-1 lg:static"><Count n={badges[i.path]} path={i.path} /></span>
-    </NavLink>
-  );
+  const link = (i: NavItem, sub = false) => {
+    const n = badges[i.path];
+    return (
+      <NavLink
+        key={i.path}
+        to={i.path}
+        className={({ isActive }) =>
+          `relative flex flex-col items-center justify-center gap-0.5 rounded-lg text-[13px] transition-all duration-150 focus-visible:-outline-offset-2 focus-visible:outline-white lg:flex-row lg:justify-start lg:gap-3 lg:px-3 lg:text-[14px] ${
+            sub ? "min-h-[38px] lg:min-h-[36px] lg:pl-9" : "min-h-[54px] lg:min-h-[42px]"
+          } ${
+            isActive
+              ? "bg-gradient-to-r from-[#1D8FA3] to-[#2BB5C4] font-semibold text-white shadow-[0_0_16px_rgba(43,181,196,0.5)] ring-1 ring-[#67E8F9]/60 before:absolute before:inset-y-1.5 before:left-0 before:w-1 before:rounded-r before:bg-gold"
+              : "font-medium text-shell-muted hover:bg-white/10 hover:text-white"
+          }`
+        }
+      >
+        <Icon name={i.icon} size={sub ? 16 : 19} />
+        <span className="text-center leading-tight lg:hidden">{i.short}</span>
+        <span className="hidden flex-1 truncate lg:block">{i.label}</span>
+        {!!n && (
+          <span
+            aria-label={i.path === "/kejadian" ? `${n} insiden aktif` : `${n} menunggu audit`}
+            className="absolute right-2 top-1 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-danger px-1.5 text-[11.5px] font-bold leading-none tabular-nums text-white shadow-sm lg:static"
+          >
+            {n}
+          </span>
+        )}
+      </NavLink>
+    );
+  };
 
   return (
     <>
-      <header className="no-print relative z-20 flex shrink-0 items-center gap-3 bg-shell px-3 py-2 pt-[max(8px,env(safe-area-inset-top))] text-white md:col-span-2 md:min-h-[68px] md:px-5">
-        {/* Identitas instansi (BPS) | identitas produk (TERA Benteng) */}
+      <header className="no-print relative z-20 flex shrink-0 items-center gap-3 border-b-2 border-[#38BDF8]/80 bg-gradient-to-r from-[#0F2C59] via-[#193F70] to-[#1C6B82] px-3 py-2 pt-[max(8px,env(safe-area-inset-top))] text-white shadow-sm md:col-span-2 md:min-h-[68px] md:px-5">
+        {/* Identitas instansi (BPS) */}
         <div className="hidden shrink-0 items-center gap-2.5 lg:flex">
-          <span className="inline-flex items-center rounded-md bg-white px-2 py-1.5"><BpsLogo size={32} /></span>
+          <span className="inline-flex items-center rounded-md bg-white/95 px-2 py-1 shadow-sm">
+            <BpsLogo size={32} />
+          </span>
           <span className="leading-tight">
-            <span className="block text-[13px] font-semibold">Badan Pusat Statistik</span>
-            <span className="block text-[13px] text-shell-muted">Kabupaten Bengkulu Tengah</span>
+            <span className="block text-[13.5px] font-bold tracking-tight text-white">Badan Pusat Statistik</span>
+            <span className="block text-[12.5px] font-medium text-white/85">Kabupaten Bengkulu Tengah</span>
           </span>
         </div>
         <span aria-hidden="true" className="hidden h-9 w-px shrink-0 bg-white/30 lg:block" />
+
+        {/* Identitas produk (TERA Benteng) */}
         <Link to="/beranda" aria-label="TERA Benteng, Dashboard" className="flex min-h-[44px] min-w-0 items-center gap-2.5 focus-visible:outline-white">
           <AppLogo size={36} clearSpace />
           <span className="min-w-0 leading-tight">
-            <span className="block truncate font-head text-[20px] font-bold tracking-tight">TERA Benteng</span>
-            <span className="hidden truncate text-[12.5px] text-shell-muted sm:block">Aplikasi Monitoring Alih Daya</span>
+            <span className="block truncate font-head text-[20px] font-bold tracking-tight">
+              <span className="text-white">TERA </span>
+              <span className="italic text-gold">Benteng</span>
+            </span>
+            <span className="hidden truncate text-[12px] text-white/85 sm:block">Aplikasi Monitoring Alih Daya</span>
           </span>
         </Link>
-        <p className="ml-auto hidden border-l border-white/30 pl-4 text-[13.5px] italic text-shell-muted xl:block">
+
+        {/* Tagline tengah */}
+        <p className="mx-auto hidden border-l border-white/30 pl-4 text-[13.5px] italic tracking-wide text-white/90 xl:block">
           Terpadu &bull; Evaluatif &bull; Responsif &bull; Akuntabel
         </p>
 
-        <div className="ml-auto flex shrink-0 items-center gap-1.5 md:gap-2.5 xl:ml-2">
+        {/* Kanan: Notifikasi, Bantuan, Profil */}
+        <div className="ml-auto flex shrink-0 items-center gap-1.5 md:gap-2 xl:ml-0">
           <div className="relative">
-            <button type="button" aria-label={`Notifikasi: ${total} hal menunggu`} aria-expanded={open === "waiting"} onClick={toggle("waiting")} className="relative grid h-11 w-11 cursor-pointer place-items-center rounded-full hover:bg-white/15 focus-visible:outline-white">
+            <button
+              type="button"
+              aria-label={`Notifikasi: ${total} hal menunggu`}
+              aria-expanded={open === "waiting"}
+              onClick={toggle("waiting")}
+              className="relative grid h-11 w-11 cursor-pointer place-items-center rounded-full hover:bg-white/15 focus-visible:outline-white"
+            >
               <Icon name="bell" size={22} />
-              {total > 0 && <span className="count absolute right-0 top-0 bg-danger text-white">{total}</span>}
+              {total > 0 && (
+                <span className="absolute right-1 top-1 inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-danger px-1 text-[11px] font-bold leading-none tabular-nums text-white shadow">
+                  {total}
+                </span>
+              )}
             </button>
             {open === "waiting" && (
               <Popover className="right-0 top-[calc(100%+6px)]" onClose={close}>
@@ -407,7 +530,13 @@ export function TeraBars(props: NavProps) {
             )}
           </div>
           <div className="relative hidden sm:block">
-            <button type="button" aria-label="Bantuan" aria-expanded={open === "help"} onClick={toggle("help")} className="grid h-11 w-11 cursor-pointer place-items-center rounded-full hover:bg-white/15 focus-visible:outline-white">
+            <button
+              type="button"
+              aria-label="Bantuan"
+              aria-expanded={open === "help"}
+              onClick={toggle("help")}
+              className="grid h-11 w-11 cursor-pointer place-items-center rounded-full hover:bg-white/15 focus-visible:outline-white"
+            >
               <Icon name="help" size={22} />
             </button>
             {open === "help" && (
@@ -419,14 +548,22 @@ export function TeraBars(props: NavProps) {
               </Popover>
             )}
           </div>
-          <div className="relative border-l border-white/30 pl-2 md:pl-3">
-            <button type="button" aria-label={`Akun ${name}`} aria-expanded={open === "account"} onClick={toggle("account")} className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-md px-1.5 text-left hover:bg-white/10 focus-visible:outline-white">
-              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gold text-sm font-bold text-shell">{initials(name)}</span>
-              <span className="hidden max-w-[170px] leading-tight md:block">
-                <span className="block truncate text-[14px] font-semibold">{name}</span>
-                <span className="block text-[12.5px] text-shell-muted">{role}</span>
+          <div className="relative border-l border-white/25 pl-2 md:pl-3">
+            <button
+              type="button"
+              aria-label={`Akun ${name}`}
+              aria-expanded={open === "account"}
+              onClick={toggle("account")}
+              className="flex min-h-[44px] cursor-pointer items-center gap-2.5 rounded-md px-1.5 text-left hover:bg-white/10 focus-visible:outline-white"
+            >
+              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-gold text-sm font-bold text-shell ring-2 ring-white/40">
+                {initials(name)}
               </span>
-              <Icon name="chevronDown" size={18} className="hidden md:block" />
+              <span className="hidden max-w-[170px] leading-tight md:block">
+                <span className="block truncate text-[13.5px] font-semibold text-white">{name}</span>
+                <span className="block text-[12px] text-white/80">{role}</span>
+              </span>
+              <Icon name="chevronDown" size={18} className="hidden text-white/85 md:block" />
             </button>
             {open === "account" && (
               <Popover className="right-0 top-[calc(100%+6px)]" onClose={close}>
@@ -437,17 +574,17 @@ export function TeraBars(props: NavProps) {
         </div>
       </header>
 
-      <aside className="no-print hidden w-[84px] shrink-0 flex-col overflow-y-auto bg-shell text-white md:flex lg:w-[236px]">
+      <aside className="no-print hidden w-[84px] shrink-0 flex-col overflow-y-auto bg-gradient-to-b from-[#11315E] via-[#193F70] to-[#13345F] text-white md:flex lg:w-[238px]">
         <nav aria-label="Menu utama" className="flex-1 space-y-1 px-1.5 py-3 lg:px-3">
           {main.map((i) => link(i))}
           {subs.length > 0 && (
-            <div className="mt-1 space-y-0.5 border-t border-white/15 pt-2">
-              <p className="hidden px-3 pb-1 text-[11.5px] font-semibold uppercase tracking-wider text-shell-muted/80 lg:block">Lainnya</p>
+            <div className="mt-1.5 space-y-0.5 border-t border-white/15 pt-2">
+              <p className="hidden px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-shell-muted/80 lg:block">Lainnya</p>
               {subs.map((i) => link(i, true))}
             </div>
           )}
         </nav>
-        <p className="hidden px-4 pb-4 pt-2 text-[12px] leading-snug text-shell-muted lg:block">BPS Kabupaten Bengkulu Tengah</p>
+        <SidebarBuildingCard />
       </aside>
 
       <PhoneNav {...props} />
