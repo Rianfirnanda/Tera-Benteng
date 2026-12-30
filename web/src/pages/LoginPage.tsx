@@ -566,6 +566,32 @@ export default function LoginPage() {
           <p className="mt-4 text-xs text-slate-300">
             Akun baru berstatus menunggu sampai disetujui Admin.
           </p>
+
+          {/* Kontak Customer Service & Tombol WhatsApp */}
+          <div className="mx-auto mt-8 flex max-w-xl flex-wrap items-center justify-center gap-4 rounded-2xl border border-white/15 bg-white/10 px-5 py-4 backdrop-blur-sm">
+            <div className="text-left">
+              <div className="text-xs font-semibold uppercase tracking-wider text-[#5EEAD4]">
+                Customer Service (CS) AKUSO
+              </div>
+              <a
+                href="tel:+6282281071626"
+                className="mt-0.5 block font-head text-lg font-bold tracking-wide tabular-nums text-white hover:text-[#FCD34D]"
+              >
+                0822-8107-1626
+              </a>
+            </div>
+            <a
+              href="https://wa.me/6282281071626?text=Halo%20CS%20AKUSO%2C%20saya%20ingin%20bertanya%20mengenai%20layanan%20AKUSO."
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-[#25D366] px-5 text-sm font-bold text-white shadow-md transition-colors hover:bg-[#1EBE5D]"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M20.52 3.48A11.86 11.86 0 0 0 12.05 0C5.49 0 .16 5.33.16 11.89c0 2.1.55 4.15 1.6 5.95L0 24l6.33-1.66a11.86 11.86 0 0 0 5.72 1.46h.01c6.56 0 11.89-5.33 11.89-11.89 0-3.18-1.24-6.17-3.43-8.43ZM12.06 21.8h-.01a9.87 9.87 0 0 1-5.03-1.38l-.36-.21-3.76.99 1-3.66-.24-.38a9.86 9.86 0 0 1-1.51-5.27c0-5.46 4.44-9.9 9.91-9.9 2.65 0 5.14 1.03 7.01 2.9a9.84 9.84 0 0 1 2.89 7.01c0 5.46-4.44 9.9-9.9 9.9Zm5.43-7.42c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.64.07-.3-.15-1.26-.46-2.39-1.48-.88-.79-1.48-1.76-1.65-2.06-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.07-.15-.67-1.61-.92-2.21-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48 0 1.46 1.07 2.88 1.22 3.08.15.2 2.1 3.21 5.08 4.5.71.31 1.26.49 1.69.63.71.23 1.36.2 1.87.12.57-.09 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.41-.07-.12-.27-.2-.57-.35Z" />
+              </svg>
+              <span>Hubungi via WhatsApp</span>
+            </a>
+          </div>
         </div>
 
         <div className="border-t border-white/15 bg-[#081C36]/70">
@@ -574,7 +600,18 @@ export default function LoginPage() {
               <img src="/logo-akuso.png" alt="" className="h-5 w-5 object-contain" />
               <span>AKUSO — Smart Workforce &amp; Operational Management</span>
             </div>
-            <span>Versi 19.0 &bull; &copy; {new Date().getFullYear()} AKUSO</span>
+            <div className="flex flex-wrap items-center gap-3">
+              <a
+                href="https://wa.me/6282281071626"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-[#5EEAD4] hover:underline"
+              >
+                CS WhatsApp: 082281071626
+              </a>
+              <span>&bull;</span>
+              <span>Versi 19.0 &bull; &copy; {new Date().getFullYear()} AKUSO</span>
+            </div>
           </div>
         </div>
       </footer>
