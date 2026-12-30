@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Navigate } from "react-router-dom";
+import { Navigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "../lib/AuthContext";
 import { isFirebaseConfigured } from "../lib/firebase";
 import Icon, { type IconName } from "../components/Icon";
@@ -170,13 +170,17 @@ const TECH_STACK: { title: string; icon: IconName; color: string; items: string[
 
 export default function LoginPage() {
   const { firebaseUser, role, signInWithGoogle, error, loading } = useAuth();
+  const [params, setParams] = useSearchParams();
   const [launching, setLaunching] = useState(false);
   const [activeTab, setActiveTab] = useState<FeatureTab>("petugas");
   const [lightbox, setLightbox] = useState<{ src: string; title: string } | null>(null);
+  const showSignIn = params.get("mode") === "signin";
 
   useEffect(() => {
-    document.title = "AKUSO — Smart Workforce & Operational Management";
-  }, []);
+    document.title = showSignIn
+      ? "Masuk ke Dashboard — AKUSO"
+      : "AKUSO — Smart Workforce & Operational Management";
+  }, [showSignIn]);
 
   if (!loading && firebaseUser && role) return <Navigate to="/" replace />;
 
@@ -191,6 +195,169 @@ export default function LoginPage() {
 
   const busy = loading || launching;
   const tabData = FEATURE_TABS[activeTab];
+
+  // Halaman Login khusus (split-screen gaya command center) saat tombol "Masuk ke dashboard" diklik
+  if (showSignIn) {
+    return (
+      <div className="grid min-h-[100dvh] bg-white text-[#0F172A] lg:grid-cols-[minmax(0,46fr)_minmax(0,54fr)]">
+        {/* Kolom Kiri: Form Login Google */}
+        <div className="flex flex-col justify-between px-6 py-8 sm:px-12 lg:px-16">
+          <div>
+            <button
+              type="button"
+              onClick={() => setParams({}, { replace: true })}
+              className="inline-flex cursor-pointer items-center gap-1.5 text-sm font-medium text-slate-500 transition-colors hover:text-[#0B2545]"
+            >
+              <span aria-hidden="true">←</span>
+              <span>Kembali ke website AKUSO</span>
+            </button>
+          </div>
+
+          <div className="mx-auto my-10 w-full max-w-[420px]">
+            <div className="flex items-center gap-3.5">
+              <div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl border border-slate-200 bg-slate-50 p-1.5 shadow-sm">
+                <img src="/logo-akuso.png" alt="Logo AKUSO" className="h-full w-full object-contain" />
+              </div>
+              <div className="leading-tight">
+                <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#0E7490]">
+                  Secure Login
+                </div>
+                <div className="font-head text-lg font-bold text-[#0B2545]">AKUSO Admin</div>
+              </div>
+            </div>
+
+            <h1 className="mt-7 font-head !text-3xl font-bold !leading-tight text-[#0B2545]">
+              Masuk ke dashboard
+            </h1>
+            <p className="mt-2.5 text-sm leading-relaxed text-slate-600">
+              Gunakan akun Google yang terdaftar sebagai Admin, Supervisor, atau Klien untuk membuka akses data operasional, laporan lapangan, dan audit real-time.
+            </p>
+
+            <div className="mt-7 space-y-4">
+              {!isFirebaseConfigured && (
+                <Notice tone="warning">Konfigurasi Firebase belum diisi (.env.local)</Notice>
+              )}
+              {error && <Notice tone="danger">{error}</Notice>}
+
+              <button
+                type="button"
+                onClick={onGoogle}
+                disabled={busy || !isFirebaseConfigured}
+                data-testid="google_sign_in_button"
+                className="flex min-h-[52px] w-full cursor-pointer items-center justify-center gap-3 rounded-xl bg-gradient-to-r from-[#0B2545] to-[#0E7490] px-5 text-[15px] font-bold text-white shadow-md shadow-[#0B2545]/20 transition-all hover:brightness-110 active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                {!busy && <GoogleG />}
+                <span>{busy ? "Memeriksa akun..." : "Masuk dengan Google"}</span>
+                {!busy && <span aria-hidden="true">→</span>}
+              </button>
+            </div>
+
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-4 text-xs text-slate-500">
+              <span className="inline-flex items-center gap-1.5">
+                <Icon name="shield" size={14} className="text-[#0E7490]" />
+                <span>Autentikasi Google Firebase aktif.</span>
+              </span>
+              <a
+                href="https://wa.me/6282281071626?text=Halo%20CS%20AKUSO%2C%20saya%20butuh%20bantuan%20login%20dashboard."
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-semibold text-[#0E7490] hover:underline"
+              >
+                Butuh bantuan CS?
+              </a>
+            </div>
+            <p className="mt-2 text-xs text-slate-400">
+              Akun baru berstatus menunggu sampai disetujui oleh Admin.
+            </p>
+          </div>
+
+          <div className="text-xs text-slate-400">
+            &copy; {new Date().getFullYear()} AKUSO — Smart Workforce &amp; Operational Management
+          </div>
+        </div>
+
+        {/* Kolom Kanan: Panel Command Center Navy */}
+        <div
+          className="relative hidden flex-col justify-center overflow-hidden bg-gradient-to-br from-[#0B2545] via-[#0F3460] to-[#0E5C78] px-10 py-12 text-white lg:flex xl:px-14"
+          style={{
+            backgroundImage:
+              "radial-gradient(circle at 80% 20%, rgba(20,184,166,0.22), transparent 45%), linear-gradient(135deg, #0B2545 0%, #0F3460 55%, #0E5C78 100%)",
+          }}
+        >
+          <div className="mx-auto w-full max-w-xl">
+            <div className="flex flex-col items-center text-center">
+              <div className="inline-flex items-center gap-2.5 rounded-full border border-white/15 bg-white/10 px-4 py-1.5 text-xs font-bold tracking-widest text-white backdrop-blur-sm">
+                <img src="/logo-akuso.png" alt="" className="h-5 w-5 object-contain" />
+                <span>AKUSO COMMAND CENTER</span>
+              </div>
+              <div className="mt-2.5 inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[11px] font-medium text-slate-200">
+                <Icon name="sparkle" size={12} className="text-[#5EEAD4]" />
+                <span>Operational Command Center</span>
+              </div>
+
+              <h2 className="mt-5 font-head !text-3xl font-bold !leading-[1.25] !text-white xl:!text-[36px]">
+                Kendalikan operasi lapangan dari satu dashboard.
+              </h2>
+              <p className="mt-3 max-w-lg text-sm leading-relaxed text-slate-200">
+                Cleaning Service, Security, absensi GPS 50 m, patroli QR, alarm SOS, dan evaluasi KPI terhubung dalam satu alur kerja.
+              </p>
+            </div>
+
+            <div className="mt-8 grid grid-cols-2 gap-3.5">
+              {[
+                {
+                  icon: "shield" as IconName,
+                  title: "Security & Patrol",
+                  desc: "Patroli digital QR, buku tamu, dan laporan insiden SOS tetap sinkron.",
+                },
+                {
+                  icon: "sparkle" as IconName,
+                  title: "Cleaning Service",
+                  desc: "Checklist SOP, foto bukti sebelum–sesudah, dan evaluasi area lebih tertib.",
+                },
+                {
+                  icon: "gps" as IconName,
+                  title: "Absensi GPS & Offline",
+                  desc: "Validasi radius 50 m, swafoto anti-curang, dan sinkron otomatis saat online.",
+                },
+                {
+                  icon: "chart" as IconName,
+                  title: "KPI & Portal Klien",
+                  desc: "Rekap kinerja bulanan, tren 6 bulan, tanda tangan digital, dan laporan resmi.",
+                },
+              ].map((card) => (
+                <div
+                  key={card.title}
+                  className="rounded-xl border border-white/12 bg-white/[0.07] p-4 backdrop-blur-xs"
+                >
+                  <span className="inline-grid h-8 w-8 place-items-center rounded-lg bg-white/10 text-[#5EEAD4]">
+                    <Icon name={card.icon} size={17} />
+                  </span>
+                  <div className="mt-2.5 text-sm font-bold text-white">{card.title}</div>
+                  <p className="mt-1 text-xs leading-relaxed text-slate-300">{card.desc}</p>
+                </div>
+              ))}
+            </div>
+
+            <ul className="mt-5 space-y-2 rounded-xl border border-white/12 bg-white/[0.06] px-5 py-4 text-xs text-slate-200">
+              <li className="flex items-center gap-2">
+                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#5EEAD4]" />
+                Hak akses Admin, Supervisor, Petugas, dan Klien terpisah rapi di server.
+              </li>
+              <li className="flex items-center gap-2">
+                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#5EEAD4]" />
+                Akun terikat 1 HP dan menolak lokasi palsu serta manipulasi jam perangkat.
+              </li>
+              <li className="flex items-center gap-2">
+                <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#5EEAD4]" />
+                Dashboard web dan aplikasi Android terhubung real-time dalam satu Firebase.
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-[100dvh] scroll-smooth bg-[#F8FAFC] text-[#0F172A]">
@@ -210,17 +377,25 @@ export default function LoginPage() {
             <a href="#teknologi" className="transition-colors hover:text-[#14B8A6]">Teknologi</a>
           </nav>
 
-          <button
-            type="button"
-            onClick={onGoogle}
-            disabled={busy || !isFirebaseConfigured}
-            data-testid="google_sign_in_button"
-            className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-lg bg-[#0E7490] px-3.5 text-sm font-semibold text-white shadow-sm ring-1 ring-[#14B8A6]/40 transition-all hover:bg-[#14B8A6] disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {!busy && <GoogleG />}
-            <span className="hidden sm:inline">{busy ? "Memeriksa akun..." : "Masuk dengan Google"}</span>
-            <span className="sm:hidden">{busy ? "Memeriksa..." : "Masuk"}</span>
-          </button>
+          <div className="group relative">
+            <button
+              type="button"
+              onClick={() => setParams({ mode: "signin" })}
+              aria-label="Masuk ke dashboard"
+              title="Masuk ke dashboard"
+              className="grid h-10 w-10 cursor-pointer place-items-center rounded-full border border-white/25 bg-[#0E7490] text-white shadow-md transition-all hover:scale-105 hover:bg-[#14B8A6] focus-visible:outline-white"
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4" />
+                <polyline points="10 17 15 12 10 7" />
+                <line x1="15" y1="12" x2="3" y2="12" />
+              </svg>
+            </button>
+            <div className="pointer-events-none absolute right-0 top-[calc(100%+10px)] flex translate-y-1 items-center gap-2 whitespace-nowrap rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-bold text-[#0B2545] opacity-0 shadow-lg transition-all duration-150 group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:translate-y-0 group-focus-within:opacity-100">
+              <span className="h-2.5 w-2.5 rounded-full bg-[#10B981] ring-4 ring-[#10B981]/20" aria-hidden="true" />
+              <span>Masuk ke dashboard</span>
+            </div>
+          </div>
         </div>
       </header>
 
