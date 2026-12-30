@@ -57,6 +57,10 @@ export interface CheckpointDoc {
   latitude?: number;
   longitude?: number;
   radiusMeters?: number;
+  /** Kosong berarti semua petugas unit ini. */
+  assignees?: string[];
+  /** ONCE: cukup satu orang. EACH: setiap petugas mengerjakan sendiri. */
+  claimMode?: "ONCE" | "EACH";
   createdByUid: string;
   createdAt: Timestamp;
   updatedAt: Timestamp;

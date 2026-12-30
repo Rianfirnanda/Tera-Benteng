@@ -6,7 +6,7 @@ Petugas bekerja lewat aplikasi Android. Supervisor dan Admin memantau lewat apli
 
 **Dashboard web:** https://tera-benteng.web.app (masuk dengan akun Google)
 
-**Versi 19.1**
+**Versi 19.2**
 
 ## Tampilan
 
@@ -47,6 +47,7 @@ Masuk, beranda Cleaning Service, beranda Komandan Regu (contoh peran buatan), ab
 - Memeriksa laporan tugas: diterima atau diminta ulang.
 - Alarm SOS di HP: berbunyi dan bergetar berulang, tampil di layar terkunci, sampai ada yang menekan "Saya tangani".
 - Memantau kejadian, petugas terlambat, dan tugas atau patroli terlewat, serta mengirim pengumuman.
+- Membagi tugas: tiap titik untuk semua petugas atau orang tertentu, dan cukup dikerjakan sekali atau oleh setiap petugas. Titik yang sudah selesai terkunci di HP rekan seunit.
 - Mengelola titik QR, jenis shift dengan nama dan jam sendiri, serta jadwal untuk banyak orang dan hari sekaligus, atau diimpor dari tabel Excel dan CSV.
 - Rekap bulanan, nilai KPI, dan tren enam bulan dari data sebenarnya (web).
 - Mencatat hadir secara manual dengan alasan, bila HP petugas bermasalah (web).
@@ -94,7 +95,7 @@ Buka http://localhost:5173. Penjelasan variabel dan emulator ada di [web/README.
 
 ## Membangun aplikasi Android
 
-APK di halaman Releases belum diperbarui ke versi 19.1, jadi bangun sendiri.
+APK di halaman Releases belum diperbarui ke versi 19.2, jadi bangun sendiri.
 
 Perlu JDK 21, Android SDK 37, dan berkas `app/google-services.json` dari Firebase Console (tidak disimpan di repositori).
 

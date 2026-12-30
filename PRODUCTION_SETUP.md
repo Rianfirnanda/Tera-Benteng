@@ -13,7 +13,7 @@ Di Windows cukup klik dua kali `deploy-web.bat` (langkah 1 dan 2 sekaligus). Car
    firebase deploy --project tera-benteng --only firestore:rules,firestore:indexes,storage,functions
    ```
 2. Deploy web (bagian 3).
-3. Pasang APK 19.1 di semua HP. Buka aplikasi sekali dan izinkan notifikasi supaya HP terdaftar menerima push.
+3. Pasang APK 19.2 di semua HP. Buka aplikasi sekali dan izinkan notifikasi supaya HP terdaftar menerima push.
 
 ### Notifikasi push
 Dikirim oleh Cloud Functions di folder `functions/` untuk pengumuman, kejadian, laporan yang diminta ulang, dan pendaftar baru.

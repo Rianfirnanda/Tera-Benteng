@@ -1,5 +1,6 @@
 package com.example.ui
 
+import com.example.data.firebase.TaskStatusDoc
 import java.util.Date
 import java.io.IOException
 import com.google.firebase.Timestamp
@@ -90,11 +91,14 @@ fun buildTasks(
     checkpoints: List<CheckpointDoc>,
     logs: List<ExecutionLogDoc>,
     drafts: Map<String, TaskDraft>,
-    nowMillis: Long = System.currentTimeMillis()
+    nowMillis: Long = System.currentTimeMillis(),
+    team: List<TaskStatusDoc> = emptyList(),
+    userId: String = ""
 ): List<CheckpointTask> {
     val latest = logs.groupBy { it.checkpointId }
         .mapValues { (_, l) -> l.maxByOrNull { it.madeAt ?: nowMillis } }
-    return checkpoints.map { cp ->
+    val byPoint = team.filter { it.userId != userId }.associateBy { it.checkpointId }
+    return checkpoints.filter { it.assignees.isEmpty() || userId.isEmpty() || userId in it.assignees }.map { cp ->
         val frequency = runCatching { TaskFrequency.valueOf(cp.frequency) }.getOrDefault(TaskFrequency.DAILY)
         val log = latest[cp.id]?.takeIf {
             WorkTime.isStillValid(
@@ -102,6 +106,13 @@ fun buildTasks(
             )
         }
         val draft = drafts[cp.id]
+        // Rekan sudah mengerjakan dan laporannya masih berlaku: terkunci. Bila laporannya ditolak, terbuka lagi untuk semua.
+        val mate = byPoint[cp.id]?.takeIf {
+            cp.claimMode != "EACH" && it.status != "REJECTED" && WorkTime.isStillValid(frequency, false, it.madeAt?.toDate()?.time ?: 0L, nowMillis)
+        }
+        if (mate != null && (log == null || log.verificationStatus == "REJECTED")) {
+            return@map cp.toDomain().copy(status = TaskStatus.DONE, completedAt = mate.timeLabel, doneBy = mate.userName.ifBlank { "petugas lain" })
+        }
         cp.toDomain(
             currentLog = log,
             draftCheckedIds = draft?.checkedItemIds.orEmpty(),
@@ -247,6 +258,7 @@ class SipantauSessionViewModel(
         if (d == Division.SECURITY) repository.observeHandovers().map { l -> l.map { it.toDomain() } } else flowOf(emptyList())
     }
     private val rawCheckpoints = forOfficer("titik QR") { repository.observeCheckpoints(it) }
+    private val rawTeam = forOfficer("pekerjaan rekan") { repository.observeTaskStatus(it) }
     private val rawGuests = forOfficer("buku tamu") { d ->
         if (d == Division.SECURITY) repository.observeGuestLogs() else flowOf(emptyList())
     }
@@ -258,7 +270,7 @@ class SipantauSessionViewModel(
     }.state(AttendanceState())
 
     val checkpointTasks: StateFlow<List<CheckpointTask>> =
-        combine(rawCheckpoints, rawLogs, _drafts, minuteTicker, ::buildTasks).state(emptyList())
+        combine(rawCheckpoints, rawLogs, _drafts, minuteTicker, rawTeam) { points, logs, drafts, now, team -> buildTasks(points, logs, drafts, now, team, currentUserId) }.state(emptyList())
 
     /** Benar sampai absen, laporan, dan titik terbaca, supaya Beranda tidak sempat menulis "belum absen" yang keliru. */
     val isLoading: StateFlow<Boolean> = merge(
@@ -560,7 +572,8 @@ class SipantauSessionViewModel(
 
     suspend fun submitTask(taskId: String, note: String): Result<Unit> {
         val task = checkpointTasks.value.firstOrNull { it.id == taskId }
-            ?: return Result.failure(IllegalStateException("Tugas ini sudah dihapus."))
+            ?: return Result.failure(IllegalStateException("Tugas ini sudah dihapus atau dialihkan."))
+        task.doneBy?.let { return Result.failure(IllegalStateException("Sudah dikerjakan $it. Tidak perlu dikirim lagi.")) }
         return queue("Laporan ${task.title} terkirim") { user ->
             repository.taskItem(user, task, note, gpsLabel(), _drafts.value[taskId]?.scannedAtMillis?.let { WorkTime.timeLabel(it) })
         }.onSuccess { _drafts.update { it - taskId } }

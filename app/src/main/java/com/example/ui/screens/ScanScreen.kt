@@ -55,6 +55,7 @@ sealed interface ScanResult {
 fun checkScan(raw: String, tasks: List<CheckpointTask>): ScanResult {
     val task = QrMatcher.findMatchingCheckpoint(raw, tasks)
         ?: return ScanResult.Refused("QR ini bukan tugas Anda.")
+    task.doneBy?.let { return ScanResult.Refused("${task.title} sudah dikerjakan $it (${task.completedAt.orEmpty()}).") }
     if (task.status == TaskStatus.DONE) return ScanResult.Refused("${task.title} sudah selesai (${task.completedAt.orEmpty()}).")
     if (task.division == Division.SECURITY && task.status != TaskStatus.REJECTED) {
         val next = tasks.filter { it.status != TaskStatus.DONE && it.status != TaskStatus.REJECTED }.minByOrNull { it.routeOrder }

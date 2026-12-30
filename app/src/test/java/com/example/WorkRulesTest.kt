@@ -181,4 +181,24 @@ class WorkRulesTest {
         assertEquals(com.example.data.ShiftKind.MORNING, kind("Malam Minggu", "08.00 - 16.00 WIB"))
         assertEquals(com.example.data.ShiftKind.OFF, kind("Libur", "Libur"))
     }
+
+    @Test
+    fun `tugas yang sudah dikerjakan rekan terkunci, dan pembagian tugas dipatuhi`() {
+        val now = wib("2026-12-31T09:00:00")
+        val points = listOf(CheckpointDoc(id = "a"), CheckpointDoc(id = "b", assignees = listOf("siti")), CheckpointDoc(id = "c", claimMode = "EACH"), CheckpointDoc(id = "d", frequency = "HOURLY"))
+        fun mate(id: String, at: String, status: String = "PENDING") = com.example.data.firebase.TaskStatusDoc(id, "siti", "Siti", status, "08.00 WIB", ts(at))
+        fun tasks(vararg team: com.example.data.firebase.TaskStatusDoc, uid: String = "budi") = buildTasks(points, emptyList(), emptyMap(), now, team.toList(), uid).associateBy { it.id }
+        val seen = tasks(mate("a", "2026-12-31T08:00:00"), mate("c", "2026-12-31T08:00:00"), mate("d", "2026-12-31T07:30:00"))
+        assertEquals(setOf("a", "c", "d"), seen.keys)
+        assertEquals("Siti" to com.example.data.TaskStatus.DONE, seen["a"]!!.doneBy to seen["a"]!!.status)
+        assertNull(seen["c"]!!.doneBy)
+        // Sudah lewat satu jam: titik per jam terbuka lagi.
+        assertNull(seen["d"]!!.doneBy)
+        assertNull(tasks(mate("a", "2026-12-31T08:00:00", "REJECTED"))["a"]!!.doneBy)
+        assertNull(tasks(mate("a", "2026-12-30T08:00:00"))["a"]!!.doneBy)
+        // Pekerjaan sendiri bukan kunci dari rekan.
+        assertNull(tasks(mate("a", "2026-12-31T08:00:00"), uid = "siti")["a"]!!.doneBy)
+        val locked = com.example.ui.screens.checkScan(seen["a"]!!.qrCode.ifBlank { "x" }, listOf(seen["a"]!!.copy(qrCode = "x", title = "Ruang Kepala")))
+        assertEquals("Ruang Kepala sudah dikerjakan Siti (08.00 WIB).", (locked as com.example.ui.screens.ScanResult.Refused).message)
+    }
 }

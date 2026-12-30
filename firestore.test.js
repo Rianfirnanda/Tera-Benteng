@@ -475,3 +475,15 @@ test('identitas pelanggan hanya diubah yang berhak, dan logonya harus gambar', a
   await assertFails(as('alice').doc('app_config/branding').set({ ...b, updatedBy: 'alice' }));
   await assertSucceeds(as('alice').doc('app_config/branding').get());
 });
+
+test('petugas melihat status titik rekannya tanpa bisa mengubah, dan pembagian tugas hanya diatur yang berhak', async () => {
+  await seedPeople();
+  await seed('task_status/cp1', { checkpointId: 'cp1', division: 'CLEANING', userId: 'x', userName: 'Budi', status: 'PENDING' });
+  await assertSucceeds(as('alice').collection('task_status').where('division', '==', 'CLEANING').get());
+  await assertFails(as('alice').doc('task_status/cp1').set({ status: 'REJECTED' }));
+  const cp = { qrCode: 'QR-1', title: 'Lobi', area: 'Lantai 1', division: 'CLEANING', frequency: 'DAILY', scheduleWindow: '07.00 - 15.00 WIB', slaMinutes: 30, proofMode: 'AFTER_ONLY', routeOrder: 1, checklistItems: [], createdByUid: 'spv', createdAt: now(), updatedAt: now() };
+  await assertSucceeds(as('spv').doc('checkpoints/baru').set(cp));
+  await assertSucceeds(as('spv').doc('checkpoints/baru').update({ assignees: ['alice'], claimMode: 'EACH', updatedAt: now() }));
+  await assertFails(as('spv').doc('checkpoints/baru').update({ claimMode: 'LAIN', updatedAt: now() }));
+  await assertFails(as('alice').doc('checkpoints/baru').update({ assignees: [], updatedAt: now() }));
+});

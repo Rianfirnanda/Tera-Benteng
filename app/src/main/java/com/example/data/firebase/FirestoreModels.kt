@@ -110,6 +110,10 @@ data class CheckpointDoc(
     val latitude: Double? = null,
     val longitude: Double? = null,
     val radiusMeters: Long? = null,
+    /** Kosong berarti semua petugas unit ini. */
+    val assignees: List<String> = emptyList(),
+    /** ONCE: cukup dikerjakan satu orang. EACH: setiap petugas mengerjakan sendiri. */
+    val claimMode: String = "ONCE",
     val createdByUid: String = "",
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
@@ -437,3 +441,11 @@ data class HandoverDoc(
 ) {
     fun toDomain() = com.example.data.Handover(id, fromUid, fromName, items, note, toName, createdAt?.toDate()?.time ?: 0L, receivedAt?.toDate()?.time ?: 0L)
 }
+
+/** Pekerjaan terakhir di satu titik, ditulis server. */
+@Keep
+@IgnoreExtraProperties
+data class TaskStatusDoc(
+    val checkpointId: String = "", val userId: String = "", val userName: String = "", val status: String = "",
+    val timeLabel: String = "", val madeAt: Timestamp? = null
+)

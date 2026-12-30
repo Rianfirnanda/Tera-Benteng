@@ -113,6 +113,9 @@ class SipantauFirestoreRepository(
                 }.sortedBy { it.routeOrder }
             }
 
+    fun observeTaskStatus(division: Division): Flow<List<TaskStatusDoc>> =
+        db.collection("task_status").whereEqualTo("division", division.name).docs()
+
     fun observeAttendanceLogs(userId: String): Flow<List<AttendanceLogDoc>> =
         db.collection("attendance_logs")
             .whereEqualTo("userId", userId)

@@ -53,7 +53,9 @@ function missedPatrols({ now, checkpoints, attendance, latest }) {
     const since = Math.max(latest[c.id] ?? 0, Math.min(...onDuty.map((a) => a.createdAt)));
     if (now - since < period + PATROL_GRACE) return [];
     const slot = Math.floor((now - since - PATROL_GRACE) / period);
-    return [{ point: c, since, officers: onDuty.map((a) => a.userId), alertId: `patrol_${c.id}_${since}_${slot}` }];
+    // Tugas yang sudah dibagi hanya mengingatkan yang ditugaskan, kecuali tidak satu pun dari mereka sedang bertugas.
+    const mine = onDuty.filter((a) => c.assignees?.includes(a.userId));
+    return [{ point: c, since, officers: (mine.length ? mine : onDuty).map((a) => a.userId), alertId: `patrol_${c.id}_${since}_${slot}` }];
   });
 }
 

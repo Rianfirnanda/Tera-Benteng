@@ -233,6 +233,7 @@ fun OfficerHomeScreen(
                             )
                             Column(Modifier.weight(1f)) {
                                 Text(t.title, style = MaterialTheme.typography.titleSmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                                t.doneBy?.let { Text("Oleh $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                                 if (!t.timeFitsBeside) Text(t.timeText, style = MaterialTheme.typography.bodySmall)
                             }
                             if (t.timeFitsBeside) Text(t.timeText, Modifier.widthIn(max = 100.dp), style = MaterialTheme.typography.bodySmall)
@@ -344,6 +345,7 @@ private fun PatrolRow(task: CheckpointTask, photo: String?, last: Boolean, numbe
                 style = MaterialTheme.typography.bodySmall, maxLines = 3, overflow = TextOverflow.Ellipsis
             ) else Text(task.title, style = MaterialTheme.typography.titleSmall, maxLines = 3, overflow = TextOverflow.Ellipsis)
             if (number != null) Text("QR : ${task.qrCode}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            task.doneBy?.let { Text("Oleh $it", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             if (!task.timeFitsBeside) Text(task.timeText, style = MaterialTheme.typography.labelSmall)
         }
         Column(Modifier.widthIn(max = 116.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -401,6 +403,7 @@ fun TaskListScreen(
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(t.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         IconText(Icons.Rounded.LocationOn, t.qrCode)
+                        t.doneBy?.let { IconText(Icons.Rounded.Person, "Oleh $it") }
                         val ownLine = t.timeText.length > 12
                         if (ownLine) IconText(Icons.Rounded.Schedule, t.timeText, lines = 2)
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -495,6 +498,21 @@ fun TaskDetailScreen(
                     onSuccess = onBack
                 )
             }
+        }
+        return
+    }
+
+    if (task.doneBy != null) {
+        Page {
+            item { ScreenTitle(if (isPatrol) "Patroli QR" else "Checklist Tugas (QR)", onBack, icon = Icons.Rounded.QrCode2) }
+            item {
+                SectionPanel(task.title, Icons.Rounded.CheckCircle, contentPadding = PaddingValues(horizontal = 14.dp)) {
+                    InfoRow(Icons.Rounded.Person, "Dikerjakan", task.doneBy)
+                    InfoRow(Icons.Rounded.Timer, "Waktu", task.completedAt.orEmpty())
+                    InfoRow(Icons.Rounded.LocationOn, "Lokasi", task.area, last = true)
+                }
+            }
+            item { MessageBox("Tugas ini sudah selesai, Anda tidak perlu mengerjakannya.", danger = false) }
         }
         return
     }

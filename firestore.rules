@@ -229,9 +229,12 @@ service cloud.firestore {
         && d.keys().hasOnly([
           'qrCode', 'title', 'area', 'division', 'frequency', 'scheduleWindow',
           'slaMinutes', 'proofMode', 'routeOrder', 'checklistItems',
-          'latitude', 'longitude', 'radiusMeters',
+          'latitude', 'longitude', 'radiusMeters', 'assignees', 'claimMode',
           'createdByUid', 'createdAt', 'updatedAt'
         ])
+        // Pembagian tugas: kosong berarti semua petugas unit; ONCE berarti cukup dikerjakan satu orang.
+        && (!('assignees' in d) || (d.assignees is list && d.assignees.size() <= 50))
+        && (!('claimMode' in d) || d.claimMode in ['ONCE', 'EACH'])
         && d.qrCode is string && d.qrCode.size() >= 2 && d.qrCode.size() <= 60
         && d.title is string && d.title.size() >= 2 && d.title.size() <= 100
         && d.area is string && d.area.size() >= 2 && d.area.size() <= 100
@@ -533,6 +536,12 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && isValidCheckpoint(incoming());
       allow delete: if can('points');
+    }
+
+    // Siapa yang terakhir mengerjakan tiap titik, supaya rekan seunit tidak mengulang. Hanya ditulis Cloud Functions.
+    match /task_status/{cpId} {
+      allow get, list: if isWorker();
+      allow write: if false;
     }
 
     match /shift_schedules/{schedId} {

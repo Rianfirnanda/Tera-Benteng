@@ -19,6 +19,7 @@ import { errorText } from "../lib/errors";
 import { downloadCsv } from "../utils/csv";
 import { addDaysKey, clock, formatDateKey, toDateKey, weekdayOf } from "../utils/date";
 import Icon, { type IconName } from "../components/Icon";
+import AssignmentPanel from "../components/AssignmentPanel";
 import ScheduleImport from "../components/ScheduleImport";
 import ShiftForm, { type ShiftPlan } from "../components/ShiftForm";
 import ShiftTypesPanel from "../components/ShiftTypesPanel";
@@ -117,7 +118,7 @@ export default function JadwalPage() {
   const demo = useMemo(() => (demoMode ? getDemoData(selectedDate) : null), [demoMode, selectedDate]);
   const [month, setMonth] = useState(() => today.slice(0, 7));
   const [monday, setMonday] = useState(() => mondayOf(today));
-  const [activeTab, setActiveTab] = useState<"shift" | "tasks" | "types">("shift");
+  const [activeTab, setActiveTab] = useState<"shift" | "assign" | "tasks" | "types">("shift");
   const [shiftView, setShiftView] = useState<"daily" | "matrix">("daily");
   const [division, setDivision] = useState<"ALL" | Division>("ALL");
   const [shiftFilter, setShiftFilter] = useState<string>("ALL");
@@ -648,6 +649,20 @@ export default function JadwalPage() {
               <button
                 type="button"
                 role="tab"
+                aria-selected={activeTab === "assign"}
+                onClick={() => setActiveTab("assign")}
+                className={`inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-t-lg border border-b-0 px-4 text-[14px] font-semibold transition-colors ${
+                  activeTab === "assign"
+                    ? "border-[#1D63B8] bg-[#1D63B8] text-white"
+                    : "border-outline bg-surface text-shell hover:bg-surface-2"
+                }`}
+              >
+                <Icon name="clipboard" size={17} />
+                Pembagian Tugas
+              </button>
+            <button
+                type="button"
+                role="tab"
                 aria-selected={activeTab === "tasks"}
                 onClick={() => setActiveTab("tasks")}
                 className={`inline-flex min-h-[42px] cursor-pointer items-center gap-2 rounded-t-lg border border-b-0 px-4 text-[14px] font-semibold transition-colors ${
@@ -657,7 +672,7 @@ export default function JadwalPage() {
                 }`}
               >
                 <Icon name="clipboard" size={17} />
-                Penugasan Tugas
+                Status Tugas
               </button>
               <button
                 type="button"
@@ -697,7 +712,7 @@ export default function JadwalPage() {
             )}
           </div>
 
-          {activeTab === "types" ? <ShiftTypesPanel /> : <section className="panel overflow-hidden rounded-b-lg rounded-tr-lg">
+          {activeTab === "types" ? <ShiftTypesPanel /> : activeTab === "assign" ? <AssignmentPanel points={checkpointsData} officers={officersData} canEdit={can("points") && !demoMode} /> : <section className="panel overflow-hidden rounded-b-lg rounded-tr-lg">
             {activeTab === "shift" && shiftView === "daily" && (
               <>
                 <div className="no-print flex flex-wrap items-center justify-between gap-2.5 border-b border-outline-variant px-4 py-3">

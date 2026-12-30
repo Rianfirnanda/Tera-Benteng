@@ -44,6 +44,8 @@ Bila skill bertentangan, aturan ini yang menang:
   Jangan menambah langkah sebelum SOS terkirim, dan jangan menulis "terkirim" bila belum sampai ke server.
 - Kiriman petugas selalu lewat `Outbox` (disimpan di HP dulu, ID dokumen tetap, transaksi yang memeriksa isi server). Jangan menulis absen, laporan, tamu,
   atau kejadian langsung ke Firestore. Waktu pembuatan ada di `capturedAt`; pakai `madeAt` untuk menghitung jadwal.
+- Pembagian tugas: `assignees` dan `claimMode` di titik, diatur di web (Jadwal > Pembagian Tugas). Penguncian antar-HP dibaca dari `task_status`,
+  yang hanya ditulis `functions/status.js`. Laporan rekan sendiri tidak boleh dibaca petugas.
 - Klien (hak `client`) hanya membaca `client_portal` dan `sign_offs`. Jangan menambahkan nama petugas, foto, atau koordinat ke `functions/portal.js`.
   Rumus KPI ada di tiga tempat dan harus sama: `web/src/utils/sla.ts`, `functions/kpi.js`, `Performance.kt` (respons = ditangani dalam 15 menit).
 - Jenis shift ada di `/shift_types`; golongan pagi, sore, malam dihitung dari jam mulainya (lewat tengah malam = malam), bukan namanya.

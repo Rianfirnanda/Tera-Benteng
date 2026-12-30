@@ -177,7 +177,9 @@ data class CheckpointTask(
     val routeOrder: Int = 0,
     val latitude: Double? = null,
     val longitude: Double? = null,
-    val radiusMeters: Int? = null
+    val radiusMeters: Int? = null,
+    /** Nama rekan yang sudah mengerjakannya; tugas ini terkunci untuk petugas lain. */
+    val doneBy: String? = null
 ) {
     val hasCoordinates: Boolean
         get() = latitude != null && longitude != null &&
