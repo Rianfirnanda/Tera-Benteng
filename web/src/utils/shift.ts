@@ -27,7 +27,10 @@ export const shiftShort = (name: string, range = "") => shiftLabel(name, range).
 /** Warna mengikuti jam mulai, jadi shift buatan sendiri juga langsung punya warna yang masuk akal. */
 export function shiftTone(range: string): string {
   if (range === OFF) return "bg-surface-2 text-muted";
-  const hour = Number(hoursOf(range)?.[0].slice(0, 2) ?? 7);
+  const hours = hoursOf(range);
+  const hour = Number(hours?.[0].slice(0, 2) ?? 7);
+  // Selesai keesokan harinya berarti shift malam, walau mulainya sore (16.00 - 08.00).
+  if (hours && hours[1] <= hours[0] && hours[1] !== "00:00") return "bg-[#E2E8F0] text-[#1E293B]";
   if (hour >= 4 && hour < 11) return "bg-[#FEF4DA] text-[#7D5206]";
   if (hour >= 11 && hour < 18) return "bg-[#E2EEFC] text-[#19539E]";
   return "bg-[#E2E8F0] text-[#1E293B]";

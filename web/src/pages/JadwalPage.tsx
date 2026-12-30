@@ -19,6 +19,7 @@ import { errorText } from "../lib/errors";
 import { downloadCsv } from "../utils/csv";
 import { addDaysKey, clock, formatDateKey, toDateKey, weekdayOf } from "../utils/date";
 import Icon, { type IconName } from "../components/Icon";
+import ScheduleImport from "../components/ScheduleImport";
 import ShiftForm, { type ShiftPlan } from "../components/ShiftForm";
 import ShiftTypesPanel from "../components/ShiftTypesPanel";
 import { useShiftTypes } from "../lib/hooks/useShiftTypes";
@@ -123,6 +124,7 @@ export default function JadwalPage() {
   const [search, setSearch] = useState("");
 
   const [busy, setBusy] = useState(false);
+  const [importing, setImporting] = useState(false);
   const [form, setForm] = useState<{ day: string; person?: string; schedule?: ShiftScheduleDoc } | null>(null);
 
   const lastMonday = addDaysKey(monday, -7);
@@ -445,6 +447,7 @@ export default function JadwalPage() {
             <Icon name="print" size={18} />
             <span>Cetak</span>
           </button>
+          {canEdit && <button type="button" onClick={() => setImporting(true)} className="btn-secondary btn-sm !min-h-[44px]"><Icon name="download" size={18} />Impor jadwal</button>}
           {canEdit && (
             <button type="button" onClick={() => setForm({ day: selectedDate })} className="btn-primary btn-sm !min-h-[44px]">
               <Icon name="plus" size={18} />Atur jadwal
@@ -1095,6 +1098,7 @@ export default function JadwalPage() {
         </div>
       </div>
 
+      {importing && <ScheduleImport officers={officersData} types={types} year={month.slice(0, 4)} onClose={() => setImporting(false)} onDone={(d) => { setImporting(false); setActiveTab("shift"); handleSelectDate(d); }} />}
       {form && (
         <ShiftForm officers={people.length ? people : officersData} types={types} start={form.day} busy={busy} initial={form} onSave={(p) => void savePlan(p)} onClose={() => setForm(null)} />
       )}

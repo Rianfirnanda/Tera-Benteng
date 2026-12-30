@@ -8,6 +8,8 @@ const PATROL_GRACE = 30 * MINUTE;
 /** Tugas harian diingatkan sejam sebelum shift selesai; tanpa jadwal, tujuh jam sesudah check-in. */
 const BEFORE_END = HOUR;
 const NO_SHIFT_DUE = 7 * HOUR;
+/** Sama dengan WorkTime.OPEN_SHIFT_MILLIS di aplikasi. */
+const OPEN_SHIFT = 20 * HOUR;
 const PERIOD = { HOURLY: HOUR, PATROL_2H: 2 * HOUR };
 
 const dayKey = (ms) => new Date(ms + 7 * HOUR).toISOString().slice(0, 10);
@@ -45,7 +47,7 @@ function missedPatrols({ now, checkpoints, attendance, latest }) {
   return checkpoints.flatMap((c) => {
     const period = PERIOD[c.frequency];
     if (!period) return [];
-    const onDuty = attendance.filter((a) => a.status === "CHECKED_IN" && a.division === c.division && now - a.createdAt < 16 * HOUR);
+    const onDuty = attendance.filter((a) => a.status === "CHECKED_IN" && a.division === c.division && now - a.createdAt < OPEN_SHIFT);
     if (onDuty.length === 0) return [];
     // Hitungan dimulai dari patroli terakhir, atau dari awal tugas bila belum ada patroli.
     const since = Math.max(latest[c.id] ?? 0, Math.min(...onDuty.map((a) => a.createdAt)));

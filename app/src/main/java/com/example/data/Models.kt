@@ -273,6 +273,8 @@ data class ShiftScheduleItem(
     val kind: ShiftKind
         get() {
             if (timeRange.equals("Libur", ignoreCase = true) || shiftName.equals("Libur", ignoreCase = true)) return ShiftKind.OFF
+            // Selesai keesokan harinya berarti shift malam, walau mulainya sore (16.00 - 08.00).
+            if (WorkTime.endsNextDay(timeRange)) return ShiftKind.NIGHT
             // Dari jam mulainya, supaya shift buatan sendiri dengan nama apa pun tetap benar.
             return when (Regex("""^\s*(\d{1,2})[.:]""").find(timeRange)?.groupValues?.get(1)?.toInt()) {
                 in 4..10 -> ShiftKind.MORNING

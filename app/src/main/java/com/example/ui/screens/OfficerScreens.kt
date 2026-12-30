@@ -189,7 +189,8 @@ fun OfficerHomeScreen(
                 }
                 else -> {
                     // Kartu hijau membuka absensi hari ini; menjelang akhir shift langsung ke halaman check-out.
-                    val ending = shift?.let { WorkTime.shiftBounds(it.dateKey, it.timeRange)?.second }?.let { System.currentTimeMillis() >= it - 30 * 60_000L } ?: true
+                    // Absen yang dibuka kemarin selalu menuju check-out, karena shift di jadwal hari ini sudah berbeda.
+                    val ending = (attendance.docId?.takeLast(10) ?: WorkTime.dateKey()) < WorkTime.dateKey() || shift?.let { WorkTime.shiftBounds(it.dateKey, it.timeRange)?.second }?.let { System.currentTimeMillis() >= it - 30 * 60_000L } ?: true
                     val leave = attendance.isCheckedIn && (ending || tasks.all { it.status == TaskStatus.DONE })
                     AttendanceBand(attendance, if (leave) onOpenCheckOut else onOpenCheckIn)
                 }

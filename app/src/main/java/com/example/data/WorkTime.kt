@@ -10,8 +10,8 @@ import java.util.TimeZone
 object WorkTime {
     private const val HOUR = 3_600_000L
 
-    /** Absen masuk yang belum ditutup masih dianggap shift berjalan selama ini (shift malam lewat tengah malam). */
-    const val OPEN_SHIFT_MILLIS = 16 * HOUR
+    /** Absen masuk yang belum ditutup masih dianggap shift berjalan selama ini. Shift terpanjang 16 jam (16.00 - 08.00), ditambah waktu untuk check-out terlambat. */
+    const val OPEN_SHIFT_MILLIS = 20 * HOUR
 
     val zone: TimeZone = TimeZone.getTimeZone("Asia/Jakarta")
     val locale: Locale = Locale.forLanguageTag("id-ID")
@@ -52,6 +52,13 @@ object WorkTime {
         val start = midnight + times[0] * 60_000L
         val end = midnight + (times.getOrNull(1) ?: (times[0] + 480)) * 60_000L
         return start to if (end <= start) end + 24 * HOUR else end
+    }
+
+    /** Benar bila shift selesai keesokan harinya; tepat pukul 00.00 belum dihitung. */
+    fun endsNextDay(range: String): Boolean {
+        val (start, end) = shiftBounds("2000-01-01", range) ?: return false
+        val midnight = shiftBounds("2000-01-02", "00.00")!!.first
+        return start < midnight && end > midnight
     }
 
     fun dayLabel(key: String): String = runCatching {

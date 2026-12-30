@@ -78,6 +78,9 @@ class WorkRulesTest {
         val night = AttendanceLogDoc(id = "a", dateKey = "2026-12-21", status = "CHECKED_IN", createdAt = ts("2026-12-21T22:50:00"))
         assertEquals("a", currentAttendance(listOf(night), wib("2026-12-22T07:05:00"))?.id)
         assertNull(currentAttendance(listOf(night.copy(status = "CHECKED_OUT")), wib("2026-12-22T07:05:00")))
+        // Shift 16.00 - 08.00: check-in lebih awal dan check-out sedikit terlambat tetap satu shift.
+        val long = night.copy(createdAt = ts("2026-12-21T15:40:00"))
+        assertEquals("a", currentAttendance(listOf(long), wib("2026-12-22T08:30:00"))?.id)
         // Lupa absen pulang kemarin pagi tidak boleh menghalangi absen hari ini.
         val forgot = night.copy(createdAt = ts("2026-12-21T07:00:00"))
         assertNull(currentAttendance(listOf(forgot), wib("2026-12-22T06:50:00")))
@@ -172,6 +175,8 @@ class WorkRulesTest {
     fun `shift buatan sendiri dikenali dari jam mulainya`() {
         fun kind(name: String, range: String) = com.example.data.ShiftScheduleItem(dayLabel = "", dateLabel = "", timeRange = range, shiftName = name).kind
         assertEquals(com.example.data.ShiftKind.AFTERNOON, kind("Shift Tengah", "12.00 - 20.00 WIB"))
+        assertEquals(com.example.data.ShiftKind.NIGHT, kind("Shift Malam", "16.00 - 08.00 WIB"))
+        assertEquals(com.example.data.ShiftKind.AFTERNOON, kind("Shift Sore", "16.00 - 00.00 WIB"))
         assertEquals(com.example.data.ShiftKind.NIGHT, kind("Jaga Subuh", "00.00 - 08.00 WIB"))
         assertEquals(com.example.data.ShiftKind.MORNING, kind("Malam Minggu", "08.00 - 16.00 WIB"))
         assertEquals(com.example.data.ShiftKind.OFF, kind("Libur", "Libur"))
