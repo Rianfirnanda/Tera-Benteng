@@ -11,13 +11,15 @@ import {
   type Division,
   type ExecutionLogDoc,
   type IncidentTicketDoc,
+  type PortalMonth,
   type ShiftScheduleDoc,
   type UserProfileDoc,
 } from "../lib/types";
 import { downloadCsv } from "../utils/csv";
 import { addDaysKey, averageMinutes, durationLabel, clock, formatDateKey, millis, toDateKey } from "../utils/date";
-import { KPI_WEIGHTS, monthScores, officerRows } from "../utils/sla";
+import { KPI_WEIGHTS, monthScores, officerRows, respondedInTime } from "../utils/sla";
 import { useAuth } from "../lib/AuthContext";
+import MonthlyReport from "../components/MonthlyReport";
 import KpiTrend from "../components/KpiTrend";
 import Icon from "../components/Icon";
 import { Avatar, Donut, Empty, Notice, SkeletonRows, divisionLabel } from "../components/ui";
@@ -100,13 +102,22 @@ export default function RekapPage() {
   const approvedExec = scopedExecs.filter((e) => e.verificationStatus === "APPROVED").length;
   const pendingExec = scopedExecs.filter((e) => e.verificationStatus === "PENDING").length;
   const rejectedExec = scopedExecs.filter((e) => e.verificationStatus === "REJECTED").length;
-  const resolvedInc = srcIncidents.filter((i) => i.resolved).length;
+  const response = useMemo(() => respondedInTime(srcIncidents), [srcIncidents]);
+  // Dari diminta ulang sampai laporan pengganti di titik yang sama.
+  const corrections = useMemo(() => scopedExecs.filter((e) => e.verificationStatus === "REJECTED" && e.verifiedAt).map((e) => {
+    const from = Date.parse(e.verifiedAt!);
+    const later = scopedExecs.filter((x) => x.checkpointId === e.checkpointId && x.userId === e.userId && millis(x.createdAt) > from);
+    const next = later[later.length - 1]; // urutannya dari yang terbaru
+    return [e.verifiedAt, next?.createdAt] as const;
+  }), [scopedExecs]);
+  const portal = useCollection<PortalMonth>(() => query(collection(db, COLLECTIONS.clientPortal), where("month", "==", month)), [month]);
+  const [official, setOfficial] = useState(false);
 
   const kpis = [
     { key: "attendance", label: "Kehadiran", detail: `${totPresent} dari ${totExpected} hari kerja`, color: "#1D63B8", cls: "from-[#1D63B8] to-[#194A8D]", open: () => setBottomTab("officers") },
     { key: "tasks", label: "Kepatuhan SOP", detail: `${chkDone} dari ${chkTotal} butir pekerjaan`, color: "#1F8460", cls: "from-[#1F8460] to-[#17694C]", open: () => setBottomTab("recent") },
     { key: "quality", label: "Kualitas pekerjaan", detail: `${approvedExec} dari ${approvedExec + rejectedExec} laporan diterima`, color: "#C27A0E", cls: "from-[#B36A10] to-[#945307]", open: () => setBottomTab("recent") },
-    { key: "incidents", label: "Respons insiden", detail: srcIncidents.length ? `${resolvedInc} dari ${srcIncidents.length} insiden selesai` : "Tidak ada insiden", color: "#7C3AED", cls: "from-[#7C3AED] to-[#5B21B6]", open: () => go("/kejadian") },
+    { key: "incidents", label: "Respons insiden", detail: response.total ? `${response.done} dari ${response.total} ditangani dalam 15 menit` : "Tidak ada insiden", color: "#7C3AED", cls: "from-[#7C3AED] to-[#5B21B6]", open: () => go("/kejadian") },
   ] as const;
   const units = (["CLEANING", "SECURITY"] as const).filter((d) => division === "ALL" || d === division).map((d) => {
     const mine = scopedExecs.filter((e) => e.division === d);
@@ -132,7 +143,7 @@ export default function RekapPage() {
   return (
     <div className="space-y-4 @2xl:space-y-5">
       {/* Bar Judul */}
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className={`flex flex-wrap items-start justify-between gap-3 ${official ? "no-print" : ""}`}>
         <div className="flex min-w-0 items-center gap-3">
           <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-shell text-white shadow-sm">
             <Icon name="chart" size={24} />
@@ -175,6 +186,12 @@ export default function RekapPage() {
         </div>
       </div>
 
+      <div className="no-print inline-flex flex-wrap rounded-lg border border-outline bg-surface p-0.5 text-sm font-semibold" role="tablist" aria-label="Jenis laporan">
+        {([[false, "Pantauan"], [true, "Laporan resmi"]] as const).map(([v, label]) => (
+          <button key={label} type="button" role="tab" aria-selected={official === v} onClick={() => setOfficial(v)} className={`min-h-[44px] cursor-pointer rounded px-4 ${official === v ? "bg-shell text-white" : "text-muted"}`}>{label}</button>
+        ))}
+      </div>
+      {official ? <MonthlyReport report={portal.data[0]} loading={portal.loading} /> : <>
       {all.some((c) => c.error) && <Notice tone="warning">Sebagian data gagal dimuat. Muat ulang halaman.</Notice>}
       <div className="grid grid-cols-2 gap-3 @5xl:grid-cols-5">
         <div className="rounded-lg bg-gradient-to-br from-[#0F2C59] to-[#1D4E89] p-4 text-white col-span-2 @5xl:col-span-1">
@@ -247,6 +264,7 @@ export default function RekapPage() {
             <tbody className="tabular-nums">
               {[
                 { name: "Verifikasi Laporan", t: "≤ 30 menit", max: 30, avg: averageMinutes(scopedExecs.map((e) => [e.createdAt, e.verifiedAt] as const)) },
+                { name: "Koreksi Pekerjaan", t: "≤ 30 menit", max: 30, avg: averageMinutes(corrections) },
                 { name: "Respons Insiden", t: "≤ 15 menit", max: 15, avg: averageMinutes(srcIncidents.map((i) => [i.createdAt, i.assignedAt] as const)) },
                 { name: "Penyelesaian Insiden", t: "≤ 4 jam", max: 240, avg: averageMinutes(srcIncidents.map((i) => [i.createdAt, i.resolvedAt] as const)) },
               ].map((s) => (
@@ -397,6 +415,7 @@ export default function RekapPage() {
           </div>
         </section>
       </div>
+      </>}
     </div>
   );
 }

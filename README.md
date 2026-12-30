@@ -6,7 +6,7 @@ Petugas bekerja lewat aplikasi Android. Supervisor dan Admin memantau lewat apli
 
 **Dashboard web:** https://tera-benteng.web.app (masuk dengan akun Google)
 
-**Versi 18.3**
+**Versi 19.0**
 
 ## Tampilan
 
@@ -30,11 +30,12 @@ Masuk, beranda Cleaning Service, beranda Komandan Regu (contoh peran buatan), ab
 
 **Petugas (Android)**
 
-- Absen masuk dan pulang dengan lokasi GPS (radius bawaan 50 m) dan swafoto, dengan penolakan lokasi palsu.
+- Absen masuk dan pulang dengan lokasi GPS (radius bawaan 50 m) dan swafoto, dengan penolakan lokasi palsu, lompatan lokasi yang mustahil, dan jam HP yang diubah. Percobaannya dilaporkan ke pengawas.
 - Akun terikat ke satu HP untuk mencegah titip absen.
 - Pindai QR di titik tugas, isi daftar cek, dan lampirkan foto bukti.
 - Tombol SOS di Beranda: ditahan satu detik, nama dan lokasi ikut terkirim, dan petugas melihat siapa yang menangani.
-- Laporan kejadian (biasa, penting, darurat) dan buku tamu.
+- Bekerja tanpa internet: absen, laporan, tamu, dan kejadian tersimpan di HP lalu terkirim sendiri, tanpa catatan dobel.
+- Laporan kejadian (biasa, penting, darurat), buku tamu dengan kendaraan, dan serah terima barang jaga.
 - Kalender shift, pengingat shift, riwayat tugas, dan kinerja bulanan.
 - Masuk dengan Google, atau dengan ID dan kata sandi, sidik jari, atau wajah.
 - Foto profil dari kamera atau galeri.
@@ -45,11 +46,18 @@ Masuk, beranda Cleaning Service, beranda Komandan Regu (contoh peran buatan), ab
 
 - Memeriksa laporan tugas: diterima atau diminta ulang.
 - Alarm SOS di HP: berbunyi dan bergetar berulang, tampil di layar terkunci, sampai ada yang menekan "Saya tangani".
-- Memantau kejadian, petugas terlambat, dan patroli terlewat, serta mengirim pengumuman.
+- Memantau kejadian, petugas terlambat, dan tugas atau patroli terlewat, serta mengirim pengumuman.
 - Mengelola titik QR, jenis shift dengan nama dan jam sendiri, serta jadwal untuk banyak orang dan hari sekaligus.
 - Rekap bulanan, nilai KPI, dan tren enam bulan dari data sebenarnya (web).
+- Mencatat hadir secara manual dengan alasan, bila HP petugas bermasalah (web).
+- Laporan bulanan resmi dengan nama dan logo pelanggan, perbandingan vendor, dan tanda tangan digital (web).
 - Cari menu, petugas, dan titik QR dengan Ctrl+K (web).
 - Menyetujui petugas dan mengatur lokasi kantor (dengan hak yang sesuai).
+
+**Klien (web)**
+
+- Portal yang hanya berisi angka hari ini dan laporan bulanan. Nama petugas, foto, dan koordinat tidak pernah dikirim ke akun klien.
+- Menandatangani laporan bulanan yang sudah final.
 
 Akun baru berstatus menunggu sampai disetujui Admin.
 
@@ -61,6 +69,7 @@ Akun baru berstatus menunggu sampai disetujui Admin.
 | Supervisor | Bawaan: memantau, memeriksa laporan, insiden, buku tamu, pengumuman, titik QR, rekap. Bisa diubah |
 | Petugas | Absen, tugas, dan laporan miliknya sendiri |
 | Buatan sendiri | Dipilih dari 11 hak akses, dan bisa sekaligus bertugas di lapangan |
+| Klien | Peran buatan dengan satu hak: portal klien |
 
 Peran dibuat di web: **Pengaturan > Peran dan hak akses**, lalu dipasang di **Data Petugas**. Haknya dijaga di server (`firestore.rules`) dan berlaku saat itu juga.
 
@@ -85,7 +94,7 @@ Buka http://localhost:5173. Penjelasan variabel dan emulator ada di [web/README.
 
 ## Membangun aplikasi Android
 
-APK di halaman Releases belum diperbarui ke versi 18.3, jadi bangun sendiri.
+APK di halaman Releases belum diperbarui ke versi 19.0, jadi bangun sendiri.
 
 Perlu JDK 21, Android SDK 37, dan berkas `app/google-services.json` dari Firebase Console (tidak disimpan di repositori).
 

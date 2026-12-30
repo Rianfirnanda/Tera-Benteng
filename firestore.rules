@@ -21,6 +21,8 @@ rules_version = '2';
 //  10. device_tokens/{installId} (token FCM per HP, tulis-saja dari aplikasi)
 //  11. user_private/{uid} (NIK, alamat, kontrak: hanya pemilik dan Admin)
 //  13. roles/{roleId}, 14. shift_types/{id} (jenis shift buatan sendiri)
+//  15. security_events/{id} (lokasi palsu, jam HP salah, HP lain), 16. handovers/{id} (serah terima barang jaga)
+//  17. client_portal/{id} (ringkasan tanpa data pribadi, hanya ditulis Cloud Functions), 18. sign_offs/{id} (tanda tangan)
 //  12. system_alerts/{id} (penanda peringatan terkirim, hanya Cloud Functions)
 // Status akun: PENDING (baru daftar) -> ACTIVE (disetujui Admin) -> INACTIVE
 // ===============================================================
@@ -75,6 +77,12 @@ service cloud.firestore {
       );
     }
 
+    // Klien hanya melihat ringkasan di client_portal, tidak pernah data mentah.
+    function isWorker() {
+      return isActiveUser()
+        && !(exists(rolePath()) && 'client' in get(rolePath()).data.permissions);
+    }
+
     // Security yang bertugas di lapangan: Petugas, atau peran buatan yang ikut absen.
     function isActiveSecurity() {
       return isActiveUser() && userDoc().divisi == 'SECURITY'
@@ -88,9 +96,22 @@ service cloud.firestore {
 
     // dateKey 'yyyy-MM-dd' harus sama dengan tanggal server dalam WIB (UTC+7).
     function isTodayWib(dateKey) {
+      return wibDate(dateKey) == (request.time + duration.value(7, 'h')).date();
+    }
+
+    function wibDate(dateKey) {
       let p = dateKey.split('-');
-      return timestamp.date(int(p[0]), int(p[1]), int(p[2]))
-        == (request.time + duration.value(7, 'h')).date();
+      return timestamp.date(int(p[0]), int(p[1]), int(p[2]));
+    }
+
+    // Laporan yang dibuat tanpa internet dikirim belakangan: tanggalnya mengikuti saat dibuat, paling lama tiga hari.
+    function isFreshDate(d) {
+      return 'capturedAt' in d
+        ? d.capturedAt is timestamp
+          && d.capturedAt <= request.time + duration.value(15, 'm')
+          && d.capturedAt > request.time - duration.value(72, 'h')
+          && wibDate(d.dateKey) == (d.capturedAt + duration.value(7, 'h')).date()
+        : isTodayWib(d.dateKey);
     }
 
     // Jarak dihitung ulang di server, tidak percaya angka dari HP. Toleransi 20 m untuk pembulatan.
@@ -261,8 +282,14 @@ service cloud.firestore {
           'checkInTimeLabel', 'checkOutTimeLabel', 'gpsDistanceMeters',
           'insideGeofence', 'mockDetected', 'latitude', 'longitude',
           'selfieRef', 'status', 'createdAt', 'updatedAt',
-          'checkOutSelfieRef', 'checkOutLatitude', 'checkOutLongitude', 'checkOutDistanceMeters'
+          'checkOutSelfieRef', 'checkOutLatitude', 'checkOutLongitude', 'checkOutDistanceMeters',
+          'capturedAt', 'checkOutCapturedAt', 'deviceId', 'manualBy', 'manualByName', 'manualReason'
         ])
+        && isOptionalString(d, 'deviceId', 80)
+        && isOptionalString(d, 'manualBy', 128)
+        && isOptionalString(d, 'manualByName', 100)
+        && isOptionalString(d, 'manualReason', 300)
+        && (!('checkOutCapturedAt' in d) || d.checkOutCapturedAt is timestamp)
         && d.userId is string && d.userId.size() >= 1 && d.userId.size() <= 128
         && d.userName is string && d.userName.size() >= 2 && d.userName.size() <= 100
         && d.nip is string && d.nip.size() >= 2 && d.nip.size() <= 40
@@ -296,7 +323,7 @@ service cloud.firestore {
           'timeLabel', 'qrCode', 'locationName', 'division', 'summary',
           'checklistDone', 'checklistTotal', 'verificationStatus', 'proofMode',
           'beforePhotoRef', 'afterPhotoRef', 'gpsLabel', 'verifiedBy',
-          'verifiedAt', 'verifiedByName', 'startTimeLabel', 'rejectionReason', 'createdAt', 'updatedAt'
+          'verifiedAt', 'verifiedByName', 'startTimeLabel', 'rejectionReason', 'capturedAt', 'createdAt', 'updatedAt'
         ])
         && d.userId is string && d.userId.size() >= 1 && d.userId.size() <= 128
         && d.userName is string && d.userName.size() >= 2 && d.userName.size() <= 100
@@ -334,8 +361,9 @@ service cloud.firestore {
         && d.keys().hasOnly([
           'createdByUid', 'officerName', 'visitorName', 'originAndPurpose',
           'badgeNumber', 'checkInTime', 'checkOutTime', 'status',
-          'visitorPhone', 'idCardPhotoRef', 'createdAt', 'updatedAt'
+          'visitorPhone', 'idCardPhotoRef', 'vehicle', 'createdAt', 'updatedAt'
         ])
+        && isOptionalString(d, 'vehicle', 40)
         && d.createdByUid is string && d.createdByUid.size() >= 1 && d.createdByUid.size() <= 128
         && d.officerName is string && d.officerName.size() >= 2 && d.officerName.size() <= 100
         && d.visitorName is string && d.visitorName.size() >= 2 && d.visitorName.size() <= 100
@@ -495,7 +523,7 @@ service cloud.firestore {
     }
 
     match /checkpoints/{cpId} {
-      allow get, list: if isActiveUser();
+      allow get, list: if isWorker();
       allow create: if can('points')
         && isValidId(cpId)
         && incoming().createdByUid == request.auth.uid
@@ -521,8 +549,27 @@ service cloud.firestore {
 
     match /attendance_logs/{attId} {
       allow get, list: if (isSignedIn() && resource.data.userId == request.auth.uid) || can('monitor');
+      // Pengirim ulang memeriksa dulu apakah catatannya sudah sampai, supaya tidak dobel.
+      allow get: if isSignedIn() && resource == null;
+      // Jalur pengecualian: pengawas mencatat hadir bila HP atau lokasi petugas bermasalah, dengan alasan.
+      allow create: if can('reports')
+        && attId == incoming().userId + '_' + incoming().dateKey
+        && incoming().userId != request.auth.uid
+        && exists(/databases/$(database)/documents/users/$(incoming().userId))
+        && incoming().manualBy == request.auth.uid
+        && incoming().manualByName is string && incoming().manualByName.size() >= 2
+        && incoming().manualReason is string && incoming().manualReason.size() >= 5
+        && incoming().createdAt == request.time
+        && incoming().insideGeofence == false
+        && incoming().mockDetected == false
+        && incoming().status == 'CHECKED_IN'
+        && !incoming().keys().hasAny(['capturedAt', 'deviceId', 'selfieRef'])
+        && isValidAttendanceLog(incoming())
+        && isTodayWib(incoming().dateKey);
       // Satu absensi per orang per hari: ID dokumen = uid_tanggal.
-      allow create: if isActiveUser()
+      allow create: if isWorker()
+        && !incoming().keys().hasAny(['manualBy', 'manualByName', 'manualReason'])
+        && (!('deviceId' in incoming()) || incoming().deviceId == userDoc().deviceId)
         && attId == request.auth.uid + '_' + incoming().dateKey
         && incoming().userId == request.auth.uid
         && incoming().createdAt == request.time
@@ -530,7 +577,7 @@ service cloud.firestore {
         && incoming().mockDetected == false
         && incoming().status == 'CHECKED_IN'
         && isValidAttendanceLog(incoming())
-        && isTodayWib(incoming().dateKey)
+        && isFreshDate(incoming())
         && isNearOffice(incoming());
       allow update: if isActiveUser() && isOwner(existing().userId)
         && incoming().userId == existing().userId
@@ -540,8 +587,10 @@ service cloud.firestore {
           (
             incoming().diff(existing()).affectedKeys().hasOnly([
               'checkOutTimeLabel', 'checkOutSelfieRef', 'checkOutLatitude', 'checkOutLongitude',
-              'checkOutDistanceMeters', 'status', 'updatedAt'
+              'checkOutDistanceMeters', 'checkOutCapturedAt', 'status', 'updatedAt'
             ])
+            && (!('checkOutCapturedAt' in incoming()) || (incoming().checkOutCapturedAt <= request.time + duration.value(15, 'm')
+              && incoming().checkOutCapturedAt > request.time - duration.value(72, 'h')))
             && isCheckOutNearOffice(incoming())
             && existing().status == 'CHECKED_IN'
             && incoming().status == 'CHECKED_OUT'
@@ -557,14 +606,15 @@ service cloud.firestore {
 
     match /execution_logs/{execId} {
       allow get, list: if (isSignedIn() && resource.data.userId == request.auth.uid) || can('monitor');
-      allow create: if isActiveUser()
+      allow get: if isSignedIn() && resource == null;
+      allow create: if isWorker()
         && isValidId(execId)
         && incoming().userId == request.auth.uid
         && incoming().verificationStatus == 'PENDING'
         && !incoming().keys().hasAny(['verifiedBy', 'verifiedByName', 'verifiedAt', 'rejectionReason'])
         && incoming().createdAt == request.time
         && isValidExecutionLog(incoming())
-        && isTodayWib(incoming().dateKey)
+        && isFreshDate(incoming())
         && matchesCheckpoint(incoming());
       allow update: if incoming().userId == existing().userId
         && incoming().createdAt == existing().createdAt
@@ -594,6 +644,7 @@ service cloud.firestore {
     match /guest_logs/{guestId} {
       // Buku tamu dipakai bersama antar-shift Security, jadi penjaga berikutnya bisa mencatat tamu keluar.
       allow get, list: if isActiveSecurity() || can('guests');
+      allow get: if isSignedIn() && resource == null;
       // Pengawas juga bisa mencatat tamu dari web.
       allow create: if (isActiveSecurity() || can('guests'))
         && isValidId(guestId)
@@ -620,7 +671,8 @@ service cloud.firestore {
 
     match /incident_tickets/{ticketId} {
       allow get, list: if (isSignedIn() && resource.data.pelaporUid == request.auth.uid) || can('monitor');
-      allow create: if isActiveUser()
+      allow get: if isSignedIn() && resource == null;
+      allow create: if isWorker()
         && isValidId(ticketId)
         && incoming().pelaporUid == request.auth.uid
         && incoming().resolved == false
@@ -648,16 +700,26 @@ service cloud.firestore {
     }
 
     match /app_config/{configId} {
-      allow get: if isActiveUser() && configId == 'office_geofence';
+      allow get: if isActiveUser() && configId in ['office_geofence', 'branding'];
       allow list: if can('monitor');
       allow create, update: if can('settings')
         && configId == 'office_geofence'
         && isValidOfficeGeofenceConfig(incoming());
+      // Identitas pelanggan di kepala laporan. Logo disimpan sebagai gambar kecil di dalam dokumen.
+      allow create, update: if can('settings')
+        && configId == 'branding'
+        && incoming().keys().hasOnly(['customerName', 'address', 'logo', 'updatedBy', 'updatedAt'])
+        && incoming().customerName is string && incoming().customerName.size() <= 120
+        && incoming().address is string && incoming().address.size() <= 200
+        && incoming().logo is string && incoming().logo.size() <= 200000
+        && (incoming().logo == '' || incoming().logo.matches('^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$'))
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time;
       allow delete: if false;
     }
 
     match /broadcast_notifications/{notifId} {
-      allow get, list: if isActiveUser();
+      allow get, list: if isWorker();
       allow create: if can('broadcast')
         && isValidId(notifId)
         && incoming().senderUid == request.auth.uid
@@ -678,16 +740,18 @@ service cloud.firestore {
         && incoming().permissions is list
         && incoming().permissions.hasOnly([
           'monitor', 'reports', 'incidents', 'guests', 'broadcast', 'points',
-          'recap', 'schedules', 'people', 'private', 'settings'
+          'recap', 'schedules', 'people', 'private', 'settings', 'client'
         ])
-        // Hak apa pun perlu melihat data dasarnya dulu.
-        && (incoming().permissions.size() == 0 || 'monitor' in incoming().permissions)
+        // Hak apa pun perlu melihat data dasarnya dulu; hak klien berdiri sendiri supaya terpisah dari data mentah.
+        && (incoming().permissions.size() == 0
+          || ('monitor' in incoming().permissions && !('client' in incoming().permissions))
+          || (incoming().permissions.hasOnly(['client']) && incoming().field == false && roleId != 'SUPERVISOR'))
         && incoming().updatedAt == request.time;
       allow delete: if isManager();
     }
 
     match /shift_types/{shiftId} {
-      allow get, list: if isActiveUser();
+      allow get, list: if isWorker();
       allow create, update: if can('schedules')
         && isValidId(shiftId)
         && incoming().keys().hasOnly(['name', 'timeRange', 'order', 'updatedAt'])
@@ -697,6 +761,69 @@ service cloud.firestore {
         && incoming().order is int
         && incoming().updatedAt == request.time;
       allow delete: if can('schedules');
+    }
+
+    // Percobaan absen yang ditolak HP. Satu per orang, jenis, dan hari; tidak bisa dihapus petugas.
+    match /security_events/{eventId} {
+      allow get, list: if can('monitor');
+      allow create: if isWorker()
+        && incoming().keys().hasOnly(['userId', 'userName', 'kind', 'detail', 'dateKey', 'createdAt'])
+        && incoming().userId == request.auth.uid
+        && incoming().kind in ['MOCK_GPS', 'CLOCK', 'DEVICE']
+        && eventId == request.auth.uid + '_' + incoming().kind + '_' + incoming().dateKey
+        && incoming().userName is string && incoming().userName.size() <= 100
+        && incoming().detail is string && incoming().detail.size() <= 200
+        && incoming().dateKey is string && incoming().dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // Serah terima barang jaga. Penerimanya harus orang lain, dan sesudah diterima tidak bisa diubah.
+    match /handovers/{handoverId} {
+      allow get, list: if isActiveSecurity() || can('guests');
+      allow create: if isActiveSecurity()
+        && isValidId(handoverId)
+        && incoming().keys().hasOnly(['fromUid', 'fromName', 'items', 'note', 'createdAt'])
+        && incoming().fromUid == request.auth.uid
+        && incoming().fromName is string && incoming().fromName.size() <= 100
+        && incoming().items is list && incoming().items.size() >= 1 && incoming().items.size() <= 20
+        && incoming().note is string && incoming().note.size() <= 500
+        && incoming().createdAt == request.time;
+      allow update: if isActiveSecurity()
+        && !('toUid' in existing())
+        && existing().fromUid != request.auth.uid
+        && incoming().diff(existing()).affectedKeys().hasOnly(['toUid', 'toName', 'receivedAt'])
+        && incoming().toUid == request.auth.uid
+        && incoming().toName is string && incoming().toName.size() <= 100
+        && incoming().receivedAt == request.time;
+      allow delete: if false;
+    }
+
+    match /client_portal/{docId} {
+      allow get, list: if can('client') || can('recap');
+      allow write: if false;
+    }
+
+    // Tanda tangan penerimaan laporan bulanan: satu per orang per bulan, tidak bisa diubah,
+    // dan angkanya harus sama dengan laporan di server saat ditandatangani.
+    match /sign_offs/{signId} {
+      allow get, list: if can('client') || can('recap');
+      allow create: if (can('client') || can('recap'))
+        && incoming().keys().hasOnly(['period', 'uid', 'name', 'title', 'decision', 'note', 'strokes', 'kpi', 'createdAt'])
+        && incoming().period is string && incoming().period.matches('^[0-9]{4}-[0-9]{2}$')
+        && signId == incoming().period + '_' + request.auth.uid
+        && incoming().uid == request.auth.uid
+        && incoming().name == userDoc().nama
+        && incoming().title is string && incoming().title.size() <= 80
+        && incoming().decision in ['ACCEPTED', 'NOTED']
+        && incoming().note is string && incoming().note.size() <= 500
+        && (incoming().decision == 'ACCEPTED' || incoming().note.size() >= 5)
+        && incoming().strokes is string && incoming().strokes.size() >= 20 && incoming().strokes.size() <= 20000
+        && incoming().strokes.matches('^[ML0-9 .]+$')
+        && get(/databases/$(database)/documents/client_portal/$(incoming().period)).data.closed == true
+        && incoming().kpi == get(/databases/$(database)/documents/client_portal/$(incoming().period)).data.kpi
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
     }
 
     // Token FCM per HP. Hanya server (Admin SDK) yang membaca.

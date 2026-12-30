@@ -18,6 +18,7 @@ import {
   useMapLayerMode,
 } from "../components/MapBase";
 import { useSearchParams } from "react-router-dom";
+import BrandingPanel from "../components/BrandingPanel";
 import RolesPanel from "../components/RolesPanel";
 import ShiftTypesPanel from "../components/ShiftTypesPanel";
 import { FieldError, Notice, SkeletonRows } from "../components/ui";
@@ -33,7 +34,7 @@ function MapClickPicker({ onPick, enabled }: { onPick: (lat: number, lng: number
 }
 
 type LokasiFieldErrors = { siteName?: string; radius?: string; lat?: string; lng?: string };
-type SettingTab = "umum" | "peran" | "shift";
+type SettingTab = "umum" | "peran" | "shift" | "laporan";
 
 export default function LokasiPage() {
   const { firebaseUser, can } = useAuth();
@@ -190,6 +191,7 @@ export default function LokasiPage() {
   const tabs: { id: SettingTab; label: string; icon: IconName }[] = [
     { id: "umum", label: "Lokasi kerja", icon: "pin" },
     { id: "peran", label: "Peran dan hak akses", icon: "people" },
+    { id: "laporan", label: "Identitas laporan", icon: "photo" },
     ...(can("schedules") ? [{ id: "shift" as const, label: "Jenis shift", icon: "schedule" as const }] : []),
   ];
 
@@ -214,6 +216,7 @@ export default function LokasiPage() {
       </div>
 
       {tab === "peran" && <RolesPanel />}
+      {tab === "laporan" && <BrandingPanel />}
       {tab === "shift" && <ShiftTypesPanel />}
       {tab === "umum" && (live.loading ? <div className="panel"><SkeletonRows rows={5} /></div> : (
         <form onSubmit={handleSave} noValidate className="space-y-4">

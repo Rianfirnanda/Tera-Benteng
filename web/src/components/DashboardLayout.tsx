@@ -118,13 +118,15 @@ export default function DashboardLayout() {
   const items = NAV_ITEMS.filter((i) => can(i.need));
 
   // Real-time counter untuk badge sidebar, lonceng notifikasi, toast, & Web Notification
+  // Akun klien tidak boleh membaca data mentah, jadi tidak dimintakan sama sekali.
+  const watching = can("monitor");
   const openIncidents = useCollection<IncidentTicketDoc>(
-    () => query(collection(db, COLLECTIONS.incidentTickets), where("resolved", "==", false)),
-    [],
+    () => (watching ? query(collection(db, COLLECTIONS.incidentTickets), where("resolved", "==", false)) : null),
+    [watching],
   );
   const pendingAudits = useCollection<ExecutionLogDoc>(
-    () => query(collection(db, COLLECTIONS.executionLogs), where("verificationStatus", "==", "PENDING")),
-    [],
+    () => (watching ? query(collection(db, COLLECTIONS.executionLogs), where("verificationStatus", "==", "PENDING")) : null),
+    [watching],
   );
   const incidentCount = can("incidents") ? openIncidents.data.length : 0;
   const pendingCount = can("reports") ? pendingAudits.data.length : 0;

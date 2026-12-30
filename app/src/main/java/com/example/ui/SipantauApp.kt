@@ -1,5 +1,7 @@
 package com.example.ui
 
+import androidx.compose.material.icons.rounded.SwapHoriz
+import com.example.ui.screens.HandoverScreen
 import androidx.compose.material3.FloatingActionButton
 import com.example.ui.screens.SosSheet
 import com.example.push.SosAlarm
@@ -215,6 +217,7 @@ private object Routes {
     const val ADD_GUEST_PHOTO = "add_guest_photo"
     const val REPORT_INCIDENT = PushMessage.ROUTE_REPORT_INCIDENT
     const val SCHEDULE = "schedule"
+    const val HANDOVER = "handover"
     const val REPORTS = "reports"
     const val PEOPLE = PushMessage.ROUTE_PEOPLE
     const val INCIDENTS = PushMessage.ROUTE_INCIDENTS
@@ -356,8 +359,11 @@ private fun Session(
                 profile.isPending ->
                     BlockedScreen("Menunggu persetujuan", "Pendaftaran ${profile.name} sebagai ${profile.roleName} sudah terkirim. Halaman ini terbuka sendiri setelah disetujui Admin.", onSignOut)
                 !profile.isActive -> BlockedScreen("Akun nonaktif", "Hubungi Admin untuk mengaktifkan akun ini.", onSignOut)
-                binding == DeviceBindingStatus.MISMATCH_BLOCKED ->
-                    BlockedScreen("Akun ini terdaftar di HP lain", "Kalau Anda ganti HP, minta Admin menekan \"Izinkan ganti HP\".", onSignOut)
+                profile.isClient -> BlockedScreen("Akun klien", "Buka tera-benteng.web.app di browser untuk melihat laporan.", onSignOut)
+                binding == DeviceBindingStatus.MISMATCH_BLOCKED -> {
+                    LaunchedEffect(profile.userId) { viewModel.reportOtherDevice() }
+                    BlockedScreen("Akun ini terdaftar di HP lain", "Pengawas sudah diberi tahu. Kalau Anda ganti HP, minta Admin menekan \"Izinkan ganti HP\".", onSignOut)
+                }
                 else -> {
                     if (binding == DeviceBindingStatus.UNBOUND_NEEDS_PAIRING) {
                         LaunchedEffect(profile.userId) { viewModel.bindCurrentDevice() }
@@ -654,6 +660,7 @@ private fun DrawerMenu(user: UserProfile, vm: SipantauSessionViewModel, current:
         else if (attendance.isCheckedIn) Triple(Routes.CHECK_OUT, "Check-out", Icons.AutoMirrored.Rounded.Logout) else null,
         Triple(Routes.TASKS, if (user.division == Division.SECURITY) "Titik Patroli" else "Daftar Tugas", Icons.AutoMirrored.Rounded.Assignment),
         if (user.division == Division.SECURITY) Triple(Routes.GUESTS, "Logbook Pengunjung", Icons.Rounded.Groups) else null,
+        if (user.division == Division.SECURITY) Triple(Routes.HANDOVER, "Serah Terima Barang", Icons.Rounded.SwapHoriz) else null,
         Triple(Routes.REPORT_INCIDENT, "Lapor Insiden / SOS", Icons.Rounded.Warning),
         Triple(Routes.SCHEDULE, "Jadwal Shift", Icons.Rounded.CalendarMonth), Triple(Routes.HISTORY, "Riwayat & KPI", Icons.Rounded.BarChart),
         Triple(Routes.PHOTOS, "Foto Bukti", Icons.Rounded.CameraAlt), Triple(Routes.NOTIFICATIONS, "Notifikasi", Icons.Rounded.Notifications),
@@ -713,7 +720,10 @@ private fun NavGraphBuilder.officerRoutes(
             onOpenCheckOut = { nav.navigate(Routes.CHECK_OUT) },
             onOpenTask = { nav.navigate("task/${it.id}") },
             onOpenTasks = { if (user.division == Division.SECURITY) nav.navigate(Routes.TASKS) else openTab(Routes.TASKS) },
-            onReportIncident = { nav.navigate(Routes.REPORT_INCIDENT) }
+            onReportIncident = { nav.navigate(Routes.REPORT_INCIDENT) },
+            waiting = vm.waitingCount.collectAsStateWithLifecycle().value,
+            handoverFrom = vm.handovers.collectAsStateWithLifecycle().value.firstOrNull { it.toName == null && it.fromUid != user.userId }?.fromName,
+            onOpenHandover = { nav.navigate(Routes.HANDOVER) }
         )
     }
     composable(Routes.TASKS) {
@@ -835,6 +845,10 @@ private fun NavGraphBuilder.officerRoutes(
             places = tasks.sortedBy { it.routeOrder }.map { it.title }.distinct(), gps = gps,
             onScanPlace = { code -> QrMatcher.findMatchingCheckpoint(code, tasks)?.title }
         )
+    }
+    composable(Routes.HANDOVER) {
+        val list by vm.handovers.collectAsStateWithLifecycle()
+        HandoverScreen(user.userId, list, vm::sendHandover, vm::receiveHandover, back)
     }
     composable(Routes.SCHEDULE) {
         val shifts by vm.shiftSchedules.collectAsStateWithLifecycle()

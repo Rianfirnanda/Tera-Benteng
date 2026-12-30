@@ -58,9 +58,14 @@ class PerformanceTest {
 
     @Test
     fun `respons dihitung dari kejadian yang dilaporkan bulan itu`() {
-        fun ticket(day: String, done: Boolean) = IncidentTicket(day, "", "", IncidentPriority.HIGH, "", "", done, createdAtMillis = WorkTime.millisOfIso("${day}T05:00:00.000Z")!!)
-        val p = Performance.of(WorkRecords(incidents = listOf(ticket("2026-12-02", true), ticket("2026-12-03", false), ticket("2026-11-03", false))), "2026-12", "2026-12-04")
-        assertEquals(1 to 2, p.response.done to p.response.total)
+        fun ticket(day: String, minutes: Long?) = WorkTime.millisOfIso("${day}T05:00:00.000Z")!!.let { at ->
+            IncidentTicket(day, "", "", IncidentPriority.HIGH, "", "", minutes != null, createdAtMillis = at, respondedAtMillis = minutes?.let { at + it * 60_000 } ?: 0L)
+        }
+        val now = WorkTime.millisOfIso("2026-12-04T05:05:00.000Z")!!
+        // Tepat waktu, terlambat, belum ditangani, bulan lain, dan yang baru lima menit (belum dinilai).
+        val tickets = listOf(ticket("2026-12-01", 10), ticket("2026-12-02", 40), ticket("2026-12-03", null), ticket("2026-11-03", 5), ticket("2026-12-04", null))
+        val p = Performance.of(WorkRecords(incidents = tickets), "2026-12", "2026-12-04", now)
+        assertEquals(1 to 3, p.response.done to p.response.total)
     }
 
     @Test

@@ -37,3 +37,21 @@ test("penerima: pengawas dan petugas yang bersangkutan", () => {
   assert.deepEqual(["MANAGER", "SUPERVISOR", "OFFICER"].map((role) => push.to({ uid: "z", can: (p) => can({ role }, p) })), [true, true, false]);
   assert.ok(push.to({ uid: "a", can: () => false }));
 });
+
+test("tugas harian diingatkan sejam sebelum shift terakhir selesai, sekali per unit", () => {
+  const checkpoints = [{ id: "l", title: "Lobi", frequency: "DAILY", division: "CLEANING" }, { id: "t", title: "Taman", frequency: "DAILY", division: "CLEANING" }, { id: "g", title: "Gerbang", frequency: "DAILY", division: "SECURITY" }];
+  const day = "2026-12-28";
+  const attendance = [{ userId: "a", dateKey: day, status: "CHECKED_IN", division: "CLEANING", createdAt: at("07:00") }];
+  const missed = (now, recent = [], shifts = [shift("a", "07.00 - 15.00 WIB")]) => watch.missedDaily({ now, checkpoints, attendance, shifts, recent });
+  assert.equal(missed(at("13:59")).length, 0);
+  assert.deepEqual(missed(at("14:00")).map((m) => [m.alertId, m.points.length]), [[`daily_CLEANING_${day}`, 2]]);
+  assert.equal(missed(at("14:00"), [{ checkpointId: "l", dateKey: day, verificationStatus: "PENDING" }, { checkpointId: "t", dateKey: day, verificationStatus: "REJECTED" }])[0].points[0].title, "Taman");
+  assert.equal(missed(at("13:59"), [], []).length, 0);
+  assert.equal(missed(at("14:00"), [], []).length, 1);
+  assert.equal(watch.shiftEnd(day, "23.00 - 07.00 WIB"), Date.parse("2026-12-29T07:00:00+07:00"));
+});
+
+test("titik kebersihan per jam juga dipantau", () => {
+  const [m] = watch.missedPatrols({ now: at("08:30"), latest: {}, checkpoints: [{ id: "x", title: "Toilet", frequency: "HOURLY", division: "CLEANING" }], attendance: [{ userId: "a", status: "CHECKED_IN", division: "CLEANING", createdAt: at("07:00") }] });
+  assert.equal(watch.patrolPush(m).data.title, "Tugas terlewat: Toilet");
+});

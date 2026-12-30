@@ -102,7 +102,7 @@ class MonitorViewModel(
             if (now - since > WorkTime.OPEN_SHIFT_MILLIS) null
             else DutyWatch.Duty(log.userId, runCatching { Division.valueOf(log.division) }.getOrDefault(Division.CLEANING), since)
         }
-        val latest = r.groupBy { it.checkpointId }.mapValues { (_, l) -> l.maxOf { it.createdAt?.toDate()?.time ?: now } }
+        val latest = r.groupBy { it.checkpointId }.mapValues { (_, l) -> l.maxOf { it.madeAt ?: now } }
         DutyWatch.missed(c.map { it.toDomain() }, duty, latest, now)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), emptyList())
 

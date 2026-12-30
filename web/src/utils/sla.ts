@@ -6,9 +6,20 @@ import type {
   UserProfileDoc,
   WithId,
 } from "../lib/types";
-import { addDaysKey, normalizeDateLabel, weekdayOf } from "./date";
+import { addDaysKey, millis, normalizeDateLabel, weekdayOf } from "./date";
 
 export const KPI_WEIGHTS = { attendance: 0.25, tasks: 0.35, quality: 0.25, incidents: 0.15 } as const;
+
+/** Target respons insiden dari rancangan. */
+export const RESPONSE_LIMIT = 15 * 60_000;
+
+/** Insiden yang mulai ditangani dalam 15 menit. Yang masih baru belum dinilai. */
+export function respondedInTime(incidents: IncidentTicketDoc[], now = Date.now()) {
+  const judged = incidents.filter((i) => i.createdAt)
+    .map((i) => ({ from: millis(i.createdAt), to: (i.assignedAt ?? i.resolvedAt)?.toMillis?.() ?? null }))
+    .filter((i) => i.to !== null || now - i.from >= RESPONSE_LIMIT);
+  return { done: judged.filter((i) => i.to !== null && i.to - i.from <= RESPONSE_LIMIT).length, total: judged.length };
+}
 
 export interface OfficerRow {
   user: WithId<UserProfileDoc>;
@@ -47,7 +58,8 @@ export function officerRows(p: {
   end: string;
 }): OfficerRow[] {
   // Penanganan kejadian adalah nilai tim, sama untuk semua petugas.
-  const incidentScore = ratio(p.incidents.filter((i) => i.resolved).length, p.incidents.length, 1);
+  const response = respondedInTime(p.incidents);
+  const incidentScore = ratio(response.done, response.total, 1);
   return p.officers
     .map((user) => {
       const present = new Set(p.attendance.filter((a) => a.userId === user.id).map((a) => a.dateKey)).size;
@@ -85,11 +97,12 @@ export function monthScores(p: { rows: OfficerRow[]; executions: ExecutionLogDoc
   const active = p.executions.length > 0 || sum(p.rows, (r) => r.present) > 0;
   const accepted = p.executions.filter((e) => e.verificationStatus === "APPROVED").length;
   const rejected = p.executions.filter((e) => e.verificationStatus === "REJECTED").length;
+  const response = respondedInTime(p.incidents);
   const s = {
     attendance: active ? share(sum(p.rows, (r) => r.present), sum(p.rows, (r) => r.expected)) : null,
     tasks: share(sum(p.executions, (e) => e.checklistDone), sum(p.executions, (e) => e.checklistTotal)),
     quality: share(accepted, accepted + rejected),
-    incidents: share(p.incidents.filter((i) => i.resolved).length, p.incidents.length),
+    incidents: share(response.done, response.total),
   };
   const known = (Object.keys(KPI_WEIGHTS) as (keyof typeof KPI_WEIGHTS)[]).filter((k) => s[k] !== null);
   const weight = sum(known, (k) => KPI_WEIGHTS[k]);

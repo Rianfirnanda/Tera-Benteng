@@ -1,3 +1,4 @@
+import HandoverPanel from "../components/HandoverPanel";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { addDoc, collection, limit, orderBy, query, serverTimestamp } from "firebase/firestore";
 import { db } from "../lib/firebase";
@@ -68,6 +69,7 @@ export default function BukuTamuPage() {
   const [visitorName, setVisitorName] = useState("");
   const [originAndPurpose, setOriginAndPurpose] = useState("");
   const [badgeNumber, setBadgeNumber] = useState("");
+  const [vehicle, setVehicle] = useState("");
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [formError, setFormError] = useState<string | null>(null);
@@ -81,7 +83,7 @@ export default function BukuTamuPage() {
     return data.filter((g) => {
       if (date && dayOf(g) !== date) return false;
       if (statusFilter !== "ALL" && g.status !== statusFilter) return false;
-      if (q && !`${g.visitorName} ${g.originAndPurpose} ${g.badgeNumber}`.toLowerCase().includes(q)) return false;
+      if (q && !`${g.visitorName} ${g.originAndPurpose} ${g.badgeNumber} ${g.vehicle ?? ""}`.toLowerCase().includes(q)) return false;
       return true;
     });
   }, [data, search, date, statusFilter]);
@@ -138,6 +140,7 @@ export default function BukuTamuPage() {
         visitorName: visitorName.trim(),
         originAndPurpose: originAndPurpose.trim(),
         badgeNumber: badgeNumber.trim() || "-",
+        ...(vehicle.trim() ? { vehicle: vehicle.trim().toUpperCase() } : {}),
         checkInTime: `${nowWib} WIB`,
         status: "INSIDE",
         createdAt: serverTimestamp(),
@@ -147,6 +150,7 @@ export default function BukuTamuPage() {
       setVisitorName("");
       setOriginAndPurpose("");
       setBadgeNumber("");
+      setVehicle("");
       setNotice("Data kunjungan tamu berhasil dicatat.");
     } catch (err) {
       setFormError(errorText(err, "Gagal mencatat data tamu."));
@@ -174,13 +178,14 @@ export default function BukuTamuPage() {
             disabled={list.length === 0}
             onClick={() =>
               downloadCsv(`buku-tamu-${date || toDateKey()}.csv`, [
-                ["Tanggal", "Nama", "No. HP", "Instansi / keperluan", "No. kartu", "Masuk", "Keluar", "Status", "Dicatat oleh"],
+                ["Tanggal", "Nama", "No. HP", "Instansi / keperluan", "No. kartu", "Kendaraan", "Masuk", "Keluar", "Status", "Dicatat oleh"],
                 ...list.map((g) => [
                   dayOf(g),
                   g.visitorName,
                   g.visitorPhone ?? "",
                   g.originAndPurpose,
                   g.badgeNumber,
+                  g.vehicle ?? "-",
                   g.checkInTime,
                   g.checkOutTime ?? "",
                   g.status === "INSIDE" ? "Masih di Dalam" : g.status === "REJECTED" ? "Ditolak" : "Sudah Keluar",
@@ -336,7 +341,7 @@ export default function BukuTamuPage() {
                     <td className="whitespace-nowrap tabular-nums text-muted">
                       {g.checkOutTime ? `${clock(g.checkOutTime)} WIB` : "-"}
                     </td>
-                    <td className="whitespace-nowrap font-semibold tabular-nums text-shell">{g.badgeNumber || "-"}</td>
+                    <td className="whitespace-nowrap font-semibold tabular-nums text-shell">{g.badgeNumber || "-"}{g.vehicle && <span className="block font-normal text-muted">{g.vehicle}</span>}</td>
                     <td className="whitespace-nowrap">
                       {g.status === "INSIDE" ? (
                         <span className="inline-flex items-center gap-1 rounded-full bg-warning-container px-2.5 py-0.5 text-[13px] font-semibold text-warning-text">
@@ -451,6 +456,7 @@ export default function BukuTamuPage() {
           </label>
         </div>
       </section>
+      <HandoverPanel />
 
       {/* Modal Pratinjau KTP */}
       {photo && (
@@ -501,6 +507,10 @@ export default function BukuTamuPage() {
                 placeholder="Contoh: V-012"
                 className="input tabular-nums"
               />
+            </div>
+            <div>
+              <label className="label" htmlFor="g-vehicle">Kendaraan dan nomor polisi (boleh kosong)</label>
+              <input id="g-vehicle" maxLength={40} value={vehicle} onChange={(e) => setVehicle(e.target.value)} className="input" />
             </div>
             {formError && <Notice tone="danger">{formError}</Notice>}
             <div className="flex justify-end gap-2 pt-1">

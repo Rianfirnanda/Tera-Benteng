@@ -4,6 +4,7 @@ import RoleGuard from "./components/RoleGuard";
 import DashboardLayout from "./components/DashboardLayout";
 import { lazyPage } from "./components/PageGuard";
 import { PageLoader } from "./components/ui";
+import { useAuth } from "./lib/AuthContext";
 import LoginPage from "./pages/LoginPage";
 import { NAV_ITEMS } from "./nav";
 
@@ -19,6 +20,7 @@ const LOAD: Record<string, () => Promise<{ default: ComponentType }>> = {
   "/titik-qr": () => import("./pages/TitikQrPage"),
   "/rekap": () => import("./pages/RekapPage"),
   "/lokasi": () => import("./pages/LokasiPage"),
+  "/klien": () => import("./pages/KlienPage"),
 };
 
 const PAGES = Object.fromEntries(Object.entries(LOAD).map(([path, load]) => [path, lazyPage(load)]));
@@ -37,6 +39,12 @@ const OLD_PATHS: Record<string, string> = {
 
 const loader = <PageLoader />;
 
+/** Klien langsung ke portalnya; ia tidak punya Dashboard. */
+function Home() {
+  const { can, loading } = useAuth();
+  return <Navigate to={loading || can("monitor") || !can("client") ? "/beranda" : "/klien"} replace />;
+}
+
 export default function App() {
   // Halaman lain diunduh saat senggang, supaya pindah menu tidak menunggu.
   useEffect(() => {
@@ -46,7 +54,7 @@ export default function App() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
-      <Route element={<RoleGuard need="monitor" />}>
+      <Route element={<RoleGuard />}>
         <Route element={<DashboardLayout />}>
           {NAV_ITEMS.map((i) => {
             const Page = PAGES[i.path]!;
@@ -61,7 +69,7 @@ export default function App() {
       {Object.entries(OLD_PATHS).map(([from, to]) => (
         <Route key={from} path={from} element={<Navigate to={to} replace />} />
       ))}
-      <Route path="*" element={<Navigate to="/beranda" replace />} />
+      <Route path="*" element={<Home />} />
     </Routes>
   );
 }

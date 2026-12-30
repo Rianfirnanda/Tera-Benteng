@@ -1,5 +1,12 @@
 package com.example.ui
 
+import java.util.Date
+import java.io.IOException
+import com.google.firebase.Timestamp
+import com.example.data.firebase.Outbox
+import com.example.data.Handover
+import com.example.data.OutboxStore
+import com.example.data.OutboxItem
 import com.example.ui.screens.SosResult
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withTimeoutOrNull
@@ -86,12 +93,12 @@ fun buildTasks(
     nowMillis: Long = System.currentTimeMillis()
 ): List<CheckpointTask> {
     val latest = logs.groupBy { it.checkpointId }
-        .mapValues { (_, l) -> l.maxByOrNull { it.createdAt?.toDate()?.time ?: nowMillis } }
+        .mapValues { (_, l) -> l.maxByOrNull { it.madeAt ?: nowMillis } }
     return checkpoints.map { cp ->
         val frequency = runCatching { TaskFrequency.valueOf(cp.frequency) }.getOrDefault(TaskFrequency.DAILY)
         val log = latest[cp.id]?.takeIf {
             WorkTime.isStillValid(
-                frequency, it.verificationStatus == "REJECTED", it.createdAt?.toDate()?.time ?: nowMillis, nowMillis
+                frequency, it.verificationStatus == "REJECTED", it.madeAt ?: nowMillis, nowMillis
             )
         }
         val draft = drafts[cp.id]
@@ -109,7 +116,39 @@ fun currentAttendance(logs: List<AttendanceLogDoc>, nowMillis: Long = System.cur
     val today = WorkTime.dateKey(nowMillis)
     return logs.firstOrNull { it.dateKey == today } ?: logs.firstOrNull {
         it.status == "CHECKED_IN" &&
-            nowMillis - (it.createdAt?.toDate()?.time ?: nowMillis) < WorkTime.OPEN_SHIFT_MILLIS
+            nowMillis - (it.madeAt ?: nowMillis) < WorkTime.OPEN_SHIFT_MILLIS
+    }
+}
+
+private fun OutboxItem.text(field: String) = fields[field]?.toString().orEmpty()
+private fun OutboxItem.number(field: String) = (fields[field] as? Number)?.toLong() ?: 0L
+
+fun withQueuedReports(logs: List<ExecutionLogDoc>, queued: List<OutboxItem>): List<ExecutionLogDoc> {
+    val known = logs.mapTo(mutableSetOf()) { it.id }
+    return queued.filter { it.collection == "execution_logs" && it.docId !in known }.reversed().map { q ->
+        ExecutionLogDoc(
+            id = q.docId, userId = q.uid, userName = q.text("userName"), nip = q.text("nip"), checkpointId = q.text("checkpointId"),
+            dateKey = q.text("dateKey"), dateLabel = q.text("dateLabel"), timeLabel = q.text("timeLabel"), qrCode = q.text("qrCode"),
+            locationName = q.text("locationName"), division = q.text("division"), summary = q.text("summary"),
+            checklistDone = q.number("checklistDone"), checklistTotal = q.number("checklistTotal"), proofMode = q.text("proofMode"),
+            beforePhotoRef = q.photos["beforePhotoRef"], afterPhotoRef = q.photos["afterPhotoRef"], gpsLabel = q.text("gpsLabel").ifBlank { null },
+            startTimeLabel = q.text("startTimeLabel").ifBlank { null }, createdAt = Timestamp(Date(q.capturedAt))
+        )
+    } + logs
+}
+
+fun withQueuedAttendance(logs: List<AttendanceLogDoc>, queued: List<OutboxItem>): List<AttendanceLogDoc> {
+    val mine = queued.filter { it.collection == "attendance_logs" }
+    val known = logs.mapTo(mutableSetOf()) { it.id }
+    val all = mine.filter { !it.completes && it.docId !in known }.map { q ->
+        AttendanceLogDoc(
+            id = q.docId, userId = q.uid, userName = q.text("userName"), nip = q.text("nip"), division = q.text("division"), dateKey = q.text("dateKey"),
+            dateLabel = q.text("dateLabel"), checkInTimeLabel = q.text("checkInTimeLabel"), gpsDistanceMeters = q.number("gpsDistanceMeters"),
+            insideGeofence = true, selfieRef = q.photos["selfieRef"], createdAt = Timestamp(Date(q.capturedAt))
+        )
+    } + logs
+    return all.map { a ->
+        mine.firstOrNull { it.completes && it.docId == a.id }?.let { a.copy(status = "CHECKED_OUT", checkOutTimeLabel = it.text("checkOutTimeLabel")) } ?: a
     }
 }
 
@@ -198,8 +237,15 @@ class SipantauSessionViewModel(
             if (a == null || !a.isField) flowOf(emptyList()) else build(a.division).orEmptyOnError(label).onEach { loadedParts.update { it + label } }
         }.state(emptyList())
 
-    private val rawAttendance = forOfficer("absensi") { repository.observeAttendanceLogs(currentUserId) }
-    private val rawLogs = forOfficer("laporan") { repository.observeExecutionLogs(currentUserId) }
+    /** Kiriman yang masih di HP ikut ditampilkan, supaya pekerjaan yang sama tidak diulang saat tidak ada internet. */
+    private val queued = Outbox.pending.map { list -> list.filter { it.uid == currentUserId } }
+    val waitingCount: StateFlow<Int> = queued.map { it.size }.state(0)
+
+    private val rawAttendance = forOfficer("absensi") { combine(repository.observeAttendanceLogs(currentUserId), queued, ::withQueuedAttendance) }
+    private val rawLogs = forOfficer("laporan") { combine(repository.observeExecutionLogs(currentUserId), queued, ::withQueuedReports) }
+    val handovers: StateFlow<List<Handover>> = forOfficer("serah terima") { d ->
+        if (d == Division.SECURITY) repository.observeHandovers().map { l -> l.map { it.toDomain() } } else flowOf(emptyList())
+    }
     private val rawCheckpoints = forOfficer("titik QR") { repository.observeCheckpoints(it) }
     private val rawGuests = forOfficer("buku tamu") { d ->
         if (d == Division.SECURITY) repository.observeGuestLogs() else flowOf(emptyList())
@@ -298,6 +344,13 @@ class SipantauSessionViewModel(
                         OfficeConfig.updateFromRemote(cfg.latitude, cfg.longitude, cfg.geofenceRadiusMeters, cfg.siteName)
                     }
                 }
+        }
+        viewModelScope.launch {
+            Outbox.load(appContext)
+            if (Outbox.pending.value.isNotEmpty()) {
+                Outbox.schedule(appContext)
+                Outbox.flush(appContext, currentUserId).forEach { (item, outcome) -> if (outcome is OutboxStore.Outcome.Rejected) Outbox.notifyRejected(appContext, item) }
+            }
         }
         viewModelScope.launch { broadcastNotifications.collect { deliverBroadcasts(it) } }
         viewModelScope.launch {
@@ -430,29 +483,52 @@ class SipantauSessionViewModel(
         }
     }
 
+    /** Disimpan di HP, lalu dikirim. Tanpa internet tetap dianggap berhasil, dengan pesan yang jujur. */
+    private suspend fun queue(success: String, waiting: String = "Tersimpan di HP. Dikirim sendiri begitu ada internet.", build: suspend (UserProfile) -> OutboxItem): Result<Unit> {
+        val user = profile() ?: return Result.failure(IllegalStateException("Data akun belum dimuat. Coba lagi."))
+        _uploadProgress.value = 0f
+        return try {
+            when (val outcome = Outbox.submit(appContext, build(user)) { _uploadProgress.value = it }) {
+                OutboxStore.Outcome.Sent -> { _feedbackMessage.value = success; Result.success(Unit) }
+                OutboxStore.Outcome.Waiting -> { _feedbackMessage.value = waiting; Result.success(Unit) }
+                is OutboxStore.Outcome.Rejected -> Result.failure(
+                    IllegalStateException(if (outcome.error is IllegalArgumentException) "Foto tidak ditemukan. Ambil ulang fotonya." else FirestoreErrorHandler.friendlyMessage(outcome.error))
+                )
+            }
+        } catch (e: IOException) {
+            Result.failure(IllegalStateException("Penyimpanan HP penuh. Hapus beberapa berkas, lalu coba lagi."))
+        } catch (e: IllegalStateException) {
+            Result.failure(e)
+        } finally {
+            _uploadProgress.value = null
+        }
+    }
+
+    /** Pesan bila lokasi atau jam bermasalah. Percobaan yang mencurigakan juga dilaporkan ke pengawas. */
+    private fun refuse(gps: LiveGpsReading): Result<Unit>? {
+        val problem = gpsProblem(gps) ?: return null
+        profile()?.let { user ->
+            val place = OfficeConfig.formatCoordinates(gps.latitude, gps.longitude)
+            if (gps.isMockDetected) repository.reportSecurityEvent(user, "MOCK_GPS", "Lokasi yang dikirim HP: $place")
+            else if (gps.isClockWrong) repository.reportSecurityEvent(user, "CLOCK", "Jam HP menunjukkan ${repository.currentTimeWib()}")
+        }
+        return Result.failure(IllegalStateException(problem))
+    }
+
+    fun reportOtherDevice() {
+        profile()?.let { repository.reportSecurityEvent(it, "DEVICE", "Kode HP ${deviceId.takeLast(6)}, ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}") }
+    }
+
     suspend fun checkIn(selfiePath: String): Result<Unit> {
         // Baca ulang lokasi tepat sebelum mengirim, bukan memakai hasil saat layar dibuka.
         val gps = refreshLiveGps()
-        val problem = gpsProblem(gps)
-        if (problem != null) return Result.failure(IllegalStateException(problem))
-        return submit("Absen masuk tersimpan") { user ->
-            val selfie = upload(StorageUploadHelper.Folder.ATTENDANCE, selfiePath)
-            repository.checkInAttendance(
-                userId = currentUserId, userName = user.name, nip = user.nip, division = user.division,
-                distanceMeters = gps.distanceMeters, latitude = gps.latitude, longitude = gps.longitude,
-                selfiePhotoPath = selfie
-            )
-        }
+        return refuse(gps) ?: queue("Absen masuk tersimpan") { repository.checkInItem(it, deviceId, gps, selfiePath) }
     }
 
     suspend fun checkOut(selfiePath: String): Result<Unit> {
         val docId = attendanceState.value.docId ?: return Result.failure(IllegalStateException("Anda belum absen masuk."))
         val gps = refreshLiveGps()
-        gpsProblem(gps)?.let { return Result.failure(IllegalStateException(it)) }
-        return submit("Absen pulang tersimpan") {
-            val selfie = upload(StorageUploadHelper.Folder.ATTENDANCE, selfiePath)
-            repository.checkOutAttendance(currentUserId, docId, gps.distanceMeters, gps.latitude, gps.longitude, selfie)
-        }
+        return refuse(gps) ?: queue("Absen pulang tersimpan") { repository.checkOutItem(currentUserId, docId, gps, selfiePath) }
     }
 
     fun unlockTask(taskId: String) = editDraft(taskId) { it.copy(scannedAtMillis = System.currentTimeMillis()) }
@@ -485,26 +561,13 @@ class SipantauSessionViewModel(
     suspend fun submitTask(taskId: String, note: String): Result<Unit> {
         val task = checkpointTasks.value.firstOrNull { it.id == taskId }
             ?: return Result.failure(IllegalStateException("Tugas ini sudah dihapus."))
-        val needBefore = task.proofMode == ProofMode.BEFORE_AFTER
-        return submit("Laporan ${task.title} terkirim") { user ->
-            val before = if (needBefore) upload(StorageUploadHelper.Folder.EXECUTIONS, task.beforePhotoPath, 0f, .5f) else null
-            val after = upload(StorageUploadHelper.Folder.EXECUTIONS, task.afterPhotoPath, if (needBefore) .5f else 0f, 1f)
-            repository.submitExecutionLog(
-                userId = currentUserId, userName = user.name, nip = user.nip, checkpointId = task.id,
-                qrCode = task.qrCode, locationName = task.title, division = task.division, summary = note,
-                checklistDone = task.checklist.count { it.isChecked }, checklistTotal = task.checklist.size,
-                proofMode = task.proofMode, beforePhotoPath = before, afterPhotoPath = after, gpsLabel = gpsLabel(),
-                startTimeLabel = _drafts.value[taskId]?.scannedAtMillis?.let { WorkTime.timeLabel(it) }
-            )
+        return queue("Laporan ${task.title} terkirim") { user ->
+            repository.taskItem(user, task, note, gpsLabel(), _drafts.value[taskId]?.scannedAtMillis?.let { WorkTime.timeLabel(it) })
         }.onSuccess { _drafts.update { it - taskId } }
     }
 
-    suspend fun addGuest(name: String, purpose: String, badge: String, phone: String, idPhoto: String?): Result<Unit> =
-        submit("$name dicatat masuk") { user ->
-            repository.addGuestEntry(
-                currentUserId, user.name, name, purpose, badge, phone, upload(StorageUploadHelper.Folder.GUESTS, idPhoto)
-            )
-        }
+    suspend fun addGuest(name: String, purpose: String, badge: String, phone: String, vehicle: String, idPhoto: String?): Result<Unit> =
+        queue("$name dicatat masuk") { user -> repository.guestItem(user, name, purpose, badge, phone, vehicle, idPhoto) }
 
     fun checkOutGuest(guest: GuestLogEntry, rejected: Boolean = false) {
         viewModelScope.launch {
@@ -536,24 +599,37 @@ class SipantauSessionViewModel(
 
     suspend fun reportIncident(
         title: String, location: String, priority: IncidentPriority, description: String, photos: List<String>
-    ): Result<Unit> = submit("Laporan kejadian terkirim") { user ->
-        refreshLiveGps()
-        // Keadaan darurat tidak boleh gagal hanya karena fotonya gagal terunggah.
-        val refs = photos.mapIndexedNotNull { i, photo ->
-            try {
-                upload(StorageUploadHelper.Folder.INCIDENTS, photo, i.toFloat() / photos.size, (i + 1f) / photos.size)
-            } catch (e: UploadFailed) {
-                if (priority == IncidentPriority.SOS) null else throw e
+    ): Result<Unit> {
+        if (priority == IncidentPriority.SOS) {
+            // Darurat dikirim dulu tanpa menunggu foto; fotonya menyusul bila berhasil diunggah.
+            withTimeoutOrNull(3_000L) { refreshLiveGps() }
+            var id = ""
+            return queue("Laporan darurat terkirim", waiting = "Belum terkirim karena tidak ada internet. Hubungi pengawas langsung.") { user ->
+                repository.incidentItem(user, title, location, priority, description, emptyList(), gpsLabel()).also { id = it.docId }
+            }.onSuccess {
+                photos.firstOrNull()?.let { photo ->
+                    viewModelScope.launch {
+                        StorageUploadHelper.uploadEvidencePhoto(StorageUploadHelper.Folder.INCIDENTS, currentUserId, null, photo)
+                            .onSuccess { repository.updateIncidentPhotoRef(currentUserId, id, it) }
+                    }
+                }
             }
         }
-        repository.submitIncident(currentUserId, user.name, title, location, priority, description, refs, gpsLabel())
+        refreshLiveGps()
+        return queue("Laporan kejadian terkirim") { user -> repository.incidentItem(user, title, location, priority, description, photos, gpsLabel()) }
     }
+
+    suspend fun sendHandover(items: List<String>, note: String): Result<Unit> =
+        submit("Serah terima dicatat") { repository.sendHandover(it, items, note) }
+
+    suspend fun receiveHandover(id: String): Result<Unit> = submit("Barang jaga Anda terima") { repository.receiveHandover(it, id) }
 
     companion object {
         fun gpsProblem(gps: LiveGpsReading): String? = when {
             !gps.isPermissionGranted -> "Izinkan akses lokasi untuk absen."
             gps.isMockDetected -> "Matikan aplikasi lokasi palsu untuk absen."
             !gps.hasFix -> gps.sourceLabel
+            gps.isClockWrong -> "Jam HP tidak sesuai. Nyalakan waktu otomatis di pengaturan HP."
             !gps.isInsideGeofence -> "Anda ${gps.distanceMeters} m dari kantor. Absen hanya bisa dalam jarak ${OfficeConfig.activeRadiusMeters.toInt()} m."
             else -> null
         }

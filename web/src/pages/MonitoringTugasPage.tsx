@@ -1,3 +1,4 @@
+import AttentionPanel from "../components/AttentionPanel";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { collection, query, where } from "firebase/firestore";
@@ -347,6 +348,8 @@ export default function MonitoringTugasPage() {
           </button>
         </div>
       </div>
+
+      <AttentionPanel />
 
       {(checkpoints.error || reports.error) && (
         <Notice tone="warning">Sebagian data gagal dimuat. Muat ulang halaman.</Notice>

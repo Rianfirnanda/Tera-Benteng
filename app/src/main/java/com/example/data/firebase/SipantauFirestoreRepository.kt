@@ -1,5 +1,8 @@
 package com.example.data.firebase
 
+import com.example.data.CheckpointTask
+import com.example.data.LiveGpsReading
+import com.example.data.OutboxItem
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.NonCancellable
 import com.google.firebase.firestore.Source
@@ -304,141 +307,65 @@ class SipantauFirestoreRepository(
         docRef.set(payload).await()
     }
 
-    suspend fun checkInAttendance(
-        userId: String,
-        userName: String,
-        nip: String,
-        division: Division,
-        distanceMeters: Int,
-        latitude: Double,
-        longitude: Double,
-        selfiePhotoPath: String?
-    ): Result<Unit> = runFirestoreWrite(OperationType.CREATE, "attendance_logs") {
-        requireUid(userId)
+    /** Satu absensi per orang per hari; aturan server mewajibkan pola ID ini. */
+    fun checkInItem(user: UserProfile, deviceId: String, gps: LiveGpsReading, selfie: String): OutboxItem {
         val dateKey = todayDateKey()
-        // Satu absensi per orang per hari; aturan server mewajibkan pola ID ini.
-        val docRef = db.collection("attendance_logs").document("${userId}_$dateKey")
-        val raw = mapOf<String, Any?>(
-            "userId" to userId,
-            "userName" to userName,
-            "nip" to nip,
-            "division" to division.name,
-            "dateKey" to dateKey,
-            "dateLabel" to todayDateLabel(),
-            "checkInTimeLabel" to currentTimeWib(),
-            "gpsDistanceMeters" to distanceMeters.coerceIn(0, 50_000).toLong(),
-            "insideGeofence" to true,
-            "mockDetected" to false,
-            "latitude" to latitude,
-            "longitude" to longitude,
-            "selfieRef" to selfiePhotoPath?.take(500),
-            "status" to "CHECKED_IN",
-            "createdAt" to FieldValue.serverTimestamp(),
-            "updatedAt" to FieldValue.serverTimestamp()
-        ).filterValues { it != null }
-        @Suppress("UNCHECKED_CAST")
-        docRef.set(raw as Map<String, Any>).await()
+        return OutboxItem(
+            uid = user.userId, collection = "attendance_logs", docId = "${user.userId}_$dateKey", label = "Check-in",
+            fields = mapOf(
+                "userId" to user.userId, "userName" to user.name, "nip" to user.nip, "division" to user.division.name,
+                "dateKey" to dateKey, "dateLabel" to todayDateLabel(), "checkInTimeLabel" to currentTimeWib(),
+                "gpsDistanceMeters" to gps.distanceMeters.coerceIn(0, 50_000), "insideGeofence" to true, "mockDetected" to false,
+                "latitude" to gps.latitude, "longitude" to gps.longitude, "deviceId" to deviceId, "status" to "CHECKED_IN"
+            ),
+            photos = mapOf("selfieRef" to selfie), folder = StorageUploadHelper.Folder.ATTENDANCE.name, dateKey = dateKey, capturedField = "capturedAt"
+        )
     }
 
-    suspend fun checkOutAttendance(
-        userId: String,
-        attendanceDocId: String,
-        distanceMeters: Int,
-        latitude: Double,
-        longitude: Double,
-        selfiePhotoPath: String?
-    ): Result<Unit> = runFirestoreWrite(OperationType.UPDATE, "attendance_logs/$attendanceDocId") {
-        requireUid(userId)
-        require(attendanceDocId.isNotBlank()) { "ID absensi tidak ditemukan." }
-        db.collection("attendance_logs").document(attendanceDocId)
-            .update(
-                mapOf(
-                    "checkOutTimeLabel" to currentTimeWib(),
-                    "checkOutSelfieRef" to selfiePhotoPath?.take(500),
-                    "checkOutDistanceMeters" to distanceMeters.coerceIn(0, 50_000).toLong(),
-                    "checkOutLatitude" to latitude,
-                    "checkOutLongitude" to longitude,
-                    "status" to "CHECKED_OUT",
-                    "updatedAt" to FieldValue.serverTimestamp()
-                ).filterValues { it != null }
-            ).await()
+
+    fun checkOutItem(userId: String, attendanceId: String, gps: LiveGpsReading, selfie: String) = OutboxItem(
+        uid = userId, collection = "attendance_logs", docId = attendanceId, label = "Check-out",
+        fields = mapOf(
+            "checkOutTimeLabel" to currentTimeWib(), "checkOutDistanceMeters" to gps.distanceMeters.coerceIn(0, 50_000),
+            "checkOutLatitude" to gps.latitude, "checkOutLongitude" to gps.longitude, "status" to "CHECKED_OUT"
+        ),
+        photos = mapOf("checkOutSelfieRef" to selfie), folder = StorageUploadHelper.Folder.ATTENDANCE.name, dateKey = todayDateKey(),
+        capturedField = "checkOutCapturedAt", completes = true
+    )
+
+
+    private fun newId(collection: String) = db.collection(collection).document().id
+
+    fun taskItem(user: UserProfile, task: CheckpointTask, summary: String, gpsLabel: String?, startTimeLabel: String?): OutboxItem {
+        val photos = listOfNotNull(
+            task.beforePhotoPath?.takeIf { task.proofMode == ProofMode.BEFORE_AFTER }?.let { "beforePhotoRef" to it },
+            task.afterPhotoPath?.let { "afterPhotoRef" to it }
+        ).toMap()
+        return OutboxItem(
+            uid = user.userId, collection = "execution_logs", docId = newId("execution_logs"), label = "Laporan ${task.title}",
+            fields = listOfNotNull(
+                "userId" to user.userId, "userName" to user.name, "nip" to user.nip, "checkpointId" to task.id,
+                "dateKey" to todayDateKey(), "dateLabel" to todayDateLabel(), "timeLabel" to currentTimeWib(),
+                startTimeLabel?.let { "startTimeLabel" to it }, "qrCode" to task.qrCode, "locationName" to task.title, "division" to task.division.name,
+                "summary" to summary.trim().take(500), "checklistDone" to task.checklist.count { it.isChecked }.coerceAtMost(50),
+                "checklistTotal" to task.checklist.size.coerceAtMost(50), "verificationStatus" to "PENDING", "proofMode" to task.proofMode.name,
+                gpsLabel?.let { "gpsLabel" to it.take(120) }
+            ).toMap(),
+            photos = photos, folder = StorageUploadHelper.Folder.EXECUTIONS.name, dateKey = todayDateKey(), capturedField = "capturedAt"
+        )
     }
 
-    suspend fun submitExecutionLog(
-        userId: String,
-        userName: String,
-        nip: String,
-        checkpointId: String,
-        qrCode: String,
-        locationName: String,
-        division: Division,
-        summary: String,
-        checklistDone: Int,
-        checklistTotal: Int,
-        proofMode: ProofMode,
-        beforePhotoPath: String?,
-        afterPhotoPath: String?,
-        gpsLabel: String?,
-        startTimeLabel: String? = null
-    ): Result<Unit> = runFirestoreWrite(OperationType.CREATE, "execution_logs") {
-        requireUid(userId)
-        val docRef = db.collection("execution_logs").document()
-        val safeTotal = checklistTotal.coerceIn(0, 50)
-        val safeDone = checklistDone.coerceIn(0, safeTotal)
-        val raw = mapOf<String, Any?>(
-            "userId" to userId,
-            "userName" to userName,
-            "nip" to nip,
-            "checkpointId" to checkpointId,
-            "dateKey" to todayDateKey(),
-            "dateLabel" to todayDateLabel(),
-            "timeLabel" to currentTimeWib(),
-            "startTimeLabel" to startTimeLabel,
-            "qrCode" to qrCode,
-            "locationName" to locationName,
-            "division" to division.name,
-            "summary" to summary.trim().take(500),
-            "checklistDone" to safeDone.toLong(),
-            "checklistTotal" to safeTotal.toLong(),
-            "verificationStatus" to "PENDING",
-            "proofMode" to proofMode.name,
-            "beforePhotoRef" to beforePhotoPath?.take(500),
-            "afterPhotoRef" to afterPhotoPath?.take(500),
-            "gpsLabel" to gpsLabel?.take(120),
-            "createdAt" to FieldValue.serverTimestamp(),
-            "updatedAt" to FieldValue.serverTimestamp()
-        ).filterValues { it != null }
-        @Suppress("UNCHECKED_CAST")
-        docRef.set(raw as Map<String, Any>).await()
-    }
 
-    suspend fun addGuestEntry(
-        userId: String,
-        officerName: String,
-        visitorName: String,
-        originAndPurpose: String,
-        badgeNumber: String,
-        phone: String,
-        idCardPhotoPath: String?
-    ): Result<Unit> = runFirestoreWrite(OperationType.CREATE, "guest_logs") {
-        requireUid(userId)
-        val docRef = db.collection("guest_logs").document()
-        val raw = mapOf<String, Any?>(
-            "createdByUid" to userId,
-            "officerName" to officerName,
-            "visitorName" to visitorName.trim(),
-            "originAndPurpose" to originAndPurpose.trim(),
-            "badgeNumber" to badgeNumber.trim().uppercase(),
-            "checkInTime" to currentTimeWib(),
-            "status" to "INSIDE",
-            "visitorPhone" to phone.trim().take(30).ifBlank { null },
-            "idCardPhotoRef" to idCardPhotoPath?.take(500),
-            "createdAt" to FieldValue.serverTimestamp(),
-            "updatedAt" to FieldValue.serverTimestamp()
-        ).filterValues { it != null }
-        @Suppress("UNCHECKED_CAST")
-        docRef.set(raw as Map<String, Any>).await()
-    }
+    fun guestItem(user: UserProfile, name: String, purpose: String, badge: String, phone: String, vehicle: String, idPhoto: String?) = OutboxItem(
+        uid = user.userId, collection = "guest_logs", docId = newId("guest_logs"), label = "Tamu $name",
+        fields = listOfNotNull(
+            "createdByUid" to user.userId, "officerName" to user.name, "visitorName" to name.trim(), "originAndPurpose" to purpose.trim(),
+            "badgeNumber" to badge.trim().uppercase(), "checkInTime" to currentTimeWib(), "status" to "INSIDE",
+            phone.trim().take(30).ifBlank { null }?.let { "visitorPhone" to it }, vehicle.trim().take(40).ifBlank { null }?.let { "vehicle" to it }
+        ).toMap(),
+        photos = listOfNotNull(idPhoto?.let { "idCardPhotoRef" to it }).toMap(), folder = StorageUploadHelper.Folder.GUESTS.name
+    )
+
 
     suspend fun checkOutGuest(
         userId: String,
@@ -457,36 +384,37 @@ class SipantauFirestoreRepository(
             ).await()
     }
 
-    suspend fun submitIncident(
-        userId: String,
-        officerName: String,
-        title: String,
-        location: String,
-        priority: IncidentPriority,
-        description: String,
-        photoPaths: List<String>,
-        gpsLabel: String?
-    ): Result<Unit> = runFirestoreWrite(OperationType.CREATE, "incident_tickets") {
-        requireUid(userId)
-        val docRef = db.collection("incident_tickets").document()
-        val raw = mapOf<String, Any?>(
-            "pelaporUid" to userId,
-            "pelaporNama" to officerName,
-            "title" to title.trim(),
-            "location" to location.trim(),
-            "priority" to priority.name,
+    fun incidentItem(user: UserProfile, title: String, location: String, priority: IncidentPriority, description: String, photos: List<String>, gpsLabel: String?) = OutboxItem(
+        uid = user.userId, collection = "incident_tickets", docId = newId("incident_tickets"), label = "Laporan kejadian",
+        fields = listOfNotNull(
+            "pelaporUid" to user.userId, "pelaporNama" to user.name, "title" to title.trim(), "location" to location.trim(), "priority" to priority.name,
             "description" to description.trim().ifBlank { "Laporan insiden dari lapangan." }.take(1000),
-            "reportedAt" to "${todayDateLabel()} • ${currentTimeWib()}",
-            "resolved" to false,
-            "photoRef" to photoPaths.getOrNull(0)?.take(500),
-            "photoRef2" to photoPaths.getOrNull(1)?.take(500),
-            "gpsLabel" to gpsLabel?.take(120),
-            "createdAt" to FieldValue.serverTimestamp(),
-            "updatedAt" to FieldValue.serverTimestamp()
-        ).filterValues { it != null }
-        @Suppress("UNCHECKED_CAST")
-        docRef.set(raw as Map<String, Any>).await()
+            "reportedAt" to "${todayDateLabel()} • ${currentTimeWib()}", "resolved" to false, gpsLabel?.let { "gpsLabel" to it.take(120) }
+        ).toMap(),
+        photos = photos.take(2).mapIndexed { i, p -> (if (i == 0) "photoRef" else "photoRef2") to p }.toMap(), folder = StorageUploadHelper.Folder.INCIDENTS.name
+    )
+
+    /** Dicatat sekali sehari per jenis; kiriman berikutnya ditolak server dan tidak perlu diberitahukan. */
+    fun reportSecurityEvent(user: UserProfile, kind: String, detail: String) {
+        val dateKey = todayDateKey()
+        db.collection("security_events").document("${user.userId}_${kind}_$dateKey").set(
+            mapOf("userId" to user.userId, "userName" to user.name.take(100), "kind" to kind, "detail" to detail.take(200), "dateKey" to dateKey, "createdAt" to FieldValue.serverTimestamp())
+        )
     }
+
+    fun observeHandovers(): Flow<List<HandoverDoc>> =
+        db.collection("handovers").orderBy("createdAt", Query.Direction.DESCENDING).limit(30).docs()
+
+    suspend fun sendHandover(user: UserProfile, items: List<String>, note: String): Result<Unit> = runFirestoreWrite(OperationType.CREATE, "handovers") {
+        db.collection("handovers").document().set(
+            mapOf("fromUid" to user.userId, "fromName" to user.name.take(100), "items" to items.take(20), "note" to note.trim().take(500), "createdAt" to FieldValue.serverTimestamp())
+        ).await()
+    }
+
+    suspend fun receiveHandover(user: UserProfile, id: String): Result<Unit> = runFirestoreWrite(OperationType.UPDATE, "handovers/$id") {
+        db.collection("handovers").document(id).update(mapOf("toUid" to user.userId, "toName" to user.name.take(100), "receivedAt" to FieldValue.serverTimestamp())).await()
+    }
+
 
     suspend fun updateExecutionPhotoRefs(
         userId: String,

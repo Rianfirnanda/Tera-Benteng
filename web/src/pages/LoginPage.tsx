@@ -25,7 +25,7 @@ export default function LoginPage() {
     document.title = "Masuk — AKUSO";
   }, []);
 
-  if (!loading && firebaseUser && role) return <Navigate to="/beranda" replace />;
+  if (!loading && firebaseUser && role) return <Navigate to="/" replace />;
 
   async function onGoogle() {
     setLaunching(true);

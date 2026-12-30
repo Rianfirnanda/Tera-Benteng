@@ -167,7 +167,10 @@ fun OfficerHomeScreen(
     onOpenGuests: () -> Unit = {},
     onOpenSchedule: () -> Unit = {},
     onOpenPhotos: () -> Unit = {},
-    onOpenPerformance: () -> Unit = {}
+    onOpenPerformance: () -> Unit = {},
+    waiting: Int = 0,
+    handoverFrom: String? = null,
+    onOpenHandover: () -> Unit = {}
 ) {
     val status = SipantauThemeTokens.status
     val patrol = user.division == Division.SECURITY
@@ -192,6 +195,8 @@ fun OfficerHomeScreen(
                 }
             }
         }
+        if (waiting > 0) item { MessageBox("$waiting kiriman menunggu internet. Jangan hapus aplikasi.", danger = false) }
+        if (handoverFrom != null) item { MessageBox("Barang jaga dari $handoverFrom menunggu diterima", danger = false, onClick = onOpenHandover) }
         item {
             Row(Modifier.height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 QuickAction(if (patrol) "Patroli\nQR" else "Scan QR\nTugas", Icons.Rounded.QrCodeScanner, onScan, filled = true)

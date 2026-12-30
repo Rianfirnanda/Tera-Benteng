@@ -62,6 +62,12 @@
             android:name=".push.SosQuietReceiver"
             android:exported="false" />
 
+        <!-- Mengirim absen dan laporan yang dibuat tanpa internet -->
+        <service
+            android:name=".data.firebase.OutboxJobService"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
         <service
             android:name=".push.PushService"
             android:exported="false">

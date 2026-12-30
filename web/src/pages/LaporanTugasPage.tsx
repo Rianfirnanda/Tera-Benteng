@@ -17,7 +17,7 @@ import {
   type WithId,
 } from "../lib/types";
 import { errorText } from "../lib/errors";
-import { clock, daysAgoKey, formatDateKey, millis, toDateKey } from "../utils/date";
+import { clock, daysAgoKey, formatDateKey, millis, toDateKey, formatDateTime } from "../utils/date";
 import Icon from "../components/Icon";
 import { Empty, FieldError, Notice, Photo, SkeletonRows, divisionLabel } from "../components/ui";
 
@@ -545,6 +545,12 @@ export default function LaporanTugasPage() {
                       <dt className="text-muted">Waktu Kirim</dt>
                       <dd className="text-right font-semibold tabular-nums">{clock(current.timeLabel)} WIB</dd>
                     </div>
+                    {current.capturedAt && (
+                      <div className="flex justify-between gap-2">
+                        <dt className="text-muted">Dibuat tanpa internet</dt>
+                        <dd className="text-right font-semibold tabular-nums">Sampai {formatDateTime(current.createdAt)}</dd>
+                      </div>
+                    )}
                     <div className="flex justify-between gap-2">
                       <dt className="text-muted">Lokasi GPS</dt>
                       <dd className="flex items-center gap-1 text-right font-semibold text-success-text">

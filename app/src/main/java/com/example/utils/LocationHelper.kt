@@ -96,6 +96,8 @@ object LocationHelper {
             withTimeoutOrNull(10_000L) {
                 repeat(providers.size) {
                     val loc = results.receive() ?: return@repeat
+                    // Satu saja sumber lokasi yang palsu sudah cukup untuk menolak.
+                    if (OfficeConfig.isLocationMocked(loc)) { best = loc; return@withTimeoutOrNull }
                     if (best == null || loc.accuracy < best!!.accuracy) best = loc
                     if (loc.accuracy <= GOOD_ACCURACY_METERS) return@withTimeoutOrNull
                 }
@@ -106,8 +108,16 @@ object LocationHelper {
         return best
     }
 
+    @Volatile private var lastSpot: GpsTrust.Spot? = null
+
     private fun mapLocationToReading(location: Location): LiveGpsReading {
         val isMock = OfficeConfig.isLocationMocked(location)
+        val spot = GpsTrust.Spot(location.latitude, location.longitude, if (location.hasAccuracy()) location.accuracy else Float.MAX_VALUE, location.elapsedRealtimeNanos / 1_000_000)
+        val jumped = GpsTrust.impossibleJump(lastSpot, spot) { a, b -> OfficeConfig.haversineDistanceMeters(a.latitude, a.longitude, b.latitude, b.longitude) }
+        if (!isMock) lastSpot = spot
+        // Umur lokasi dikurangkan, karena lokasi tersimpan bisa berumur beberapa menit.
+        val age = (SystemClock.elapsedRealtimeNanos() - location.elapsedRealtimeNanos) / 1_000_000
+        val wrongClock = location.provider == LocationManager.GPS_PROVIDER && !isMock && GpsTrust.clockIsWrong(location.time + age, System.currentTimeMillis())
         val dist = OfficeConfig.haversineDistanceMeters(
             location.latitude,
             location.longitude
@@ -118,9 +128,10 @@ object LocationHelper {
             longitude = location.longitude,
             distanceMeters = dist,
             isInsideGeofence = dist <= OfficeConfig.activeRadiusMeters,
-            isMockDetected = isMock,
+            isMockDetected = isMock || jumped,
+            isClockWrong = wrongClock,
             hasFix = true,
-            sourceLabel = if (isMock) "Mock location terdeteksi" else "GPS perangkat aktif",
+            sourceLabel = if (isMock || jumped) "Lokasi palsu terdeteksi" else "GPS perangkat aktif",
             isPermissionGranted = true,
             accuracyMeters = if (location.hasAccuracy()) location.accuracy else null
         )

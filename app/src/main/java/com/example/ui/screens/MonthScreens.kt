@@ -329,7 +329,7 @@ fun HistoryScreen(records: WorkRecords, onBack: (() -> Unit)? = null, startTab: 
                             MeasureRow("Kehadiran, target 98%", result.attendance, "hari kerja")
                             MeasureRow("Kepatuhan SOP, target 100%", result.sop, "langkah dicentang")
                             MeasureRow("Kualitas pekerjaan, target 95%", result.quality, "laporan yang sudah dicek")
-                            MeasureRow("Respons kejadian", result.response, "kejadian yang Anda laporkan selesai")
+                            MeasureRow("Respons kejadian", result.response, "kejadian ditangani dalam 15 menit")
                         }
                     }
                 }

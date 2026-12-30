@@ -1,5 +1,6 @@
 package com.example.data.firebase
 
+import com.google.firebase.firestore.Exclude
 import androidx.annotation.Keep
 import com.example.data.AttendanceState
 import com.example.data.BroadcastNotification
@@ -213,9 +214,12 @@ data class AttendanceLogDoc(
     val longitude: Double = OfficeConfig.OFFICE_LNG,
     val selfieRef: String? = null,
     val status: String = "CHECKED_IN",
+    val capturedAt: Timestamp? = null,
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 ) {
+    @get:Exclude val madeAt: Long? get() = (capturedAt ?: createdAt)?.toDate()?.time
+
     fun toDomain(defaultDateLabel: String): AttendanceState = AttendanceState(
         docId = id,
         isCheckedIn = status == "CHECKED_IN",
@@ -258,9 +262,13 @@ data class ExecutionLogDoc(
     val verifiedByName: String? = null,
     val startTimeLabel: String? = null,
     val rejectionReason: String? = null,
+    val capturedAt: Timestamp? = null,
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 ) {
+    /** Saat dikerjakan; laporan offline baru sampai di server belakangan. */
+    @get:Exclude val madeAt: Long? get() = (capturedAt ?: createdAt)?.toDate()?.time
+
     fun toDomain(): ExecutionLogItem {
         val div = runCatching { Division.valueOf(division) }.getOrDefault(Division.CLEANING)
         val ver = runCatching { VerificationStatus.valueOf(verificationStatus) }
@@ -286,7 +294,7 @@ data class ExecutionLogDoc(
             userName = userName,
             dateKey = dateKey,
             checkpointId = checkpointId,
-            createdAtMillis = createdAt?.toDate()?.time ?: 0L,
+            createdAtMillis = madeAt ?: 0L,
             startTimeLabel = startTimeLabel,
             verifiedByName = verifiedByName
         )
@@ -307,6 +315,7 @@ data class GuestLogDoc(
     val status: String = "INSIDE",
     val idCardPhotoRef: String? = null,
     val visitorPhone: String = "",
+    val vehicle: String = "",
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 ) {
@@ -320,7 +329,8 @@ data class GuestLogDoc(
         status = when (status) { "OUT" -> GuestStatus.OUT; "REJECTED" -> GuestStatus.REJECTED; else -> GuestStatus.INSIDE },
         phone = visitorPhone,
         idCardPhotoPath = idCardPhotoRef,
-        createdAtMillis = createdAt?.toDate()?.time ?: 0L
+        createdAtMillis = createdAt?.toDate()?.time ?: 0L,
+        vehicle = vehicle
     )
 }
 
@@ -340,6 +350,8 @@ data class IncidentTicketDoc(
     val photoRef2: String? = null,
     val gpsLabel: String? = null,
     val picName: String? = null,
+    val assignedAt: Timestamp? = null,
+    val resolvedAt: Timestamp? = null,
     @ServerTimestamp val createdAt: Timestamp? = null,
     @ServerTimestamp val updatedAt: Timestamp? = null
 ) {
@@ -358,7 +370,8 @@ data class IncidentTicketDoc(
             gpsLabel = gpsLabel,
             secondPhotoPath = photoRef2,
             createdAtMillis = createdAt?.toDate()?.time ?: 0L,
-            handler = picName?.ifBlank { null }
+            handler = picName?.ifBlank { null },
+            respondedAtMillis = (assignedAt ?: resolvedAt)?.toDate()?.time ?: 0L
         )
     }
 }
@@ -412,4 +425,15 @@ data class UserPrivateDoc(
     val vendor: String = "", val contractStart: String = "", val contractEnd: String = ""
 ) {
     fun toDomain() = com.example.data.PrivateInfo(nik, birth, phone, address, vendor, contractStart, contractEnd)
+}
+
+@Keep
+@IgnoreExtraProperties
+data class HandoverDoc(
+    @DocumentId val id: String = "",
+    val fromUid: String = "", val fromName: String = "", val items: List<String> = emptyList(), val note: String = "",
+    val toName: String? = null, val receivedAt: Timestamp? = null,
+    @ServerTimestamp val createdAt: Timestamp? = null
+) {
+    fun toDomain() = com.example.data.Handover(id, fromUid, fromName, items, note, toName, createdAt?.toDate()?.time ?: 0L, receivedAt?.toDate()?.time ?: 0L)
 }

@@ -6,6 +6,7 @@ const { setGlobalOptions, logger } = require("firebase-functions/v2");
 const { onSchedule } = require("firebase-functions/v2/scheduler");
 const push = require("./push");
 const watch = require("./watch");
+const portal = require("./portal");
 
 const database = "ai-studio-android-bpsmonit-5a9c6683-4488-4114-9aa1-bdb39c5afbc5";
 
@@ -42,7 +43,16 @@ exports.onNewUser = onDocumentCreated(
   (e) => deliver(push.newUserPush(e.params.id, e.data.data())),
 );
 
+exports.onSecurityEvent = onDocumentCreated(
+  { document: "security_events/{id}", database },
+  (e) => deliver(push.securityPush(e.params.id, e.data.data())),
+);
+
+/** Angka bulanan membaca semua catatan sebulan, jadi cukup beberapa kali sehari. */
+exports.monthlyReport = onSchedule({ schedule: "every 6 hours", timeZone: "Asia/Jakarta" }, () => portal.run(getFirestore(database), Date.now(), deliver));
+
 exports.watchDuty = onSchedule({ schedule: "every 10 minutes", timeZone: "Asia/Jakarta" }, async () => {
   const sent = await watch.run(getFirestore(database), Date.now(), deliver);
   logger.info("watch", { sent });
+  await portal.writeToday(getFirestore(database), Date.now());
 });

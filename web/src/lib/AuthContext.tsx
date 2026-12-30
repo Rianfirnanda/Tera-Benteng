@@ -35,7 +35,8 @@ function registerPending(user: User) {
 function checkAccess(p: UserProfileDoc, roles: Roles) {
   if (p.status === "PENDING") throw new AccessError("Akun Anda masih menunggu persetujuan Admin.");
   if (p.status !== "ACTIVE") throw new AccessError("Akun Anda dinonaktifkan. Hubungi Admin.");
-  if (!permissionsOf(p.role, roles).includes("monitor")) {
+  const mine = permissionsOf(p.role, roles);
+  if (!mine.includes("monitor") && !mine.includes("client")) {
     throw new AccessError("Akun Anda belum punya akses ke halaman ini. Petugas memakai aplikasi di HP.");
   }
 }

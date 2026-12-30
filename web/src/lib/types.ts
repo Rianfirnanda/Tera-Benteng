@@ -89,6 +89,11 @@ export interface AttendanceLogDoc {
   mockDetected: boolean;
   latitude: number;
   longitude: number;
+  /** Dibuat tanpa internet, lalu dikirim belakangan. */
+  capturedAt?: Timestamp;
+  /** Dicatat pengawas karena HP atau lokasi petugas bermasalah. */
+  manualByName?: string;
+  manualReason?: string;
   selfieRef?: string; // path Firebase Storage
   checkOutSelfieRef?: string;
   checkOutLatitude?: number;
@@ -125,6 +130,7 @@ export interface ExecutionLogDoc {
   verifiedByName?: string;
   startTimeLabel?: string;
   rejectionReason?: string;
+  capturedAt?: Timestamp;
   createdAt: Timestamp;
   updatedAt: Timestamp;
 }
@@ -152,6 +158,7 @@ export interface GuestLogDoc {
   status: GuestStatus;
   idCardPhotoRef?: string;
   visitorPhone?: string;
+  vehicle?: string;
   createdAt: Timestamp;
   updatedAt: Timestamp;
 }
@@ -204,6 +211,69 @@ export interface BroadcastNotificationDoc {
   createdAt: Timestamp;
 }
 
+/** /security_events/{uid_jenis_tanggal} */
+export interface SecurityEventDoc {
+  userId: string;
+  userName: string;
+  kind: "MOCK_GPS" | "CLOCK" | "DEVICE";
+  detail: string;
+  dateKey: string;
+  createdAt: Timestamp;
+}
+
+/** /handovers/{id} */
+export interface HandoverDoc {
+  fromUid: string;
+  fromName: string;
+  items: string[];
+  note: string;
+  toName?: string;
+  receivedAt?: Timestamp;
+  createdAt: Timestamp;
+}
+
+export interface KpiSet { attendance: number | null; tasks: number | null; quality: number | null; incidents: number | null; total: number | null }
+export interface KpiCounts { present: number; expected: number; sent: number; accepted: number; rejected: number; pending: number; incidents: number; responded: number }
+
+/** /client_portal/today, ditulis server tiap sepuluh menit. */
+export interface PortalToday {
+  dateKey: string;
+  siteName: string;
+  units: { division: Division; scheduled: number; present: number; points: number; done: number }[];
+  recent: { place: string; time: string; division: Division; accepted: boolean }[];
+  openIncidents: { title: string; priority: IncidentPriority; day: string; time: string; handled: boolean }[];
+  updatedAt: Timestamp;
+}
+
+/** /client_portal/{yyyy-MM}, ditulis server; tertutup setelah bulannya selesai. */
+export interface PortalMonth {
+  month: string;
+  siteName: string;
+  closed: boolean;
+  kpi: KpiSet;
+  counts: KpiCounts;
+  units: { division: Division; officers: number; kpi: KpiSet; counts: KpiCounts }[];
+  vendors: { name: string; officers: number; kpi: KpiSet; counts: KpiCounts }[];
+  updatedAt: Timestamp;
+}
+
+/** /sign_offs/{yyyy-MM_uid}: tidak bisa diubah setelah dikirim. */
+export interface SignOffDoc {
+  period: string;
+  uid: string;
+  name: string;
+  title: string;
+  decision: "ACCEPTED" | "NOTED";
+  note: string;
+  /** Garis tanda tangan sebagai jalur SVG pada bidang 600 x 200. */
+  strokes: string;
+  kpi: KpiSet;
+  createdAt: Timestamp;
+}
+
+/** /app_config/branding */
+export interface BrandingDoc { customerName: string; address: string; logo: string }
+
 /** /roles/{roleId}: peran buatan Admin, atau perubahan hak SUPERVISOR. */
 export interface RoleDoc {
   name: string;
@@ -237,5 +307,9 @@ export const COLLECTIONS = {
   broadcastNotifications: "broadcast_notifications",
   userPrivate: "user_private",
   roles: "roles",
+  securityEvents: "security_events",
+  handovers: "handovers",
+  clientPortal: "client_portal",
+  signOffs: "sign_offs",
   shiftTypes: "shift_types",
 } as const;

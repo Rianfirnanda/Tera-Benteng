@@ -25,6 +25,7 @@ export const NAV_ITEMS: NavItem[] = [
   { path: "/kejadian", label: "Insiden / SOS", short: "Insiden", icon: "siren", need: "incidents", group: "Harian" },
   { path: "/rekap", label: "Laporan & KPI", short: "Laporan", icon: "chart", need: "recap", group: "Kelola" },
   { path: "/lokasi", label: "Pengaturan", short: "Pengaturan", icon: "settings", need: "settings", group: "Kelola" },
+  { path: "/klien", label: "Portal Klien", short: "Klien", icon: "eye", need: "client", group: "Harian", sub: true },
   { path: "/buku-tamu", label: "Buku Tamu", short: "Tamu", icon: "book", need: "guests", group: "Harian", sub: true },
   { path: "/pengumuman", label: "Pengumuman", short: "Pengumuman", icon: "bell", need: "broadcast", group: "Harian", sub: true },
 ];

@@ -93,6 +93,21 @@ function newUserPush(id, d) {
   };
 }
 
+const EVENTS = {
+  MOCK_GPS: "Lokasi palsu terdeteksi",
+  CLOCK: "Jam HP tidak sesuai",
+  DEVICE: "Masuk dari HP lain",
+};
+
+/** Tipe "late" dipakai supaya aplikasi versi lama ikut menampilkannya. */
+function securityPush(id, d) {
+  if (!EVENTS[d.kind]) return null;
+  return {
+    to: (u) => u.can("monitor") && u.uid !== d.userId,
+    data: { type: "late", id, title: `${EVENTS[d.kind]}: ${clip(d.userName, 60)}`, body: clip(d.detail, 200) || "Periksa di Data Petugas.", priority: "URGENT" },
+  };
+}
+
 /** Kirim ke semua HP milik pengguna aktif yang cocok, lalu buang token yang sudah mati. */
 async function send(db, messaging, push) {
   if (!push) return 0;
@@ -134,4 +149,4 @@ async function send(db, messaging, push) {
   return sent;
 }
 
-module.exports = { broadcastPush, incidentPush, sosHandledPush, rejectionPush, newUserPush, send, can };
+module.exports = { broadcastPush, incidentPush, sosHandledPush, rejectionPush, newUserPush, securityPush, send, can };

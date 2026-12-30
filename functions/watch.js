@@ -5,6 +5,9 @@ const HOUR = 60 * MINUTE;
 const LATE_AFTER = 10 * MINUTE;
 const LATE_WINDOW = 2 * HOUR;
 const PATROL_GRACE = 30 * MINUTE;
+/** Tugas harian diingatkan sejam sebelum shift selesai; tanpa jadwal, tujuh jam sesudah check-in. */
+const BEFORE_END = HOUR;
+const NO_SHIFT_DUE = 7 * HOUR;
 const PERIOD = { HOURLY: HOUR, PATROL_2H: 2 * HOUR };
 
 const dayKey = (ms) => new Date(ms + 7 * HOUR).toISOString().slice(0, 10);
@@ -14,6 +17,15 @@ const time = (ms) => new Date(ms + 7 * HOUR).toISOString().slice(11, 16).replace
 function shiftStart(key, range) {
   const m = /^\s*(\d{1,2})[.:](\d{2})/.exec(range ?? "");
   return m ? Date.parse(`${key}T${m[1].padStart(2, "0")}:${m[2]}:00+07:00`) : null;
+}
+
+/** Jam selesai shift; shift malam selesai keesokan harinya. */
+function shiftEnd(key, range) {
+  const m = /-\s*(\d{1,2})[.:](\d{2})/.exec(range ?? "");
+  const start = shiftStart(key, range);
+  if (!m || start === null) return null;
+  const end = Date.parse(`${key}T${m[1].padStart(2, "0")}:${m[2]}:00+07:00`);
+  return end <= start ? end + 24 * HOUR : end;
 }
 
 /** Petugas yang shiftnya sudah mulai lebih dari sepuluh menit tetapi belum absen. */
@@ -28,11 +40,11 @@ function lateOfficers({ now, users, shifts, attendance }) {
     .map((x) => ({ ...x, alertId: `late_${x.user.id}_${today}` }));
 }
 
-/** Titik patroli yang lewat jadwalnya selama ada petugas unit itu yang sedang bertugas. */
+/** Titik berkala (patroli atau kebersihan) yang lewat jadwalnya selama ada petugas unit itu yang sedang bertugas. */
 function missedPatrols({ now, checkpoints, attendance, latest }) {
   return checkpoints.flatMap((c) => {
     const period = PERIOD[c.frequency];
-    if (!period || c.division !== "SECURITY") return [];
+    if (!period) return [];
     const onDuty = attendance.filter((a) => a.status === "CHECKED_IN" && a.division === c.division && now - a.createdAt < 16 * HOUR);
     if (onDuty.length === 0) return [];
     // Hitungan dimulai dari patroli terakhir, atau dari awal tugas bila belum ada patroli.
@@ -43,6 +55,33 @@ function missedPatrols({ now, checkpoints, attendance, latest }) {
   });
 }
 
+/** Tugas harian satu unit yang belum dikerjakan menjelang akhir shift. Satu peringatan per unit per hari. */
+function missedDaily({ now, checkpoints, attendance, shifts, recent }) {
+  const today = dayKey(now);
+  return ["CLEANING", "SECURITY"].flatMap((division) => {
+    const onDuty = attendance.filter((a) => a.dateKey === today && a.status === "CHECKED_IN" && a.division === division);
+    if (onDuty.length === 0) return [];
+    // Menunggu petugas yang pulang paling akhir, karena tugasnya milik bersama satu unit.
+    const due = Math.max(...onDuty.map((a) => {
+      const end = shiftEnd(today, shifts.find((s) => s.userId === a.userId && s.dateLabel === today)?.timeRange);
+      return end === null ? a.createdAt + NO_SHIFT_DUE : end - BEFORE_END;
+    }));
+    if (now < due) return [];
+    const done = new Set(recent.filter((r) => r.dateKey === today && r.verificationStatus !== "REJECTED").map((r) => r.checkpointId));
+    const points = checkpoints.filter((c) => c.frequency === "DAILY" && c.division === division && !done.has(c.id));
+    return points.length ? [{ division, points, officers: onDuty.map((a) => a.userId), alertId: `daily_${division}_${today}` }] : [];
+  });
+}
+
+const dailyPush = ({ points, officers, alertId }) => ({
+  to: (u) => u.can("monitor") || officers.includes(u.uid),
+  data: {
+    type: "patrol", id: alertId, title: `${points.length} tugas belum dikerjakan`,
+    body: points.slice(0, 5).map((p) => p.title).join(", ") + (points.length > 5 ? `, dan ${points.length - 5} lainnya` : ""),
+    priority: "URGENT",
+  },
+});
+
 const latePush = ({ user, start, shift, alertId }) => ({
   to: (u) => u.can("monitor") || u.uid === user.id,
   data: { type: "late", id: alertId, title: `Terlambat check-in: ${user.nama}`, body: `${shift} mulai pukul ${time(start)} WIB.`, priority: "URGENT" },
@@ -50,7 +89,7 @@ const latePush = ({ user, start, shift, alertId }) => ({
 
 const patrolPush = ({ point, since, officers, alertId }) => ({
   to: (u) => u.can("monitor") || officers.includes(u.uid),
-  data: { type: "patrol", id: alertId, title: `Patroli terlewat: ${point.title}`, body: `Terakhir tercatat pukul ${time(since)} WIB.`, priority: "URGENT" },
+  data: { type: "patrol", id: alertId, title: `${point.division === "CLEANING" ? "Tugas" : "Patroli"} terlewat: ${point.title}`, body: `Terakhir tercatat pukul ${time(since)} WIB.`, priority: "URGENT" },
 });
 
 /** Membaca data, lalu mengirim tiap peringatan satu kali saja. */
@@ -64,11 +103,14 @@ async function run(db, now, deliver) {
     db.collection("execution_logs").where("dateKey", ">=", dayKey(now - 24 * HOUR)).get(),
   ]).then((all) => all.map(rows));
   const latest = {};
+  // Laporan offline dihitung dari saat dikerjakan, bukan saat terkirim.
+  for (const r of recent) r.createdAt = r.capturedAt?.toMillis?.() ?? r.createdAt;
   for (const r of recent) latest[r.checkpointId] = Math.max(latest[r.checkpointId] ?? 0, r.createdAt);
 
   const pushes = [
     ...lateOfficers({ now, users, shifts, attendance }).map((x) => [x.alertId, latePush(x)]),
     ...missedPatrols({ now, checkpoints, attendance, latest }).map((x) => [x.alertId, patrolPush(x)]),
+    ...missedDaily({ now, checkpoints, attendance, shifts, recent }).map((x) => [x.alertId, dailyPush(x)]),
   ];
   let sent = 0;
   for (const [id, push] of pushes) {
@@ -84,4 +126,4 @@ async function run(db, now, deliver) {
   return sent;
 }
 
-module.exports = { shiftStart, lateOfficers, missedPatrols, latePush, patrolPush, run };
+module.exports = { shiftStart, shiftEnd, missedDaily, dailyPush, lateOfficers, missedPatrols, latePush, patrolPush, run };

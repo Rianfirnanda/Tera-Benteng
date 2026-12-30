@@ -58,6 +58,11 @@ object StorageUploadHelper {
             p.startsWith("file://")
     }
 
+    fun storagePath(folder: Folder, userId: String, dateKey: String?, localPath: String): String {
+        val safeName = File(localPath).name.replace(Regex("[^A-Za-z0-9._-]"), "_")
+        return listOfNotNull(folder.pathSegment, userId, dateKey?.ifBlank { null }, safeName).joinToString("/")
+    }
+
     /**
      * Mengunggah file JPEG lokal (dengan kompresi aman bila terlalu besar) ke Firebase Storage.
      * Mengembalikan **storage path** (mis. `executions/{uid}/{dateKey}/{fileName}`).
@@ -83,12 +88,7 @@ object StorageUploadHelper {
             return Result.failure(IllegalStateException("Firebase belum terkonfigurasi pada build ini."))
         }
 
-        val safeName = file.name.replace(Regex("[^A-Za-z0-9._-]"), "_")
-        val storagePath = if (!dateKey.isNullOrBlank()) {
-            "${folder.pathSegment}/$userId/$dateKey/$safeName"
-        } else {
-            "${folder.pathSegment}/$userId/$safeName"
-        }
+        val storagePath = storagePath(folder, userId, dateKey, localPath)
 
         return try {
             val bytes = withContext(Dispatchers.IO) { readAndCompressJpeg(file) }

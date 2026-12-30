@@ -50,8 +50,10 @@ object Access {
     const val BROADCAST = "broadcast"
     const val POINTS = "points"
     const val PEOPLE = "people"
+    /** Klien: hanya portal di web, tanpa data mentah. */
+    const val CLIENT = "client"
     val SUPERVISOR = setOf(MONITOR, REPORTS, INCIDENTS, GUESTS, BROADCAST, POINTS, "recap")
-    val ALL = SUPERVISOR + setOf("schedules", PEOPLE, "private", "settings")
+    val ALL = SUPERVISOR + setOf("schedules", PEOPLE, "private", "settings", CLIENT)
 }
 
 data class UserProfile(
@@ -100,6 +102,7 @@ data class UserProfile(
         }
     /** Di bawah nama: unit untuk petugas biasa, nama peran untuk lainnya. */
     val title: String get() = if (role == "OFFICER") division.label else roleName
+    val isClient: Boolean get() = !isManager && can(Access.CLIENT)
     val isStaff: Boolean get() = can(Access.MONITOR)
     val isActive: Boolean get() = status == "ACTIVE"
     val isPending: Boolean get() = status == "PENDING"
@@ -226,7 +229,14 @@ data class GuestLogEntry(
     val status: GuestStatus,
     val idCardPhotoPath: String? = null,
     val phone: String = "",
-    val createdAtMillis: Long = 0L
+    val createdAtMillis: Long = 0L,
+    val vehicle: String = ""
+)
+
+/** Serah terima barang jaga antar-shift. */
+data class Handover(
+    val id: String, val fromUid: String, val fromName: String, val items: List<String>, val note: String,
+    val toName: String?, val createdAtMillis: Long, val receivedAtMillis: Long
 )
 
 data class IncidentTicket(
@@ -243,7 +253,9 @@ data class IncidentTicket(
     val secondPhotoPath: String? = null,
     val createdAtMillis: Long = 0L,
     /** Pengawas yang menangani. */
-    val handler: String? = null
+    val handler: String? = null,
+    /** Kapan mulai ditangani, atau selesai bila langsung diselesaikan. */
+    val respondedAtMillis: Long = 0L
 ) {
     val photos: List<String> get() = listOfNotNull(photoPath, secondPhotoPath).filter { it.isNotBlank() }
 }
@@ -291,7 +303,9 @@ data class LiveGpsReading(
     val hasFix: Boolean,
     val sourceLabel: String,
     val isPermissionGranted: Boolean,
-    val accuracyMeters: Float? = null
+    val accuracyMeters: Float? = null,
+    /** Jam HP berbeda jauh dari jam satelit. */
+    val isClockWrong: Boolean = false
 )
 
 data class BroadcastNotification(

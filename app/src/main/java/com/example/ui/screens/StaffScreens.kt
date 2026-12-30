@@ -155,7 +155,7 @@ fun StaffHomeScreen(
             }
         }
         if (late.isNotEmpty()) item { MessageBox("Terlambat check-in: ${late.joinToString(", ") { it.name }}", onClick = onOpenPeople) }
-        if (missed.isNotEmpty()) item { MessageBox("Patroli terlewat: ${missed.joinToString(", ") { it.title }}") }
+        if (missed.isNotEmpty()) item { MessageBox("Tugas terlewat: ${missed.joinToString(", ") { it.title }}") }
         if (others.isNotEmpty()) item { WaitingRow(others.size, "kejadian belum selesai", "Tangani", onOpenIncidents) }
         if (toCheck != null && toCheck > 0) item { WaitingRow(toCheck, "laporan perlu dicek", "Cek", onOpenReports) }
         if (newAccounts > 0) item { WaitingRow(newAccounts, "petugas baru menunggu persetujuan", "Periksa", onOpenPeople) }

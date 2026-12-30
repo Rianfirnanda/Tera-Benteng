@@ -2,8 +2,8 @@ import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useAuth } from "../lib/AuthContext";
 import type { Permission } from "../lib/access";
 
-/** Menolak akses jika belum login atau perannya tidak punya hak `need`. */
-export default function RoleGuard({ need }: { need: Permission }) {
+/** Menolak akses jika belum login, atau perannya tidak punya hak `need`. */
+export default function RoleGuard({ need }: { need?: Permission }) {
   const { firebaseUser, role, can, loading } = useAuth();
   const location = useLocation();
 
@@ -13,7 +13,8 @@ export default function RoleGuard({ need }: { need: Permission }) {
   if (!firebaseUser || !role) {
     return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   }
-  if (!can(need)) {
+  if (need && !can(need)) {
+    if (need === "monitor" && can("client")) return <Navigate to="/klien" replace />;
     return (
       <div className="grid h-full place-items-center p-10 text-center">
         <div>

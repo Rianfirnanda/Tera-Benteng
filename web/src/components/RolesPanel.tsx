@@ -27,7 +27,9 @@ function RoleForm({ draft, isNew, taken, onClose }: { draft: Draft; isNew: boole
     // Semua hak lain membutuhkan data dasarnya.
     if (on && key === "monitor") next = [];
     if (!on && !next.includes("monitor")) next = ["monitor", ...next];
-    setF({ ...f, permissions: next });
+    // Akun klien terpisah dari data mentah, jadi haknya tidak bisa dicampur.
+    if (key === "client") return setF({ ...f, permissions: on ? [] : ["client"], field: false });
+    setF({ ...f, permissions: next.filter((p) => p !== "client") });
   };
 
   async function save(e: FormEvent) {
@@ -59,11 +61,11 @@ function RoleForm({ draft, isNew, taken, onClose }: { draft: Draft; isNew: boole
         </div>
         {!builtIn && (
           <label className="flex min-h-[48px] cursor-pointer items-center gap-3 rounded border border-outline px-3 py-2 hover:bg-surface-2">
-            <input type="checkbox" className="h-5 w-5 accent-[#217B91]" checked={f.field} onChange={(e) => setF({ ...f, field: e.target.checked })} />
+            <input type="checkbox" className="h-5 w-5 accent-[#217B91]" checked={f.field} onChange={(e) => setF({ ...f, field: e.target.checked, permissions: f.permissions.filter((p) => p !== "client") })} />
             <span className="font-medium">Ikut absen dan mengerjakan tugas di aplikasi</span>
           </label>
         )}
-        {GROUPS.map((g) => (
+        {GROUPS.filter((g) => !(builtIn && g === "Klien")).map((g) => (
           <fieldset key={g}>
             <legend className="label">{g}</legend>
             <div className="divide-y divide-outline-variant rounded border border-outline-variant">

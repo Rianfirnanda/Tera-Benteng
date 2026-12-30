@@ -21,10 +21,9 @@ object DutyWatch {
         }.distinctBy { it.userId }
     }
 
-    /** Titik patroli yang lewat jadwalnya selama ada petugas unit itu yang sedang bertugas. */
+    /** Titik berkala, patroli maupun kebersihan, yang lewat jadwalnya selama ada petugas unit itu yang sedang bertugas. */
     fun missed(points: List<CheckpointTask>, onDuty: List<Duty>, latest: Map<String, Long>, now: Long): List<Missed> = points.mapNotNull { p ->
         val period = when (p.frequency) { TaskFrequency.HOURLY -> HOUR; TaskFrequency.PATROL_2H -> 2 * HOUR; else -> return@mapNotNull null }
-        if (p.division != Division.SECURITY) return@mapNotNull null
         val began = onDuty.filter { it.division == p.division }.minOfOrNull { it.since } ?: return@mapNotNull null
         val since = maxOf(latest[p.id] ?: 0L, began)
         if (now - since < period + PATROL_GRACE) null else Missed(p.id, p.title, since)

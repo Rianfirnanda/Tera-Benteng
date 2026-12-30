@@ -250,9 +250,9 @@ fun guestLogCsv(rows: List<GuestLogEntry>): String {
     // Isian yang diawali tanda rumus diberi petik, supaya tidak dijalankan sebagai rumus di Excel.
     fun cell(text: String) = "\"" + (if (text.isNotEmpty() && text[0] in "=+-@") "'" else "") + text.replace("\"", "\"\"") + "\""
     val lines = rows.mapIndexed { i, g ->
-        listOf("${i + 1}", if (g.createdAtMillis > 0) WorkTime.dateLabel(g.createdAtMillis) else "", g.visitorName, g.phone, g.originAndPurpose, g.badgeNumber, g.checkInTime, g.checkOutTime.orEmpty(), g.status.report)
+        listOf("${i + 1}", if (g.createdAtMillis > 0) WorkTime.dateLabel(g.createdAtMillis) else "", g.visitorName, g.phone, g.originAndPurpose, g.vehicle, g.badgeNumber, g.checkInTime, g.checkOutTime.orEmpty(), g.status.report)
     }
-    return "\uFEFF" + (listOf(listOf("No", "Tanggal", "Nama", "No. HP", "Instansi/Keperluan", "Kartu", "Masuk", "Keluar", "Status")) + lines).joinToString("\r\n") { it.joinToString(";", transform = ::cell) }
+    return "\uFEFF" + (listOf(listOf("No", "Tanggal", "Nama", "No. HP", "Instansi/Keperluan", "Kendaraan", "Kartu", "Masuk", "Keluar", "Status")) + lines).joinToString("\r\n") { it.joinToString(";", transform = ::cell) }
 }
 
 private fun shareGuestLog(context: Context, rows: List<GuestLogEntry>, pdf: Boolean): Boolean = runCatching {
@@ -307,7 +307,7 @@ private fun GuestSummary(g: GuestLogEntry) {
     Text(g.visitorName, style = MaterialTheme.typography.titleMedium)
     Text(g.originAndPurpose)
     Text(
-        "Masuk ${g.checkInTime}" + (g.checkOutTime?.let { ", keluar $it" } ?: "") + ", kartu ${g.badgeNumber}",
+        "Masuk ${g.checkInTime}" + (g.checkOutTime?.let { ", keluar $it" } ?: "") + ", kartu ${g.badgeNumber}" + if (g.vehicle.isBlank()) "" else ", ${g.vehicle}",
         color = MaterialTheme.colorScheme.onSurfaceVariant
     )
 }
@@ -316,13 +316,14 @@ private fun GuestSummary(g: GuestLogEntry) {
 fun AddGuestScreen(
     uploadProgress: Float?,
     onPhoto: suspend (visitor: String, file: File) -> String?,
-    onSubmit: suspend (name: String, purpose: String, badge: String, phone: String, photo: String?) -> Result<Unit>,
+    onSubmit: suspend (name: String, purpose: String, badge: String, phone: String, vehicle: String, photo: String?) -> Result<Unit>,
     onBack: () -> Unit,
     photoFirst: Boolean = false,
     startName: String = "",
     startPurpose: String = ""
 ) {
     var phone by rememberSaveable { mutableStateOf("") }
+    var vehicle by rememberSaveable { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     var name by rememberSaveable { mutableStateOf(startName) }
     var purpose by rememberSaveable { mutableStateOf(startPurpose) }
@@ -347,6 +348,7 @@ fun AddGuestScreen(
         item { FormField("Nama", name, { name = it }) }
         item { FormField("No. HP (boleh kosong)", phone, { v -> phone = v.filter { it.isDigit() || it in "+- " } }, maxLength = 30, keyboard = KeyboardType.Phone) }
         item { FormField("Instansi dan keperluan", purpose, { purpose = it }, maxLength = 240) }
+        item { FormField("Kendaraan dan nomor polisi (boleh kosong)", vehicle, { vehicle = it.uppercase() }, maxLength = 40) }
         item { FormField("Nomor kartu tamu", badge, { badge = it }, maxLength = 30) }
         if (!photoFirst) item { idPhoto() }
         item {
@@ -354,7 +356,7 @@ fun AddGuestScreen(
                 text = "Simpan",
                 enabled = name.trim().length >= 2 && purpose.trim().length >= 2 && badge.isNotBlank(),
                 uploadProgress = uploadProgress,
-                onSubmit = { onSubmit(name.trim(), purpose.trim(), badge, phone, photo) },
+                onSubmit = { onSubmit(name.trim(), purpose.trim(), badge, phone, vehicle, photo) },
                 onSuccess = onBack
             )
         }

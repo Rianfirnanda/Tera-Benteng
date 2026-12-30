@@ -34,7 +34,9 @@ data class Performance(val attendance: Measure, val sop: Measure, val quality: M
         }
 
     companion object {
-        fun of(records: WorkRecords, month: String, today: String = WorkTime.dateKey()): Performance {
+        const val RESPONSE_MILLIS = 15 * 60_000L
+
+        fun of(records: WorkRecords, month: String, today: String = WorkTime.dateKey(), now: Long = System.currentTimeMillis()): Performance {
             val days = WorkTime.monthDays(month).filter { it <= today }
             val planned = records.shifts.associate { it.dateKey to (it.kind != ShiftKind.OFF) }
             // Ikut jadwal kalau ada, kalau tidak Senin sampai Jumat.
@@ -46,8 +48,11 @@ data class Performance(val attendance: Measure, val sop: Measure, val quality: M
                 attendance = Measure(days.count { it in records.presentDays }, expected),
                 sop = Measure(mine.sumOf { it.checklistDone }, mine.sumOf { it.checklistTotal }),
                 quality = Measure(accepted, accepted + rejected),
-                response = records.incidents.filter { it.createdAtMillis > 0 && WorkTime.dateKey(it.createdAtMillis).startsWith(month) }
-                    .let { mineToo -> Measure(mineToo.count { it.isResolved }, mineToo.size) }
+                // Mulai ditangani dalam 15 menit. Kejadian yang masih baru belum dinilai.
+                response = records.incidents.filter {
+                    it.createdAtMillis > 0 && WorkTime.dateKey(it.createdAtMillis).startsWith(month) &&
+                        (it.respondedAtMillis > 0 || now - it.createdAtMillis >= RESPONSE_MILLIS)
+                }.let { mineToo -> Measure(mineToo.count { it.respondedAtMillis > 0 && it.respondedAtMillis - it.createdAtMillis <= RESPONSE_MILLIS }, mineToo.size) }
             )
         }
     }

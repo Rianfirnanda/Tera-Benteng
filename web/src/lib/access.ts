@@ -13,6 +13,7 @@ export const PERMISSIONS = [
   { key: "people", label: "Menyetujui dan mengubah data petugas", group: "Pengelolaan" },
   { key: "private", label: "Melihat NIK, alamat, dan kontrak petugas", group: "Pengelolaan" },
   { key: "settings", label: "Mengatur lokasi kantor dan radius absen", group: "Pengelolaan" },
+  { key: "client", label: "Hanya melihat portal klien, tanpa data petugas", group: "Klien" },
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number]["key"];

@@ -377,3 +377,101 @@ test('Admin bisa memberi peran dan melengkapi akun yang isiannya kurang, tetapi 
   await assertFails(as('spv').doc('users/kurang').update({ role: 'MANAGER', updatedAt: now() }));
   await assertFails(as('alice').doc('users/kurang').update({ nama: 'Diubah', updatedAt: now() }));
 });
+
+const checkpoint = () => ({ qrCode: execution('x').qrCode, division: execution('x').division, title: 'Lobi' });
+const stamp = (ms) => firebase.firestore.Timestamp.fromMillis(ms);
+const HOUR = 3600e3;
+
+test('laporan offline diterima sampai tiga hari, dengan tanggal saat dibuat, dan tidak bisa dobel', async () => {
+  await seedPeople();
+  await seed(`checkpoints/${execution('x').checkpointId}`, checkpoint());
+  const made = Date.now() - 26 * HOUR;
+  const key = new Date(made + 7 * HOUR).toISOString().slice(0, 10);
+  const doc = (id) => as('alice').doc(`execution_logs/${id}`);
+  await assertSucceeds(doc('o1').get());
+  await assertFails(doc('o1').set(execution('alice', { dateKey: key })));
+  await assertFails(doc('o1').set(execution('alice', { capturedAt: stamp(made) })));
+  await assertSucceeds(doc('o1').set(execution('alice', { dateKey: key, capturedAt: stamp(made) })));
+  await assertFails(doc('o1').set(execution('alice', { dateKey: key, capturedAt: stamp(made) })));
+  const old = Date.now() - 73 * HOUR;
+  await assertFails(doc('o2').set(execution('alice', { dateKey: new Date(old + 7 * HOUR).toISOString().slice(0, 10), capturedAt: stamp(old) })));
+  const later = Date.now() + 30 * 60e3;
+  await assertFails(doc('o3').set(execution('alice', { dateKey: new Date(later + 7 * HOUR).toISOString().slice(0, 10), capturedAt: stamp(later) })));
+  await assertSucceeds(as('alice').doc(`attendance_logs/alice_${key}`).set(attendance('alice', { dateKey: key, capturedAt: stamp(made), deviceId: 'ABC12345' })));
+  await assertSucceeds(as('alice').doc(`attendance_logs/alice_${key}`).update({ checkOutTimeLabel: '15.00 WIB', checkOutLatitude: -3.719684, checkOutLongitude: 102.317756, checkOutDistanceMeters: 5, checkOutCapturedAt: stamp(made + HOUR), status: 'CHECKED_OUT', updatedAt: now() }));
+});
+
+test('absen dari HP lain ditolak, dan hanya pengawas yang bisa mencatat hadir dengan alasan', async () => {
+  await seedPeople();
+  const id = (u) => `attendance_logs/${u}_${wibKey()}`;
+  await assertFails(as('alice').doc(id('alice')).set(attendance('alice', { deviceId: 'HP-LAIN' })));
+  const { selfieRef, ...plain } = attendance('alice', { insideGeofence: false });
+  const manual = { ...plain, manualBy: 'spv', manualByName: 'Dewi', manualReason: 'HP petugas rusak' };
+  await assertFails(as('alice').doc(id('alice')).set({ ...manual, manualBy: 'alice' }));
+  await assertFails(as('spv').doc(id('alice')).set({ ...manual, manualReason: '' }));
+  await assertFails(as('spv').doc(id('spv')).set({ ...manual, userId: 'spv' }));
+  await assertSucceeds(as('spv').doc(id('alice')).set(manual));
+  await assertFails(as('alice').doc(id('alice')).update({ manualReason: 'diganti saja', updatedAt: now() }));
+});
+
+test('peringatan keamanan: satu per hari, tidak bisa dihapus petugas', async () => {
+  await seedPeople();
+  const e = { userId: 'alice', userName: 'Rina', kind: 'MOCK_GPS', detail: 'x', dateKey: wibKey(), createdAt: now() };
+  const ref = (u) => as(u).doc(`security_events/alice_MOCK_GPS_${wibKey()}`);
+  await assertSucceeds(ref('alice').set(e));
+  await assertFails(ref('alice').set({ ...e, detail: 'y' }));
+  await assertFails(ref('alice').delete());
+  await assertFails(ref('alice').get());
+  await assertSucceeds(ref('spv').get());
+});
+
+test('serah terima diterima orang lain, sekali saja', async () => {
+  await seedPeople();
+  await seed('users/sat1', user('sat1', { divisi: 'SECURITY' }));
+  await seed('users/sat2', user('sat2', { divisi: 'SECURITY' }));
+  const d = { fromUid: 'sat1', fromName: 'Satu', items: ['Kunci: 5'], note: '', createdAt: now() };
+  const got = (uid) => ({ toUid: uid, toName: 'Dua', receivedAt: now() });
+  await assertSucceeds(as('sat1').doc('handovers/h').set(d));
+  await assertFails(as('alice').doc('handovers/h2').set({ ...d, fromUid: 'alice' }));
+  await assertFails(as('sat1').doc('handovers/h').update(got('sat1')));
+  await assertFails(as('sat2').doc('handovers/h').update({ ...got('sat2'), note: 'diubah' }));
+  await assertSucceeds(as('sat2').doc('handovers/h').update(got('sat2')));
+  await assertFails(as('sat2').doc('handovers/h').update(got('sat2')));
+});
+
+test('klien hanya melihat portal, dan tanda tangannya harus sesuai angka di server', async () => {
+  await seedPeople();
+  await seed('roles/klien', { name: 'Klien', permissions: ['client'], field: false });
+  await seed('users/kl', user('kl', { role: 'klien' }));
+  await seed(`checkpoints/${execution('x').checkpointId}`, checkpoint());
+  const kpi = { attendance: 98, tasks: 100, quality: null, incidents: null, total: 99.1 };
+  await seed('client_portal/2026-11', { month: '2026-11', closed: true, kpi });
+  await seed('client_portal/2026-12', { month: '2026-12', closed: false, kpi });
+  const kl = as('kl');
+  await assertSucceeds(kl.collection('client_portal').get());
+  for (const c of ['users', 'attendance_logs', 'execution_logs', 'incident_tickets', 'guest_logs', 'checkpoints', 'broadcast_notifications', 'security_events', 'handovers', 'shift_schedules']) await assertFails(kl.collection(c).get());
+  await assertFails(kl.doc('user_private/alice').get());
+  await assertFails(kl.doc('client_portal/2026-11').set({ kpi }));
+  await assertFails(kl.doc(`execution_logs/x`).set(execution('kl')));
+  await assertFails(as('alice').doc('client_portal/2026-11').get());
+  const sign = { period: '2026-11', uid: 'kl', name: 'Rina Marlina', title: 'Klien', decision: 'ACCEPTED', note: '', strokes: 'M1 1L20 20L30 10L40 40', kpi, createdAt: now() };
+  const ref = kl.doc('sign_offs/2026-11_kl');
+  await assertFails(ref.set({ ...sign, kpi: { ...kpi, total: 50 } }));
+  await assertFails(ref.set({ ...sign, name: 'Orang Lain' }));
+  await assertFails(ref.set({ ...sign, strokes: '<script>alert(1)</script>aaaa' }));
+  await assertFails(kl.doc('sign_offs/2026-12_kl').set({ ...sign, period: '2026-12' }));
+  await assertSucceeds(ref.set(sign));
+  await assertFails(ref.update({ decision: 'NOTED', note: 'berubah pikiran' }));
+  await assertFails(ref.delete());
+  await assertFails(as('mgr').doc('roles/campur').set({ name: 'Campur', permissions: ['monitor', 'client'], field: false, updatedAt: now() }));
+  await assertSucceeds(as('mgr').doc('roles/klien2').set({ name: 'Klien 2', permissions: ['client'], field: false, updatedAt: now() }));
+});
+
+test('identitas pelanggan hanya diubah yang berhak, dan logonya harus gambar', async () => {
+  await seedPeople();
+  const b = { customerName: 'PT Contoh', address: 'Jl. Satu', logo: 'data:image/png;base64,AAAA', updatedBy: 'mgr', updatedAt: now() };
+  await assertSucceeds(as('mgr').doc('app_config/branding').set(b));
+  await assertFails(as('mgr').doc('app_config/branding').set({ ...b, logo: 'javascript:alert(1)' }));
+  await assertFails(as('alice').doc('app_config/branding').set({ ...b, updatedBy: 'alice' }));
+  await assertSucceeds(as('alice').doc('app_config/branding').get());
+});
