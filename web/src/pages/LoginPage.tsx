@@ -214,6 +214,7 @@ export default function LoginPage() {
             type="button"
             onClick={onGoogle}
             disabled={busy || !isFirebaseConfigured}
+            data-testid="google_sign_in_button"
             className="inline-flex min-h-[40px] cursor-pointer items-center gap-2 rounded-lg bg-[#0E7490] px-3.5 text-sm font-semibold text-white shadow-sm ring-1 ring-[#14B8A6]/40 transition-all hover:bg-[#14B8A6] disabled:cursor-not-allowed disabled:opacity-60"
           >
             {!busy && <GoogleG />}
@@ -256,17 +257,6 @@ export default function LoginPage() {
             {error && <Notice tone="danger">{error}</Notice>}
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
-              <button
-                type="button"
-                onClick={onGoogle}
-                disabled={busy || !isFirebaseConfigured}
-                data-testid="google_sign_in_button"
-                className="inline-flex min-h-[50px] cursor-pointer items-center justify-center gap-2.5 rounded-xl bg-[#F59E0B] px-6 text-base font-bold text-[#0B2545] shadow-lg shadow-black/20 transition-all hover:bg-[#FBBF24] active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {!busy && <GoogleG />}
-                <span>{busy ? "Memeriksa akun..." : "Masuk dengan Google"}</span>
-              </button>
-
               <a
                 href="#fitur"
                 className="inline-flex min-h-[50px] items-center justify-center gap-2 rounded-xl border border-white/30 bg-white/10 px-6 text-base font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white/20"
@@ -550,20 +540,9 @@ export default function LoginPage() {
             Siap Memantau Operasional Secara Real-Time?
           </h2>
           <p className="mx-auto mt-2 max-w-xl text-sm text-slate-200 sm:text-base">
-            Masuk ke Dashboard Web AKUSO menggunakan akun Google yang terdaftar sebagai Admin, Supervisor, atau Klien.
+            Masuk ke Dashboard Web AKUSO menggunakan akun Google yang terdaftar sebagai Admin, Supervisor, atau Klien melalui tombol di kanan atas.
           </p>
-          <div className="mt-6 flex justify-center">
-            <button
-              type="button"
-              onClick={onGoogle}
-              disabled={busy || !isFirebaseConfigured}
-              className="inline-flex min-h-[50px] cursor-pointer items-center gap-2.5 rounded-xl bg-[#F59E0B] px-7 text-base font-bold text-[#0B2545] shadow-lg transition-all hover:bg-[#FBBF24] disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {!busy && <GoogleG />}
-              <span>{busy ? "Memeriksa akun..." : "Masuk dengan Google"}</span>
-            </button>
-          </div>
-          <p className="mt-4 text-xs text-slate-300">
+          <p className="mt-3 text-xs text-slate-300">
             Akun baru berstatus menunggu sampai disetujui Admin.
           </p>
 
