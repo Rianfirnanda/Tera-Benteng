@@ -503,7 +503,26 @@ dialog.tb-lightbox::backdrop {
   }
 }
 
+/* Lembar stiker: di layar mengecil mengikuti ruang, di kertas berukuran sebenarnya. */
+.sticker-sheet {
+  container-type: inline-size;
+  width: 100%;
+  max-width: var(--w);
+  margin-inline: auto;
+  overflow: hidden;
+  background: #ffffff;
+  box-shadow: 0 0 0 1px #dce4ed;
+}
+
 @media print {
+  .sticker-sheet {
+    width: var(--w) !important;
+    max-width: none !important;
+    /* Sedikit lebih pendek dari kertas, supaya pembulatan tidak menambah halaman kosong. */
+    height: calc(var(--h) - 0.5mm) !important;
+    aspect-ratio: auto !important;
+    margin: 0 !important;
+  }
   @page {
     size: A4 portrait;
     margin: 10mm;

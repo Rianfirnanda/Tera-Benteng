@@ -17,7 +17,7 @@ import { generateQrDataUrl } from "../utils/qr";
 import CheckpointFormModal, { FREQ_LABEL } from "../components/CheckpointFormModal";
 import Icon, { type IconName } from "../components/Icon";
 import { BaseMapLayers, MapControlBridge, MapResizeGuard, MapSmoothCenter, useMapLayerMode } from "../components/MapBase";
-import { BulkQrPrintView, SingleRoomQrPrintView } from "../components/QrPrintViews";
+import { StickerPrintView } from "../components/QrPrintViews";
 import { ConfirmDialog, Empty, Notice, SkeletonRows, divisionLabel } from "../components/ui";
 
 type Point = WithId<CheckpointDoc>;
@@ -236,8 +236,8 @@ export default function TitikQrPage() {
 
   const liveFilteredPoints = filteredRows.map((r) => r.point).filter((p): p is Point => Boolean(p));
 
-  if (print === "ALL") return <BulkQrPrintView checkpoints={liveFilteredPoints.length > 0 ? liveFilteredPoints : data} onBack={() => setPrint(null)} />;
-  if (print) return <SingleRoomQrPrintView checkpoint={print} onBack={() => setPrint(null)} />;
+  if (print === "ALL") return <StickerPrintView checkpoints={liveFilteredPoints.length > 0 ? liveFilteredPoints : data} onBack={() => setPrint(null)} />;
+  if (print) return <StickerPrintView key={print.id} checkpoints={[print]} onBack={() => setPrint(null)} />;
 
   return (
     <div className="space-y-4 @2xl:space-y-5">

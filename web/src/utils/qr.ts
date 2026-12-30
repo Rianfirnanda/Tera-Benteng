@@ -13,6 +13,12 @@ export async function generateQrDataUrl(qrCode: string, width = 260): Promise<st
   });
 }
 
+/** QR sebagai gambar garis untuk dicetak. */
+export async function generateQrSvg(qrCode: string): Promise<string> {
+  const svg = await QRCode.toString(qrCode, { type: "svg", margin: 2, errorCorrectionLevel: "M", color: { dark: "#0F1B2D", light: "#FFFFFF" } });
+  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
+}
+
 /** Bagi array menjadi potongan ukuran tetap (mis. 12 QR per lembar A4). */
 export function chunkArray<T>(items: T[], size: number): T[][] {
   const chunks: T[][] = [];
