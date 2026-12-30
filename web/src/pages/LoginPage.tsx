@@ -240,7 +240,7 @@ export default function LoginPage() {
               Versi 19.0 &bull; Smart Workforce &amp; Operational Management
             </div>
 
-            <h1 className="font-head !text-3xl font-bold leading-tight tracking-tight !text-white sm:!text-4xl lg:!text-[44px] lg:leading-[1.15]">
+            <h1 className="font-head !text-3xl font-bold !leading-[1.32] !tracking-normal !text-white sm:!text-4xl sm:!leading-[1.28] lg:!text-[44px] lg:!leading-[1.28]">
               AKUSO — Sistem Monitoring Kerja{" "}
               <span className="text-[#5EEAD4]">Cleaning Service</span> &amp;{" "}
               <span className="text-[#FCD34D]">Security</span>
