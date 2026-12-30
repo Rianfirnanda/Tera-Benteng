@@ -222,7 +222,7 @@ export default function LoginPage() {
                 <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#0E7490]">
                   Secure Login
                 </div>
-                <div className="font-head text-lg font-bold text-[#0B2545]">AKUSO Admin</div>
+                <div className="font-head text-lg font-bold text-[#0B2545]">AKUSO</div>
               </div>
             </div>
 
