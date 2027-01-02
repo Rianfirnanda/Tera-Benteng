@@ -49,14 +49,18 @@ export default function ScheduleImport({ officers, types, year, days: templateDa
     const start = templateDays?.length ? templateDays[0]! : toDateKey();
     const cols = templateDays?.length ? templateDays : Array.from({ length: 7 }, (_, i) => addDaysKey(start, i));
     const header = ["Nama Petugas", "Unit", ...cols.map((d) => `${DAY_SHORT[weekdayOf(d)]} ${d}`)];
-    const defaultShift = types.find((t) => t.name !== OFF)?.name ?? "Shift Pagi";
-    const rows = people.length
-      ? people.map((o) => [o.nama, divisionLabel(o.divisi), ...cols.map(() => defaultShift)])
-      : [
-          ["Budi", "Security", ...cols.map((_, i) => (i === cols.length - 1 ? OFF : defaultShift))],
-          ["Siti", "Cleaning Service", ...cols.map((_, i) => (i === cols.length - 1 ? OFF : defaultShift))],
-        ];
-    downloadCsv(`template-jadwal-${cols[0]}-sd-${cols[cols.length - 1]}.csv`, [header, ...rows]);
+    const sample = people[0];
+    const sampleUnit = sample ? divisionLabel(sample.divisi) : "Security";
+    const preferredShift =
+      types.find((t) => t.name !== OFF && (sample ? t.name.toLowerCase().includes(sample.divisi === "SECURITY" ? "security" : "cleaning") : true))?.name
+      ?? types.find((t) => t.name !== OFF)?.name
+      ?? "Shift Pagi";
+    const exampleRow = [
+      sample?.nama ?? "Budi",
+      sampleUnit,
+      ...cols.map((_, i) => (i === cols.length - 1 ? OFF : preferredShift)),
+    ];
+    downloadCsv(`template-jadwal-${cols[0]}-sd-${cols[cols.length - 1]}.csv`, [header, exampleRow], ";");
   }
 
   async function save() {

@@ -282,7 +282,7 @@ export default function JadwalPage() {
       divisionLabel(o.divisi),
       ...days.map((d) => byCell.get(`${o.id}|${d}`)?.[0]?.shiftName ?? "-"),
     ]);
-    downloadCsv(`jadwal-shift-${days[0]}-sd-${days[6]}.csv`, [header, ...rows]);
+    downloadCsv(`jadwal-shift-${days[0]}-sd-${days[6]}.csv`, [header, ...rows], ";");
   };
 
   const totalOfficers = officersData.length;
