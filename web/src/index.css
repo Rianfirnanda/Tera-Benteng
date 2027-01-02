@@ -514,6 +514,25 @@ dialog.tb-lightbox::backdrop {
   box-shadow: 0 0 0 1px #dce4ed;
 }
 
+/* Sembunyikan ikon kalender bawaan browser di kanan input Periode (sudah ada ikon kalender di kiri), tetap bisa diklik. */
+input[type="month"].bg-transparent,
+input[type="date"].bg-transparent {
+  position: relative;
+  cursor: pointer;
+}
+
+input[type="month"].bg-transparent::-webkit-calendar-picker-indicator,
+input[type="date"].bg-transparent::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
 @media print {
   .sticker-sheet {
     width: var(--w) !important;
