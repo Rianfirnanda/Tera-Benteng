@@ -4,18 +4,26 @@ import { errorText } from "../lib/errors";
 import { db } from "../lib/firebase";
 import { notify } from "../lib/toast";
 import { COLLECTIONS, type UserProfileDoc, type WithId } from "../lib/types";
-import { formatDateKey } from "../utils/date";
+import { downloadCsv } from "../utils/csv";
+import { addDaysKey, formatDateKey, toDateKey, weekdayOf } from "../utils/date";
 import { guessAccount, parseSchedule, workload } from "../utils/importSchedule";
-import { shortRange, type ShiftType } from "../utils/shift";
-import { Modal, Notice } from "./ui";
+import { OFF, shortRange, type ShiftType } from "../utils/shift";
+import Icon from "./Icon";
+import { Modal, Notice, divisionLabel } from "./ui";
 
-const EXAMPLE = "Tanggal\tSiang 08.00-16.00\tMalam 16.00-08.00\tLibur\n01 Jan\tBudi\tSiti, Andi\tRina";
+const DAY_SHORT = ["Min", "Sen", "Sel", "Rab", "Kam", "Jum", "Sab"];
+const EXAMPLE = [
+  "Nama Petugas\tUnit\tSen 2027-01-04\tSel 2027-01-05\tRab 2027-01-06",
+  "Budi\tSecurity\tShift Pagi\tShift Sore\tLibur",
+  "Siti\tCleaning Service\tShift Pagi\tShift Pagi\tShift Pagi",
+].join("\n");
 
-/** Memasukkan jadwal sebulan dari tabel Excel atau CSV. Jadwal lama orang yang sama pada tanggal yang sama diganti. */
-export default function ScheduleImport({ officers, types, year, onClose, onDone }: {
+/** Memasukkan jadwal dari tabel Excel atau CSV (sama dengan format Ekspor Jadwal). Jadwal lama orang yang sama pada tanggal yang sama diganti. */
+export default function ScheduleImport({ officers, types, year, days: templateDays, onClose, onDone }: {
   officers: WithId<UserProfileDoc>[];
   types: ShiftType[];
   year: string;
+  days?: string[];
   onClose: () => void;
   onDone: (firstDay: string) => void;
 }) {
@@ -32,6 +40,24 @@ export default function ScheduleImport({ officers, types, year, onClose, onDone 
   const twice = new Set(used).size !== used.length;
   const ready = parsed ? parsed.rows.filter((r) => accountOf(r.name)) : [];
   const days = [...new Set(ready.map((r) => r.day))].sort();
+  const shiftNames = useMemo(
+    () => [...new Set([...types.map((t) => t.name), OFF])],
+    [types],
+  );
+
+  function handleDownloadTemplate() {
+    const start = templateDays?.length ? templateDays[0]! : toDateKey();
+    const cols = templateDays?.length ? templateDays : Array.from({ length: 7 }, (_, i) => addDaysKey(start, i));
+    const header = ["Nama Petugas", "Unit", ...cols.map((d) => `${DAY_SHORT[weekdayOf(d)]} ${d}`)];
+    const defaultShift = types.find((t) => t.name !== OFF)?.name ?? "Shift Pagi";
+    const rows = people.length
+      ? people.map((o) => [o.nama, divisionLabel(o.divisi), ...cols.map(() => defaultShift)])
+      : [
+          ["Budi", "Security", ...cols.map((_, i) => (i === cols.length - 1 ? OFF : defaultShift))],
+          ["Siti", "Cleaning Service", ...cols.map((_, i) => (i === cols.length - 1 ? OFF : defaultShift))],
+        ];
+    downloadCsv(`template-jadwal-${cols[0]}-sd-${cols[cols.length - 1]}.csv`, [header, ...rows]);
+  }
 
   async function save() {
     setBusy(true);
@@ -69,6 +95,19 @@ export default function ScheduleImport({ officers, types, year, onClose, onDone 
   return (
     <Modal title="Impor jadwal" onClose={onClose} wide>
       <div className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-outline-variant bg-surface-2 px-3 py-2.5 text-[13px]">
+          <p className="text-muted">
+            Format impor sama dengan hasil <strong className="text-shell">Ekspor Jadwal (Excel/CSV)</strong>.
+          </p>
+          <button
+            type="button"
+            onClick={handleDownloadTemplate}
+            className="btn-secondary btn-sm !min-h-[34px] whitespace-nowrap"
+          >
+            <Icon name="download" size={15} />
+            Unduh Template CSV
+          </button>
+        </div>
         <div className="grid gap-3 sm:grid-cols-[1fr_110px]">
           <div><label className="label" htmlFor="i-file">Berkas CSV</label>
             <input id="i-file" type="file" accept=".csv,.tsv,.txt,text/csv" className="input py-2" onChange={(e) => { const f = e.target.files?.[0]; if (f) void f.text().then((t) => { setChoice({}); setText(t); }); }} />
@@ -78,6 +117,9 @@ export default function ScheduleImport({ officers, types, year, onClose, onDone 
         </div>
         <div><label className="label" htmlFor="i-text">Atau tempel tabel dari Excel</label>
           <textarea id="i-text" rows={6} spellCheck={false} placeholder={EXAMPLE} className="input whitespace-pre overflow-x-auto text-[13px]" value={text} onChange={(e) => setText(e.target.value)} />
+          <p className="mt-1.5 text-[12px] text-muted">
+            Jenis shift dikenali: <span className="font-medium text-shell">{shiftNames.join(", ")}</span> (atau tulis jamnya langsung, mis. <code className="rounded bg-surface-2 px-1">Malam 16.00-08.00</code>).
+          </p>
         </div>
         {parsed?.problems.map((p) => <Notice key={p} tone="warning">{p}</Notice>)}
         {parsed && parsed.names.length > 0 && (

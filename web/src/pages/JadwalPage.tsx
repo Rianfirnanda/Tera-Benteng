@@ -1113,7 +1113,7 @@ export default function JadwalPage() {
         </div>
       </div>
 
-      {importing && <ScheduleImport officers={officersData} types={types} year={month.slice(0, 4)} onClose={() => setImporting(false)} onDone={(d) => { setImporting(false); setActiveTab("shift"); handleSelectDate(d); }} />}
+      {importing && <ScheduleImport officers={officersData} types={types} year={month.slice(0, 4)} days={days} onClose={() => setImporting(false)} onDone={(d) => { setImporting(false); setActiveTab("shift"); handleSelectDate(d); }} />}
       {form && (
         <ShiftForm officers={people.length ? people : officersData} types={types} start={form.day} busy={busy} initial={form} onSave={(p) => void savePlan(p)} onClose={() => setForm(null)} />
       )}
