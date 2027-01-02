@@ -407,7 +407,8 @@ export default function JadwalPage() {
 
 
   return (
-    <div className="space-y-4 @2xl:space-y-5">
+    <>
+    <div className="no-print space-y-4 @2xl:space-y-5">
       {/* Bar Judul */}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
@@ -1118,5 +1119,106 @@ export default function JadwalPage() {
         <ShiftForm officers={people.length ? people : officersData} types={types} start={form.day} busy={busy} initial={form} onSave={(p) => void savePlan(p)} onClose={() => setForm(null)} />
       )}
     </div>
+
+    {/* Tampilan khusus cetak jadwal (hanya muncul saat tombol Cetak diklik / print preview) */}
+    <section className="hidden print:block text-[#111827]">
+      <div className="mb-4 border-b-2 border-[#193F70] pb-3">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h1 className="font-head text-[18px] font-bold tracking-tight text-[#193F70]">
+              JADWAL SHIFT PETUGAS
+            </h1>
+            <p className="text-[12px] text-[#475569]">
+              Tenaga Alih Daya (Cleaning Service &amp; Security) — BPS Kabupaten Bengkulu Tengah
+            </p>
+          </div>
+          <div className="text-right text-[11px] tabular-nums text-[#475569]">
+            <p className="font-semibold text-[#111827]">
+              Periode: {formatDateKey(days[0]!, { weekday: undefined })} – {formatDateKey(days[6]!, { weekday: undefined, year: "numeric" })}
+            </p>
+            <p>
+              Unit: {division === "ALL" ? "Semua Unit" : divisionLabel(division)} · {people.length} Petugas
+            </p>
+            <p>Dicetak: {formatDateKey(today, { weekday: undefined, year: "numeric" })}</p>
+          </div>
+        </div>
+      </div>
+
+      <table className="w-full border-collapse text-[11px]">
+        <thead>
+          <tr className="bg-[#193F70] text-white">
+            <th className="w-8 border border-[#193F70] px-1.5 py-2 text-center font-semibold">No</th>
+            <th className="border border-[#193F70] px-2 py-2 text-left font-semibold">Nama Petugas</th>
+            <th className="w-20 border border-[#193F70] px-2 py-2 text-left font-semibold">Unit</th>
+            {days.map((d) => (
+              <th key={d} className="border border-[#193F70] px-1.5 py-1.5 text-center font-semibold">
+                <div>{DAY[weekdayOf(d)]!.slice(0, 3)}</div>
+                <div className="text-[10px] font-normal opacity-90 tabular-nums">
+                  {formatDateKey(d, { weekday: undefined })}
+                </div>
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {people.map((o, idx) => (
+            <tr key={o.id} className={idx % 2 === 1 ? "bg-[#F8FAFC]" : "bg-white"}>
+              <td className="border border-[#CBD5E1] px-1.5 py-1.5 text-center tabular-nums">{idx + 1}</td>
+              <td className="border border-[#CBD5E1] px-2 py-1.5 font-semibold text-[#0F172A]">{o.nama}</td>
+              <td className="border border-[#CBD5E1] px-2 py-1.5 text-[#334155]">{divisionLabel(o.divisi)}</td>
+              {days.map((d) => {
+                const list = byCell.get(`${o.id}|${d}`) ?? [];
+                const first = list[0];
+                if (!first) {
+                  return (
+                    <td key={d} className="border border-[#CBD5E1] px-1 py-1.5 text-center text-[#94A3B8]">
+                      –
+                    </td>
+                  );
+                }
+                const off = isOff(first);
+                return (
+                  <td
+                    key={d}
+                    className={`border border-[#CBD5E1] px-1 py-1 text-center align-middle ${off ? "bg-[#F1F5F9] text-[#64748B]" : ""}`}
+                  >
+                    <div className="font-semibold leading-tight text-[#0F172A]">
+                      {shiftShort(first.shiftName, first.timeRange)}
+                    </div>
+                    {!off && first.timeRange && (
+                      <div className="text-[9.5px] leading-tight tabular-nums text-[#475569]">
+                        {shortRange(first.timeRange)}
+                      </div>
+                    )}
+                    {list.length > 1 && (
+                      <div className="text-[9px] text-[#475569]">+{list.length - 1} shift</div>
+                    )}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[10.5px] text-[#475569]">
+        <span className="font-semibold text-[#111827]">Keterangan Shift:</span>
+        {types.map((t) => (
+          <span key={t.id}>
+            {t.name}: {t.timeRange === "Libur" ? "Libur" : shortRange(t.timeRange)}
+          </span>
+        ))}
+      </div>
+
+      <div className="mt-8 flex justify-end">
+        <div className="w-56 text-center text-[11px]">
+          <p>Bengkulu Tengah, {formatDateKey(today, { weekday: undefined, year: "numeric" })}</p>
+          <p className="mt-0.5 font-semibold">Supervisor / Penanggung Jawab</p>
+          <div className="mt-14 border-b border-[#334155]" />
+          <p className="mt-1 text-[10px] text-[#64748B]">Nama &amp; Tanda Tangan</p>
+        </div>
+      </div>
+    </section>
+    </>
   );
 }
