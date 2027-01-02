@@ -230,7 +230,7 @@ export default function LoginPage() {
               Masuk ke dashboard
             </h1>
             <p className="mt-2.5 text-sm leading-relaxed text-slate-600">
-              Gunakan akun Google yang terdaftar sebagai Admin, Supervisor, atau Klien untuk membuka akses data operasional, laporan lapangan, dan audit real-time.
+              Gunakan akun Google yang terdaftar sebagai Admin, Supervisor, Petugas, atau Klien untuk membuka akses operasional dan laporan real-time.
             </p>
 
             <div className="mt-7 space-y-4">

@@ -21,9 +21,11 @@ const LOAD: Record<string, () => Promise<{ default: ComponentType }>> = {
   "/rekap": () => import("./pages/RekapPage"),
   "/lokasi": () => import("./pages/LokasiPage"),
   "/klien": () => import("./pages/KlienPage"),
+  "/kerja": () => import("./pages/PetugasAppPage"),
 };
 
 const PAGES = Object.fromEntries(Object.entries(LOAD).map(([path, load]) => [path, lazyPage(load)]));
+const PetugasApp = PAGES["/kerja"]!;
 
 /** Alamat lama yang mungkin sudah disimpan pengguna. */
 const OLD_PATHS: Record<string, string> = {
@@ -39,10 +41,14 @@ const OLD_PATHS: Record<string, string> = {
 
 const loader = <PageLoader />;
 
-/** Klien langsung ke portalnya; ia tidak punya Dashboard. */
+/** Klien ke /klien, Petugas lapangan (OFFICER / iPhone Web) ke /kerja, Pengawas/Admin ke /beranda. */
 function Home() {
-  const { can, loading } = useAuth();
-  return <Navigate to={loading || can("monitor") || !can("client") ? "/beranda" : "/klien"} replace />;
+  const { can, profile, isField, loading } = useAuth();
+  if (loading) return loader;
+  if (can("monitor")) return <Navigate to="/beranda" replace />;
+  if (can("client")) return <Navigate to="/klien" replace />;
+  if (profile && isField(profile)) return <Navigate to="/kerja" replace />;
+  return <Navigate to="/beranda" replace />;
 }
 
 export default function App() {
@@ -55,6 +61,7 @@ export default function App() {
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route element={<RoleGuard />}>
+        <Route path="/kerja" element={<Suspense fallback={loader}><PetugasApp /></Suspense>} />
         <Route element={<DashboardLayout />}>
           {NAV_ITEMS.map((i) => {
             const Page = PAGES[i.path]!;

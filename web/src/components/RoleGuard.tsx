@@ -4,7 +4,7 @@ import type { Permission } from "../lib/access";
 
 /** Menolak akses jika belum login, atau perannya tidak punya hak `need`. */
 export default function RoleGuard({ need }: { need?: Permission }) {
-  const { firebaseUser, role, can, loading } = useAuth();
+  const { firebaseUser, profile, role, can, isField, loading } = useAuth();
   const location = useLocation();
 
   if (loading) {
@@ -15,6 +15,9 @@ export default function RoleGuard({ need }: { need?: Permission }) {
   }
   if (need && !can(need)) {
     if (need === "monitor" && can("client")) return <Navigate to="/klien" replace />;
+    if (profile && !can("monitor") && !can("client") && isField(profile)) {
+      return <Navigate to="/kerja" replace />;
+    }
     return (
       <div className="grid h-full place-items-center p-10 text-center">
         <div>

@@ -36,8 +36,8 @@ function checkAccess(p: UserProfileDoc, roles: Roles) {
   if (p.status === "PENDING") throw new AccessError("Akun Anda masih menunggu persetujuan Admin.");
   if (p.status !== "ACTIVE") throw new AccessError("Akun Anda dinonaktifkan. Hubungi Admin.");
   const mine = permissionsOf(p.role, roles);
-  if (!mine.includes("monitor") && !mine.includes("client")) {
-    throw new AccessError("Akun Anda belum punya akses ke halaman ini. Petugas memakai aplikasi di HP.");
+  if (!mine.includes("monitor") && !mine.includes("client") && !isField(p, roles)) {
+    throw new AccessError("Akun Anda belum punya akses ke halaman ini. Hubungi Admin.");
   }
 }
 
